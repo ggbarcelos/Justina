@@ -33,6 +33,8 @@
 
 ## Notas
 
-- Validação concluída em uma rodada. Microsoft 365, Teams e Clicksign aparecem como dependências de negócio explicitamente solicitadas, sem prescrever arquitetura de integração.
-- Critérios ainda não definidos pelo negócio — distribuição de leads, lembretes, conteúdo de modelos e documentos, suficiência, retenção e regras legais — estão registrados como pressupostos, sem regra inventada.
+- Revalidação concluída após o refinamento de 2026-10-20 das US4 a US7. A especificação distingue ata, pré-contrato, parecer de apresentação comercial e contrato final, com critérios de aceite e bloqueios próprios.
+- Teams é uma dependência de negócio da reunião por voz. A plataforma de assinatura constava como Clicksign na versão anterior, mas o nome definitivo depende de confirmação do usuário; a especificação mantém o comportamento exigido sem fixar a integração.
+- Critérios ainda não definidos pelo negócio — distribuição de leads, lembretes, conteúdo integral dos modelos e documentos, suficiência, retenção, consentimento para o registro da reunião e regras legais — estão registrados como pressupostos, sem regra inventada.
+- Sincronização do backlog no GitHub pendente: a integração MCP não localizou o repositório `ggbarcelos/Justina` (404). Os Projects `Product Development` encontrados para `ggbarcelos` contêm itens de outro repositório e não foram reutilizados.
 - Itens incompletos exigem ajuste na spec antes de `$speckit-clarify` ou `$speckit-plan`.
