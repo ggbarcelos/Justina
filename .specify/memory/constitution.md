@@ -1,9 +1,10 @@
 <!--
 Sync Impact Report
-- Version change: template without version -> 1.0.0 (initial ratification).
-- Modified principles: five generic template placeholders -> eight project principles.
-- Added sections: Restrições técnicas; Fluxo de desenvolvimento e qualidade.
-- Removed sections: none; generic placeholder content was replaced.
+- Version change: 1.0.0 -> 1.1.0 (new principle and expanded technical and quality rules).
+- Modified principles: none.
+- Added principles: IX. Administração de usuários reutilizável e integrada ao produto.
+- Added sections: none.
+- Removed sections: none.
 - Follow-up TODOs: none.
 -->
 # Constituição do Justina
@@ -97,6 +98,21 @@ princípios DEVEM ser registradas em `architecture.md` ou ADR, com motivo, alcan
 condição de revisão. Isso preserva consistência e permite entender por que uma
 exceção foi adotada.
 
+### IX. Administração de usuários reutilizável e integrada ao produto
+
+O sistema de administração de usuários, permissões e habilitação de módulos DEVE ser
+independente das regras, entidades, nomes de módulos e infraestrutura exclusivos do
+Justina. Seu núcleo DEVE expor contratos e pontos de configuração ou adaptação que
+permitam integrá-lo a outros projetos sem alterar seu código de negócio. O projeto
+hospedeiro DEVE fornecer por configuração ou adaptadores as políticas, os módulos e
+as integrações que lhe são próprios; dependências no sentido inverso NÃO DEVEM ser
+introduzidas. A interface administrativa DEVE consumir os tokens, recursos e
+componentes visuais do projeto hospedeiro para reproduzir sua identidade visual,
+sem exigir uma cópia ou alteração do núcleo para cada projeto. A portabilidade e a
+aderência visual DEVEM ser verificadas em uma integração de referência além do
+Justina. Essas fronteiras permitem reutilização sem impor uma aparência ou política
+de acesso única aos produtos que adotarem o sistema.
+
 ## Restrições técnicas
 
 - O alvo da aplicação é .NET 11, com Blazor para a interface, Minimal API para HTTP,
@@ -105,6 +121,10 @@ exceção foi adotada.
   o SDK e os pacotes compatíveis DEVEM ser fixados e verificados no build e nos testes;
   a migração para outra versão DEVE ser deliberada e registrada.
 - Soluções .NET novas DEVEM usar o formato `.slnx`.
+- A aplicação e suas dependências necessárias à execução local DEVEM ter imagens e
+  orquestração Docker reproduzíveis. Todos os testes automatizados DEVEM poder ser
+  executados localmente por comandos documentados que usem Docker, com serviços de
+  teste isolados e sem exigir recursos de produção.
 - A convenção global de Vertical Slice em
   `/Users/banana/.codex/memories/vertical-slice-conventions.md` é a fonte para
   composição das fatias e conteúdo obrigatório do `architecture.md` por feature.
@@ -122,6 +142,9 @@ exceção foi adotada.
 - Cada mudança DEVE passar por uma checagem de conformidade com esta constituição,
   build e testes proporcionais ao risco antes de ser considerada concluída. Falhas
   ou verificações não executadas DEVEM ser relatadas sem declarar sucesso.
+- O fluxo local em Docker DEVE executar a suíte automatizada completa e informar
+  falhas com código de saída diferente de zero; o comando e os pré-requisitos DEVEM
+  constar da documentação do projeto.
 - O fluxo de branches, commits, push e PR segue a convenção global em
   `/Users/banana/.codex/memories/gitflow.md`, salvo regra explícita do repositório.
   A abertura de PR continua a cargo do usuário, exceto quando ele pedir sua criação.
@@ -141,4 +164,4 @@ normativa. A data de alteração DEVE ser atualizada em cada emenda; a data de
 ratificação original permanece. Regras de negócio e decisões de implementação de
 uma feature não alteram esta constituição por si só.
 
-**Version**: 1.0.0 | **Ratified**: 2026-10-20 | **Last Amended**: 2026-10-20
+**Version**: 1.1.0 | **Ratified**: 2026-10-20 | **Last Amended**: 2026-10-20
