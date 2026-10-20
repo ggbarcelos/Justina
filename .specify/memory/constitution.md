@@ -1,8 +1,10 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 -> 1.1.0 (new principle and expanded technical and quality rules).
-- Modified principles: none.
-- Added principles: IX. Administração de usuários reutilizável e integrada ao produto.
+- Version change: 1.1.0 -> 1.2.0 (Supabase provider and integration-test requirements).
+- Modified principles: III. Persistência isolada com Entity Framework Core;
+  V. Testes proporcionais ao comportamento;
+  IX. Administração de usuários reutilizável e integrada ao produto.
+- Added principles: none.
 - Added sections: none.
 - Removed sections: none.
 - Follow-up TODOs: none.
@@ -45,6 +47,9 @@ ficar isoladas e ser registradas no `architecture.md` ou em ADR, com testes adeq
 trocar de provedor requer validar diferenças de comportamento e migrações. NÃO DEVE
 ser criado repositório genérico apenas para encapsular `DbContext`. Essa separação
 preserva a opção de evoluir a persistência sem prometer portabilidade automática.
+No Justina, a integração com o banco de dados e o armazenamento de arquivos do
+Supabase DEVE permanecer na infraestrutura do projeto hospedeiro, fora da UI, dos
+endpoints e de núcleos reutilizáveis.
 
 ### IV. Contratos HTTP, validação e falhas previsíveis
 
@@ -69,6 +74,9 @@ quando carregarem decisão ou risco observável. Testes de persistência que dep
 semântica relacional DEVEM usar um banco relacional de teste; o provedor InMemory não
 substitui essa verificação. O objetivo é demonstrar comportamento, não espelhar a
 implementação.
+As integrações com Supabase DEVEM ter testes que exercitem persistência real e o
+envio e a recuperação de documentos em um ambiente de teste isolado da produção.
+Dados e credenciais de produção NÃO DEVEM ser usados nesses testes.
 
 ### VI. Simplicidade e dependências justificadas
 
@@ -110,7 +118,9 @@ introduzidas. A interface administrativa DEVE consumir os tokens, recursos e
 componentes visuais do projeto hospedeiro para reproduzir sua identidade visual,
 sem exigir uma cópia ou alteração do núcleo para cada projeto. A portabilidade e a
 aderência visual DEVEM ser verificadas em uma integração de referência além do
-Justina. Essas fronteiras permitem reutilização sem impor uma aparência ou política
+Justina. A integração do Justina com Supabase DEVE ser fornecida pelo projeto
+hospedeiro, sem criar dependência do núcleo reutilizável com esse provedor. Essas
+fronteiras permitem reutilização sem impor uma aparência, infraestrutura ou política
 de acesso única aos produtos que adotarem o sistema.
 
 ## Restrições técnicas
@@ -121,17 +131,21 @@ de acesso única aos produtos que adotarem o sistema.
   o SDK e os pacotes compatíveis DEVEM ser fixados e verificados no build e nos testes;
   a migração para outra versão DEVE ser deliberada e registrada.
 - Soluções .NET novas DEVEM usar o formato `.slnx`.
-- A aplicação e suas dependências necessárias à execução local DEVEM ter imagens e
-  orquestração Docker reproduzíveis. Todos os testes automatizados DEVEM poder ser
+- Em produção, o Justina DEVE usar o banco de dados e o armazenamento de arquivos do
+  Supabase para dados da aplicação e documentos anexados. Buckets, políticas de
+  acesso, migrações e credenciais DEVEM ser definidos nos artefatos técnicos da
+  feature ou em ADR e mantidos separados por ambiente.
+- A aplicação e os serviços executados localmente DEVEM ter imagens e orquestração
+  Docker reproduzíveis. Todos os testes automatizados DEVEM poder ser
   executados localmente por comandos documentados que usem Docker, com serviços de
   teste isolados e sem exigir recursos de produção.
 - A convenção global de Vertical Slice em
   `/Users/banana/.codex/memories/vertical-slice-conventions.md` é a fonte para
   composição das fatias e conteúdo obrigatório do `architecture.md` por feature.
   Esta constituição registra apenas as escolhas específicas do Justina.
-- Este documento NÃO define funcionalidades, regras de negócio, permissões de papéis,
-  idioma do produto ou provedor de banco. Esses pontos DEVEM ser definidos nos
-  artefatos da feature ou em decisão técnica quando se tornarem necessários.
+- Este documento NÃO define funcionalidades, regras de negócio, permissões de papéis
+  ou idioma do produto. Esses pontos DEVEM ser definidos nos artefatos da feature
+  quando se tornarem necessários.
 
 ## Fluxo de desenvolvimento e qualidade
 
@@ -144,7 +158,9 @@ de acesso única aos produtos que adotarem o sistema.
   ou verificações não executadas DEVEM ser relatadas sem declarar sucesso.
 - O fluxo local em Docker DEVE executar a suíte automatizada completa e informar
   falhas com código de saída diferente de zero; o comando e os pré-requisitos DEVEM
-  constar da documentação do projeto.
+  constar da documentação do projeto. Testes integrados ao Supabase DEVEM poder ser
+  iniciados localmente pelo mesmo fluxo, contra uma instância local ou um projeto
+  Supabase de teste dedicado, com configuração e dados separados da produção.
 - O fluxo de branches, commits, push e PR segue a convenção global em
   `/Users/banana/.codex/memories/gitflow.md`, salvo regra explícita do repositório.
   A abertura de PR continua a cargo do usuário, exceto quando ele pedir sua criação.
@@ -164,4 +180,4 @@ normativa. A data de alteração DEVE ser atualizada em cada emenda; a data de
 ratificação original permanece. Regras de negócio e decisões de implementação de
 uma feature não alteram esta constituição por si só.
 
-**Version**: 1.1.0 | **Ratified**: 2026-10-20 | **Last Amended**: 2026-10-20
+**Version**: 1.2.0 | **Ratified**: 2026-10-20 | **Last Amended**: 2026-10-20
