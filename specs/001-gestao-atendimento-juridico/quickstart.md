@@ -1,0 +1,56 @@
+# Guia de execução e validação planejado — feature 001
+
+**Estado**: contrato operacional para a fase de implementação. Os diretórios, imagens e comandos abaixo ainda serão criados em `tasks.md`/implementação; não são apresentados como já executáveis. O objetivo é permitir reproduzir a entrega inicial e seus testes inteiramente com Docker, sem recursos de produção. Consultar [plan.md](plan.md), [data-model.md](data-model.md) e [contracts/](contracts/) para escopo e respostas esperadas.
+
+## Pré-requisitos
+
+- Docker Engine/Compose recente, espaço suficiente para SDK .NET 11 RC2, PostgreSQL e stack Supabase local; navegador desktop e móvel/emulação para validação PWA. Versões de imagem e SDK devem estar fixadas por tag/digest e `global.json` quando a implementação começar.
+- Integrações Microsoft 365 e IA em sandbox com credenciais de teste para cenários end-to-end que as exercitam; cenários determinísticos de falha usam adaptadores locais. Nunca usar conta, bucket, banco ou chave de produção.
+- `localhost` é permitido para teste de service worker; host remoto precisa HTTPS válido. Não colocar segredos em `appsettings` públicos, `wwwroot`, build args, manifesto ou repositório.
+
+## Stack local prevista
+
+`deploy/local/compose.yml` orquestrará `api`, `dashboard`, `partner`, `proxy`, `worker`, `migrate`, `tests`, `browser-tests` e um recorte versionado do Compose self-hosted oficial do Supabase (serviços `db`, `storage` e dependências/init exigidos pelo Storage). Não usar `supabase start` implicitamente: ele cria outra stack Docker com rede/portas próprias. Desenvolvimento e testes usam projetos Compose, redes, portas e volumes separados; teste não reutiliza bucket ou banco de desenvolvimento. O serviço `migrate` aplica migrações EF apenas ao schema Justina antes de liberar a API; `provision-storage` cria buckets privados e políticas no ambiente local, sem atribuir permissão pública. `tests` invoca a suíte xUnit completa contra PostgreSQL relacional e Supabase Storage real local; `browser-tests` usa o build PWA **publicado**, após primeira visita online, para os cenários de instalação/cache. Ambos propagam código de saída não zero.
+
+Comandos alvo após implementação:
+
+```bash
+cp deploy/local/.env.example deploy/local/.env
+docker compose -p justina-dev -f deploy/local/compose.yml up --build -d db storage proxy
+docker compose -p justina-dev -f deploy/local/compose.yml run --rm migrate
+docker compose -p justina-dev -f deploy/local/compose.yml run --rm provision-storage
+docker compose -p justina-dev -f deploy/local/compose.yml up --build -d api worker dashboard partner
+./deploy/local/test.sh
+```
+
+O Compose deve definir healthchecks, dependências, redes privadas e volumes por projeto. Caso a stack Supabase local use serviços adicionais, o arquivo Compose os documentará sem mudar o fluxo acima. O comando de teste completo futuro (`deploy/local/test.sh`) deve usar `justina-test` e `.env.test` não versionado, sem portas públicas conflitantes; executar **ambas** as suítes, aplicar migrações e provisionar buckets de teste em isolamento, falhar com código não zero e fazer limpeza determinística. CI chamará esse mesmo script em Docker. Testes PWA precisam cobrir instalação manual móvel, versão antiga do bundle e resposta da API que exige atualização.
+
+## Cenários de validação inicial
+
+| Cenário | Procedimento resumido | Resultado esperado |
+| --- | --- | --- |
+| Acesso e portabilidade | Criar parceiro/usuário, reduzir escopo, tentar link direto e rodar AdminCore no host de referência | 403/404 sem conteúdo indevido; núcleo não depende de Justina/Supabase/tema; SC-005 |
+| Lead e distribuição | Registrar lead válido/inválido, atribuir manualmente e ativar rodízio com/sem comercial ativo | Erros 400 por campo; fila/pendência e aviso coerentes; SC-001 |
+| Agenda | Escolher opção Outlook, simular conflito e reagendar | Só confirmar após evento Teams/convite; conflito 409 com alternativas; SC-002/003 |
+| Ata e pré-contrato | Reunião com/sem autorização de conteúdo; conferir dados incertos, selecionar modelo aprovado | Sem consentimento não roda IA; ata manual possível; pré-contrato `generated`, nunca aprovado; SC-004 |
+| Arquivos | Enviar PDF para lista aprovada, consultar via parceiro autorizado e outro parceiro | Objeto privado no Storage local, vínculo no PostgreSQL; outro parceiro não acessa; recebido não significa suficiente; SC-005/006 |
+| Retenção provisória | Avançar relógio sem política de retenção | Reunião/ata/PDF permanecem disponíveis a autorizados; SC-010 |
+| PWAs | Instalar ambas, perder rede, interromper update, ativar/revogar opt-in e inspecionar storage | Shell abre; ações online indisponíveis; resumos cifrados expiram/limpam; nenhum PDF/dado pessoal em cache; SC-011/012 |
+
+Cada combinação rota/verbo em [contracts/access.md](contracts/access.md) e [contracts/initial-api.md](contracts/initial-api.md) terá teste de integração de pipeline real. Cada regra nova terá teste unitário xUnit. Os testes de Storage incluem upload e recuperação de objeto privado no Supabase local, isolado de produção.
+
+## Configuração de implantação remota
+
+`deploy/remote/compose.yml` executará imagens Docker imutáveis de `api`, `worker`, `dashboard`, `partner`, `proxy` e jobs `migrate`/`provision-storage` no host. **PostgreSQL e Storage ficam no projeto Supabase do ambiente**, fora do host; não subir PostgreSQL local nesse Compose. Registrar domínio/TLS de cada PWA, HTTPS no proxy e encaminhamento de `/api` de cada origem. O host usa rede privada para API/worker; somente o proxy expõe portas públicas. Fixar digest das imagens e fazer deploy por versão, mantendo rollback de imagem/asset compatível com migração.
+
+Para cada ambiente `homolog` e `prod`, configurar separadamente: URL/credencial PostgreSQL de runtime, URL/credencial PostgreSQL **direta e separada para migração**, URL/secret key privada `sb_secret_...` do Storage (ou chave legada somente quando a stack fixada exigir), bucket privado de documentos e de artefatos, chaves de sessão/CSRF/push, Microsoft Graph/Teams, IA, domínio e origem permitida, parâmetros de upload e observabilidade. Validar conectividade IPv6 ou add-on IPv4 para a conexão direta de migração antes do deploy; runtime pode usar session pooler quando necessário, sem assumir transaction pooler compatível com EF. Preferir segredos injetados no runtime pelo host/secret manager; não copiar `.env` de produção ao repositório. Banco de teste tem projeto e credenciais próprios. Provisionar buckets/políticas e migrar somente o schema Justina **no ambiente alvo** antes de iniciar a nova API; registrar versão aplicada. Checar políticas default deny, backups e restauração de banco e Storage. Nunca compartilhar chave privada com PWA nem usar bucket público para PDFs.
+
+Fluxo alvo no host após preparar segredos e imagens:
+
+```bash
+docker compose -f deploy/remote/compose.yml run --rm migrate
+docker compose -f deploy/remote/compose.yml run --rm provision-storage
+docker compose -f deploy/remote/compose.yml up -d api worker dashboard partner proxy
+```
+
+Antes de liberar tráfego, verificar healthchecks, origem/cookies das duas PWAs, instalação HTTPS, cache `no-store` da API/documentos, aplicação de políticas no bucket e acesso por parceiro. Exercitar integração com projeto Supabase de homologação isolado; validar que falha Microsoft/IA deixa pendência e não produz confirmação falsa. Evoluções 1–3 não são critério de liberação da entrega inicial.

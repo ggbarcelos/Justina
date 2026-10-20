@@ -21,7 +21,7 @@
 
 ### Contexto e limites
 
-O Justina acompanha o atendimento da entrada do lead à abertura do caso jurídico após a assinatura do contrato. O comercial conduz a oportunidade e a reunião; o jurídico decide sobre parecer e contrato; o parceiro fornece documentos e acompanha os atendimentos aos quais tem acesso; o cliente escolhe horário e responde à proposta; os signatários assinam a versão final; o administrador governa acessos e parâmetros. A operação usa uma experiência móvel, o parceiro usa um portal web que pode funcionar como PWA, e o administrador dispõe de área própria.
+O Justina acompanha o atendimento da entrada do lead à abertura do caso jurídico após a assinatura do contrato. O comercial conduz a oportunidade e a reunião; o jurídico decide sobre parecer e contrato; o parceiro fornece documentos e acompanha os atendimentos aos quais tem acesso; o cliente escolhe horário e responde à proposta; os signatários assinam a versão final; o administrador governa acessos e parâmetros. A entrega inicial oferece um dashboard web instalável como PWA no desktop para usuários internos e uma área PWA dedicada aos parceiros, adequada a dispositivos móveis. O administrador usa a experiência interna. O acesso temporário do cliente é uma jornada web própria e não ganha capacidade offline nesta entrega.
 
 As **quatro etapas do atendimento** descrevem a jornada de uma oportunidade. As **fases de entrega do produto** indicam quando cada capacidade será disponibilizada. Uma etapa não equivale a uma entrega. A etapa e o estado de cada atendimento devem aparecer em texto, com pendências e histórico; cores são apenas apoio visual.
 
@@ -39,6 +39,8 @@ As **quatro etapas do atendimento** descrevem a jornada de uma oportunidade. As 
 **Evolução 2 — contratação.** Acrescenta apresentação do parecer ao cliente, aceite ou recusa, negociação, complementação do pré-contrato após concordância do cliente, aprovação jurídica da versão final, envio à Clicksign para assinatura digital, acompanhamento de assinaturas e abertura do caso após todas as assinaturas exigidas.
 
 **Evolução 3 — execução.** Acrescenta tarefas do serviço jurídico, comunicação a financeiro e controladoria, gestão de pendências da execução e indicadores. A prestação jurídica continua sob responsabilidade da equipe da Goulart.
+
+**Experiências PWA na entrega inicial.** As duas experiências devem informar como instalar e atualizar o aplicativo, mostrar quando estiverem sem conexão e permitir reabrir a interface instalada. Operações que dependem de confirmação do servidor, Microsoft 365, IA ou envio de documentos exigem conexão. Cada usuário pode optar explicitamente por manter no dispositivo somente resumos mínimos de atendimentos autorizados; a opção pode ser revogada e não abrange conteúdo jurídico nem arquivos. As regras verificáveis estão em FR-044 a FR-050.
 
 ### User Story 1 — Administrar parceiros e acessos (Prioridade: P1; entrega inicial)
 
@@ -120,6 +122,23 @@ Como parceiro, quero receber a lista de documentos necessários e enviar os arqu
 3. **Dada** uma lista parcialmente atendida, **quando** comercial ou parceiro autorizado abre o atendimento, **então** vê itens com arquivo recebido e itens pendentes, sem indicação automática de suficiência jurídica.
 4. **Dado** um arquivo recebido, **quando** ele é classificado para um item da lista, **então** sua origem, vínculo e estado de conferência permanecem visíveis; o simples recebimento não autoriza usar seus dados no parecer.
 
+### User Story 9 — Consultar resumos na PWA instalada (Prioridade: P1; entrega inicial)
+
+Como usuário interno ou parceiro autorizado, quero instalar minha área e escolher se guardo resumos mínimos no meu dispositivo, para reconhecer o estado dos atendimentos durante uma falha de conexão sem expor documentos ou informações jurídicas.
+
+**Por que P1**: A instalação, a continuidade de leitura e a proteção dos dados locais fazem parte das duas experiências da entrega inicial.
+
+**Teste independente**: Instalar cada área, optar pelo armazenamento local, perder a conexão, consultar apenas resumos permitidos, revogar a opção e testar logout e redução de acesso.
+
+**Cenários de aceite**:
+
+1. **Dada** uma das áreas em navegador compatível e conexão segura, **quando** o usuário segue as instruções de instalação, **então** consegue abri-la como aplicativo e recebe aviso compreensível quando uma versão nova estiver pronta.
+2. **Dado** que o usuário não optou por manter dados locais, **quando** a conexão cai, **então** apenas a interface e orientação sobre reconexão ficam disponíveis; dados de atendimentos não aparecem por cache involuntário.
+3. **Dada** a opção explícita, **quando** a conexão cai dentro do prazo local, **então** a área pode mostrar somente identificador local não nominativo, etapa, estado resumido, quantidade de pendências e momento da última sincronização dos atendimentos antes autorizados, sinalizados como potencialmente desatualizados; nenhuma ação de negócio é confirmada offline.
+4. **Dado** que o usuário revoga a opção, sai da conta, troca de conta ou o prazo local termina, **quando** a área é aberta, **então** os resumos locais não são apresentados e são apagados do dispositivo; a redução ou perda de permissão apaga os resumos afetados na próxima comunicação com o servidor.
+5. **Dado** um dispositivo offline quando um acesso é revogado remotamente, **quando** a área permanece sem conexão, **então** o resumo expira no prazo local e a interface avisa que a autorização não pôde ser revalidada; ao reconectar, o conteúdo afetado é removido antes de nova exibição.
+6. **Dado** um documento, ata, conteúdo de reunião, dado pessoal, minuta ou credencial, **quando** a PWA opera ou atualiza, **então** esse conteúdo não é incluído no armazenamento local opcional nem no cache de navegação da PWA.
+
 ### User Story 6 — Analisar documentos e aprovar parecer (Prioridade: P2; evolução 1)
 
 Como jurídico, quero conferir os documentos recebidos e revisar um parecer de apresentação comercial, para mostrar ao cliente uma proposta fundamentada no seu caso e em informações validadas.
@@ -189,6 +208,8 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - Parecer ou contrato alterado depois da aprovação: registrar nova versão e exigir nova aprovação antes de apresentação ou assinatura, conforme o documento afetado.
 - Falha de push ou mensagem privada: manter tarefa ou pendência na interface e registrar falha de entrega.
 - Política de retenção ainda não definida: manter conteúdo de reuniões, atas e documentos sob os controles de acesso existentes, sem exclusão automática baseada em prazo, até o escritório definir a política.
+- PWA sem conexão, atualização interrompida ou armazenamento indisponível: conservar a interface utilizável para orientação, indicar ausência de atualização e impedir confirmação fictícia de ações; dados locais opcionais podem desaparecer por limpeza do navegador.
+- Logout, troca de conta, revogação de opção local ou permissão: limpar resumos locais conforme FR-048; sem reconexão, a revogação remota só pode ser aplicada após a janela local expirar ou a conexão voltar.
 - Parceiro desvinculado, usuário bloqueado ou acesso por link direto: negar visualização e ações sobre conteúdo sem permissão.
 - Nas evoluções: documento contraditório, mudança de escopo, versão substituída, recusa ou assinatura faltante preservam os bloqueios e retornos das respectivas jornadas.
 
@@ -263,6 +284,16 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 - **FR-043**: Enquanto o escritório não definir a política de retenção, o Justina deve manter conteúdo de reuniões, atas e documentos sob os controles de acesso aplicáveis, sem exclusão automática baseada em prazo. A ausência dessa política não impede a entrada em produção da entrega inicial.
 
+**Instalação e dados locais das duas PWAs — entrega inicial**
+
+- **FR-044**: O dashboard interno para desktop e a área dedicada dos parceiros para dispositivos móveis devem ser distribuídos como PWAs Blazor instaláveis, com identidade, navegação e instruções de instalação próprias; ambas devem ter layouts responsivos e acessíveis, com etapa e pendências legíveis em texto.
+- **FR-045**: Cada PWA deve informar estado de conexão, última sincronização e disponibilidade de versão nova; a atualização dos recursos da interface deve preservar a versão anterior se o download falhar e oferecer ao usuário a ativação da nova versão quando estiver pronta.
+- **FR-046**: Sem conexão, a interface instalada pode abrir e explicar o que está indisponível. Envio de lead ou PDF, alteração de permissões, agendamento, reagendamento, ata, pré-contrato e demais ações que exigem confirmação do servidor não podem ser apresentadas como concluídas nem enfileiradas para envio automático nesta entrega.
+- **FR-047**: Manter resumos de atendimentos no dispositivo exige opção explícita, separada por usuário e dispositivo, inicialmente desativada. Somente identificador local não nominativo, etapa, estado resumido, contagem de pendências e momento da última sincronização são elegíveis; nomes, contatos, motivo, texto de pendências, detalhes da reunião, ata, documentos, dados extraídos, modelos, minutas, pareceres, contratos, tokens e credenciais não são elegíveis.
+- **FR-048**: O usuário pode revogar a opção e apagar os resumos locais a qualquer momento. Os resumos expiram após 24 horas da última sincronização autorizada, não são renovados offline e são apagados no logout, troca de conta ou detecção online de perda de permissão. A revogação remota durante falta de conexão não pode apagar imediatamente o dispositivo; a interface deve sinalizar esse limite e não mostrar resumos após o prazo.
+- **FR-049**: Resumos opcionais devem ficar separados por área, usuário e dispositivo, protegidos por criptografia local com segredo fornecido pelo usuário e não armazenado pelo aplicativo. Após reabrir a PWA offline, a leitura exige esse segredo; perda do segredo implica apagar e sincronizar novamente quando houver conexão.
+- **FR-050**: Recursos estáticos necessários à abertura da interface podem ser armazenados pelo service worker; respostas autenticadas da API, HTML com dados, notificações com conteúdo sensível e arquivos jurídicos não podem ser guardados pelo cache da PWA. Uma falha ou indisponibilidade de armazenamento deve ser comunicada sem simular persistência local.
+
 ### Key Entities *(include if feature involves data)*
 
 - **Parceiro e usuário**: identificação, estado de acesso, vínculo e credenciais individuais.
@@ -277,12 +308,13 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - **Parecer de apresentação comercial**: modelo, contexto do caso, constatações, proposta, condições e versões propostas, revisadas e aprovadas pelo jurídico, a partir da evolução 1.
 - **Resposta, assinatura e caso**: resposta vinculada às versões apresentadas; signatários e confirmações; caso e contrato assinado, a partir da evolução 2.
 - **Notificação e evento de histórico**: destinatário, ação, entrega ou falha, autoria e momento da mudança, sem conteúdo sensível no aviso.
+- **Preferência local da PWA**: consentimento por usuário e dispositivo, instante de última sincronização, versão de autorização e prazo dos resumos mínimos; o conteúdo opcional é exclusivamente local e não altera o histórico jurídico retido no servidor.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-Os critérios **SC-001 a SC-006** e **SC-010** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
+Os critérios **SC-001 a SC-006** e **SC-010 a SC-012** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
 
 - **SC-001**: Pelo menos 90% dos participantes de teste conseguem registrar lead válido e localizar o atendimento na fila, sem ajuda, em até 3 minutos.
 - **SC-002**: Em 100% dos testes de agendamento e reagendamento, o horário confirmado corresponde a evento existente e todos os participantes cadastrados recebem convite ou atualização com link válido.
@@ -294,6 +326,8 @@ Os critérios **SC-001 a SC-006** e **SC-010** avaliam a entrega inicial em homo
 - **SC-008** *(evolução 2)*: Em 100% dos testes de contratação, o contrato só é enviado para assinatura após concordância do cliente, complementação dos dados e aprovação jurídica da versão final; o caso permanece fechado até confirmação de todas as assinaturas exigidas.
 - **SC-009** *(evolução 1)*: Pelo menos 90% dos clientes participantes do piloto conseguem localizar no parecer o problema analisado, o serviço proposto e as condições comerciais em até 3 minutos, sem orientação externa.
 - **SC-010** *(entrega inicial)*: Em 100% dos testes sem política de retenção definida, conteúdo de reuniões, atas e documentos permanecem disponíveis a usuários autorizados e não são excluídos automaticamente por prazo.
+- **SC-011** *(entrega inicial)*: Em ambas as áreas, testes em navegador desktop e móvel compatível demonstram instalação, abertura da interface sem rede, indicação da falta de conexão e atualização controlada; nenhuma operação dependente do servidor é apresentada como concluída offline.
+- **SC-012** *(entrega inicial)*: Em 100% dos testes de opção local, somente campos de FR-047 ficam disponíveis offline após desbloqueio; logout, revogação local e expiração em 24 horas removem os resumos; perda de permissão detectada online os remove antes de nova exibição; nenhum documento, dado pessoal ou credencial aparece no armazenamento da PWA.
 
 ## Assumptions
 
