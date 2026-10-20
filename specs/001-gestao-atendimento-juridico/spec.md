@@ -7,6 +7,16 @@
 **Status**: Rascunho atualizado para validação e planejamento
 **Input**: Descrição funcional do Justina e refinamento da reunião, ata, parecer e contratação fornecidos pelo usuário.
 
+## Clarifications
+
+### Session 2026-10-20
+
+- Q: Como o Justina deve agir quando não houver autorização registrada para usar o conteúdo da reunião na geração da ata? → A: Exigir autorização registrada no Justina; sem ela, bloquear a ata automática e permitir ata manual.
+- Q: Como o cliente deve comprovar sua identidade para escolher horários e responder à proposta depois de registrar um lead? → A: Usar acesso temporário enviado ao e-mail validado do cliente para cada etapa.
+- Q: Como a lista de documentos deve ser definida antes de ser enviada ao parceiro? → A: Usar lista aprovada por serviço, com ajustes registrados por usuário autorizado.
+- Q: Na entrega inicial, como o comercial responsável por um novo lead deve ser definido? → A: Começar com atribuição manual e permitir ao administrador ativar o rodízio automático entre comerciais ativos.
+- Q: A entrega inicial pode entrar em produção antes de o escritório definir os prazos de guarda e exclusão do conteúdo das reuniões, atas e documentos? → A: Sim; manter esses dados até o escritório definir a política de retenção.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### Contexto e limites
@@ -56,8 +66,10 @@ Como cliente ou parceiro, quero informar o motivo e os contatos do atendimento; 
 **Cenários de aceite**:
 
 1. **Dados** nome, contato, e-mail e motivo válidos, **quando** cliente ou parceiro registra o lead, **então** uma solicitação identificável é criada e aparece na fila comercial.
-2. **Dada** uma solicitação sem responsável, **quando** entra na fila, **então** permanece pendente de atribuição; após a definição, o comercial responsável é avisado.
+2. **Dada** uma solicitação sem responsável no modo manual, **quando** entra na fila, **então** permanece pendente até atribuição por usuário interno autorizado; após a definição, o comercial responsável é avisado.
 3. **Dado** um arquivo enviado no início do atendimento, **quando** usuário autorizado consulta a solicitação, **então** o arquivo aparece vinculado a ela e pode ser classificado posteriormente.
+4. **Dado** um lead registrado, **quando** o cliente valida seu e-mail pelo acesso temporário enviado a ele, **então** pode realizar as ações daquela etapa somente no próprio atendimento.
+5. **Dado** o rodízio automático ativado pelo administrador, **quando** um novo lead válido entra na fila, **então** recebe um comercial ativo pelo rodízio e esse responsável é avisado; sem comercial ativo, permanece pendente de atribuição.
 
 ### User Story 3 — Agendar e reagendar a reunião (Prioridade: P1; entrega inicial)
 
@@ -73,6 +85,7 @@ Como cliente, quero escolher um horário disponível e receber o convite; como c
 2. **Dado** um horário escolhido, **quando** ele deixa de estar disponível antes da confirmação, **então** a reunião não é confirmada e novas opções são oferecidas.
 3. **Dada** a confirmação, **quando** o evento da reunião por voz é criado no Teams, **então** o link consta no convite enviado a todos os participantes cadastrados e o atendimento mostra o horário confirmado.
 4. **Dado** um reagendamento, **quando** o novo horário é confirmado, **então** evento e convites são atualizados, inclusive o link quando mudar, e o histórico registra a alteração.
+5. **Dado** um cliente sem acesso temporário válido para agendamento, **quando** tenta escolher ou alterar um horário, **então** a ação é negada e nenhum dado de outro atendimento é exibido.
 
 ### User Story 4 — Conferir a ata e gerar o pré-contrato (Prioridade: P1; entrega inicial)
 
@@ -84,12 +97,13 @@ Como comercial, quero conferir a ata da reunião por voz no Teams e obter um pr�
 
 **Cenários de aceite**:
 
-1. **Dada** uma reunião por voz no Teams confirmada como realizada, **quando** seu conteúdo fica disponível no atendimento, **então** o Justina gera uma ata vinculada à reunião, acessível apenas a usuários autorizados, e o comercial pode conferir e corrigir as informações propostas.
-2. **Dado** o relato do cliente e as condições discutidas, **quando** a ata é gerada, **então** ela distingue histórico e problema narrados, serviço pretendido, escopo, entregas, valores e honorários, condições de pagamento, acordos e pendências, indicando a origem e o estado de confirmação de cada informação relevante.
+1. **Dada** uma reunião por voz no Teams confirmada como realizada e a autorização registrada para usar seu conteúdo, **quando** o conteúdo fica disponível no atendimento, **então** o Justina gera uma ata vinculada à reunião, acessível apenas a usuários autorizados, e o comercial pode conferir e corrigir as informações propostas.
+2. **Dado** o relato do cliente e as condições discutidas, **quando** a ata é gerada ou registrada manualmente, **então** ela distingue histórico e problema narrados, serviço pretendido, escopo, entregas, valores e honorários, condições de pagamento, acordos e pendências, indicando a origem e o estado de confirmação de cada informação relevante.
 3. **Dado** um dado ausente, ambíguo ou não confirmado, **quando** a ata ou os campos estruturados o apresentam, **então** ele permanece pendente e não aparece como acordo ou cláusula definitiva.
 4. **Dados** o avanço para possível proposta, serviço e tipo de contrato confirmados e modelo aprovado compatível, **quando** o comercial confirma a ata, **então** o Justina seleciona automaticamente o modelo aplicável, identifica sua versão, aproveita apenas informações confirmadas, destaca lacunas e gera uma minuta em estado **gerada**, sem revisão ou aprovação jurídica.
 5. **Dado** que não existe modelo aprovado compatível ou faltam informações indispensáveis para escolhê-lo, **quando** a ata é confirmada, **então** a geração automática fica impedida, a pendência é exibida e o atendimento permanece consultável.
 6. **Dada** uma reunião sem avanço para possível proposta, **quando** a ata é confirmada, **então** ela permanece registrada e nenhum pré-contrato é gerado.
+7. **Dada** uma reunião sem autorização registrada para usar seu conteúdo, **quando** o comercial tenta gerar a ata automaticamente, **então** o processamento é bloqueado e ele pode registrar a ata manualmente.
 
 ### User Story 5 — Solicitar e acompanhar documentos (Prioridade: P1; entrega inicial)
 
@@ -101,7 +115,7 @@ Como parceiro, quero receber a lista de documentos necessários e enviar os arqu
 
 **Cenários de aceite**:
 
-1. **Dados** serviço e informações conferidas, **quando** a lista é gerada, **então** seus itens ficam vinculados ao atendimento e o parceiro responsável recebe aviso sem conteúdo sensível.
+1. **Dados** serviço e informações conferidas e uma lista documental aprovada para esse serviço, **quando** a lista é gerada, **então** seus itens ficam vinculados ao atendimento e o parceiro responsável recebe aviso sem conteúdo sensível; ajustes exigem usuário autorizado e registro da alteração.
 2. **Dado** um item solicitado, **quando** o parceiro autorizado envia um PDF, **então** o arquivo fica vinculado ao atendimento e ao item, com autoria e data.
 3. **Dada** uma lista parcialmente atendida, **quando** comercial ou parceiro autorizado abre o atendimento, **então** vê itens com arquivo recebido e itens pendentes, sem indicação automática de suficiência jurídica.
 4. **Dado** um arquivo recebido, **quando** ele é classificado para um item da lista, **então** sua origem, vínculo e estado de conferência permanecem visíveis; o simples recebimento não autoriza usar seus dados no parecer.
@@ -137,6 +151,7 @@ Como cliente, quero avaliar o parecer e responder à proposta; como comercial e 
 4. **Dada** a concordância do cliente com a proposta apresentada, **quando** o contrato é preparado, **então** o pré-contrato da reunião é complementado com dados documentais conferidos, serviço, escopo, valores e honorários acordados, condições e identificação das partes; lacunas permanecem visíveis.
 5. **Dado** um contrato completo, **quando** o jurídico revisa e aprova sua versão final, **então** a aprovação identifica versão e responsável; alteração posterior exige nova revisão e aprovação.
 6. **Dado** um contrato final completo e aprovado, **quando** ele é enviado à Clicksign, **então** cada assinatura exigida é acompanhada; o caso só é aberto após a confirmação de todas.
+7. **Dado** um cliente sem acesso temporário válido para a proposta apresentada, **quando** tenta responder, **então** a resposta não é registrada.
 
 ### User Story 8 — Iniciar e acompanhar o serviço (Prioridade: P3; evolução 3)
 
@@ -154,21 +169,26 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 ### Edge Cases
 
 - Lead sem campo obrigatório: impedir criação e indicar o que corrigir, sem gerar solicitação parcial.
+- Acesso temporário do cliente ausente, expirado ou associado a outro atendimento: negar escolha de horário e resposta à proposta; oferecer novo acesso ao e-mail do cliente sem expor dados do atendimento.
 - Comercial não atribuído ou sem horários livres: manter solicitação na fila e permitir atribuição ou alternativas, sem confirmar horário fictício.
+- Rodízio ativado sem comercial ativo disponível: manter o lead na fila sem responsável e exibir pendência para atribuição manual.
 - Horário ocupado entre consulta e confirmação: refazer disponibilidade. Falha ao criar ou atualizar evento: não mostrar reunião como confirmada ou reagendada até haver confirmação do evento e link.
 - Participante adicionado após agendamento: incluí-lo no evento e comunicar a alteração. Convite antigo não deve ser o único registro visível após reagendamento.
 - Data da reunião alcançada sem comprovação de realização: manter estado pendente de confirmação; a passagem do tempo não conclui a reunião.
 - Conteúdo da reunião ausente, incompleto ou não vinculável: exibir pendência, não inventar dados e não gerar ata ou pré-contrato como se a reunião estivesse documentada. Correções do comercial preservam valor anterior e autoria.
+- Autorização para uso do conteúdo da reunião ausente: impedir geração automática da ata; permitir que o comercial registre a ata manualmente, com autoria e histórico.
 - Valor, honorários, escopo ou condição de pagamento não discutidos ou conflitantes: registrar como pendência; não preencher como acordo nem afirmar que o pré-contrato está completo.
 - Reunião sem indicação de avanço para proposta: guardar a ata e não gerar pré-contrato; se o avanço for confirmado posteriormente, aplicar os mesmos critérios de modelo e de dados conferidos.
 - Mais de um modelo de contrato aparentemente compatível: exigir confirmação da escolha por usuário autorizado antes de gerar a minuta; registrar o modelo escolhido e o motivo da confirmação.
 - Modelo não aprovado ou incompatível: impedir o pré-contrato e explicar a pendência. Termos indefinidos nunca aparecem como acordados.
+- Lista documental aprovada ausente para o serviço: impedir o envio de lista improvisada ao parceiro e mostrar pendência até aprovação da lista aplicável.
 - Arquivo enviado antes da lista ou sem item: preservá-lo no atendimento para classificação autorizada, sem considerar item atendido automaticamente.
 - Arquivo em formato não aceito para a lista documental: informar o parceiro e manter o item pendente até o envio de um PDF válido.
 - PDF ilegível, página em imagem sem dados confiáveis ou informação extraída divergente da ata: exibir trecho e origem para conferência, manter dado pendente e permitir pedido de arquivo legível ou complemento.
 - Cliente concorda com o parecer, mas contrato ainda tem lacunas ou não recebeu aprovação jurídica: manter a negociação sem envio para assinatura.
 - Parecer ou contrato alterado depois da aprovação: registrar nova versão e exigir nova aprovação antes de apresentação ou assinatura, conforme o documento afetado.
 - Falha de push ou mensagem privada: manter tarefa ou pendência na interface e registrar falha de entrega.
+- Política de retenção ainda não definida: manter conteúdo de reuniões, atas e documentos sob os controles de acesso existentes, sem exclusão automática baseada em prazo, até o escritório definir a política.
 - Parceiro desvinculado, usuário bloqueado ou acesso por link direto: negar visualização e ações sobre conteúdo sem permissão.
 - Nas evoluções: documento contraditório, mudança de escopo, versão substituída, recusa ou assinatura faltante preservam os bloqueios e retornos das respectivas jornadas.
 
@@ -189,11 +209,11 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 **Entrada e agendamento — etapa 1, entrega inicial**
 
-- **FR-009**: Cliente ou parceiro deve poder registrar lead com nome, contato, e-mail e motivo; o Justina deve validar esses dados antes de criar solicitação.
+- **FR-009**: Cliente ou parceiro deve poder registrar lead com nome, contato, e-mail e motivo; o Justina deve validar esses dados antes de criar solicitação. O cliente deve comprovar o controle do e-mail por acesso temporário enviado a esse endereço antes de atuar no atendimento.
 - **FR-010**: Cada lead válido deve originar solicitação identificável na fila comercial, com estado, pendências, origem e documentos já recebidos.
-- **FR-011**: O Justina deve definir comercial responsável conforme regra operacional vigente ou marcar a solicitação para atribuição; depois de definido, deve avisá-lo.
+- **FR-011**: Na entrega inicial, o modo padrão deve ser atribuição manual por usuário interno autorizado. O administrador deve poder ativar o rodízio automático entre comerciais ativos para novos leads; sem comercial ativo disponível, a solicitação deve permanecer pendente de atribuição manual. Em qualquer modo, após a definição do responsável, o Justina deve avisá-lo.
 - **FR-012**: O Justina deve oferecer ao cliente opções da disponibilidade do Outlook do comercial responsável; o comercial deve poder sugerir alternativas.
-- **FR-013**: O cliente deve poder escolher opção ou pedir outras datas; antes de confirmar, o Justina deve verificar novamente a disponibilidade e, em conflito, oferecer novas opções.
+- **FR-013**: O cliente com acesso temporário válido para o próprio atendimento deve poder escolher opção ou pedir outras datas; antes de confirmar, o Justina deve verificar novamente a disponibilidade e, em conflito, oferecer novas opções.
 - **FR-014**: Após confirmação válida, o Justina deve criar evento de reunião por voz no Teams, obter link e enviar convite com horário e link a todos os participantes cadastrados.
 - **FR-015**: Ao reagendar, o Justina deve atualizar evento e avisar participantes sobre novo horário e link quando mudar, preservando histórico.
 - **FR-016**: Ausência de resposta deve permanecer visível e pode originar lembretes conforme parâmetros operacionais; a data marcada, sozinha, não deve concluir a reunião.
@@ -201,13 +221,13 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 **Reunião, ata, pré-contrato e documentos — etapas 2 e início da 3, entrega inicial**
 
 - **FR-017**: O comercial deve poder registrar se a reunião ocorreu e manter pendência quando não houver confirmação.
-- **FR-018**: Após a reunião por voz no Teams, o Justina deve associar seu conteúdo registrado ao atendimento correspondente, gerar uma ata e permitir consulta apenas a usuários autorizados.
-- **FR-019**: A ata deve registrar o relato do cliente sobre seu problema, objetivo, fatos relevantes, decisões e acordos da reunião, bem como as informações necessárias a uma possível proposta: serviço pretendido, escopo e entregas, valores e honorários discutidos, condições de pagamento, partes envolvidas e pendências. Cada informação relevante deve distinguir proposta, confirmação e origem no conteúdo da reunião.
+- **FR-018**: Após a reunião por voz no Teams, o Justina deve associar seu conteúdo ao atendimento e gerar uma ata automaticamente somente se houver autorização registrada para usar esse conteúdo. Sem essa autorização, deve bloquear o processamento automático e permitir que o comercial registre a ata manualmente. A ata deve ser consultável apenas por usuários autorizados.
+- **FR-019**: A ata deve registrar o relato do cliente sobre seu problema, objetivo, fatos relevantes, decisões e acordos da reunião, bem como as informações necessárias a uma possível proposta: serviço pretendido, escopo e entregas, valores e honorários discutidos, condições de pagamento, partes envolvidas e pendências. Cada informação relevante deve distinguir proposta, confirmação e origem no conteúdo autorizado da reunião ou no registro manual atribuído ao comercial.
 - **FR-020**: O comercial deve poder conferir, corrigir e confirmar a ata e seus campos estruturados; informação ausente, ambígua ou não confirmada deve permanecer pendente, com alterações rastreáveis.
 - **FR-021**: O Justina não deve apresentar conteúdo proposto por inteligência artificial como fato confirmado, condição acordada, cláusula aprovada ou decisão jurídica sem confirmação humana correspondente.
 - **FR-022**: Quando a ata confirmada indicar avanço para possível proposta e trouxer serviço e tipo de contrato confirmados, o Justina deve propor por inteligência artificial e selecionar automaticamente um modelo contratual aprovado compatível para gerar o pré-contrato, registrando a versão utilizada. Se houver mais de um modelo plausível, a escolha exige confirmação de usuário autorizado; sem modelo compatível ou informação suficiente para escolhê-lo, deve impedir geração e indicar pendência. Sem avanço para proposta, deve preservar a ata sem gerar pré-contrato.
 - **FR-023**: O pré-contrato deve aproveitar apenas dados confirmados da ata, identificar termos indefinidos e ter estado **gerado**; esse estado não significa **revisado**, **aprovado**, **completo** ou **assinado**, nem autoriza apresentação final ou assinatura.
-- **FR-024**: Com base no serviço e nas informações coletadas, o Justina deve gerar lista de documentos necessários, vinculá-la ao atendimento e avisar o parceiro responsável.
+- **FR-024**: Com base no serviço e nas informações coletadas, o Justina deve gerar a lista de documentos a partir de uma versão aprovada para esse serviço, vinculá-la ao atendimento e avisar o parceiro responsável. Usuário autorizado pode ajustar itens para o caso antes do envio, com autoria, motivo e histórico; sem lista aprovada, o envio deve ficar pendente.
 - **FR-025**: O parceiro autorizado deve poder enviar PDFs para itens da lista, incluindo extratos e contratos bancários quando solicitados; cada arquivo deve manter vínculo com atendimento, item, remetente e data. Arquivos anteriores à lista devem permanecer vinculados até classificação autorizada.
 - **FR-026**: Comercial e parceiro autorizado devem ver itens com arquivo recebido e itens pendentes; na primeira entrega, esse estado não equivale a suficiência documental.
 - **FR-027**: A área comercial deve exibir em texto etapa, estado e pendências; mudanças devem decorrer de respostas ou eventos confirmados e conservar histórico.
@@ -227,7 +247,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 **Contratação — evolução 2**
 
-- **FR-035**: Após aprovação jurídica do parecer, o Justina deve apresentar ao cliente o parecer e as condições propostas e registrar sua resposta vinculada à versão apresentada.
+- **FR-035**: Após aprovação jurídica do parecer, o Justina deve apresentar ao cliente o parecer e as condições propostas e registrar sua resposta vinculada à versão apresentada somente mediante acesso temporário válido para esse cliente e atendimento.
 - **FR-036**: Em recusa, a oportunidade deve ser encerrada com motivo; em pedido de ajuste, a nova versão do parecer retorna à aprovação jurídica; mudança de escopo retorna antes à análise documental e jurídica.
 - **FR-037**: Após concordância do cliente com a proposta, o Justina deve complementar o pré-contrato com informações documentais conferidas e termos acordados, preservando a origem e as versões. O jurídico deve revisar e aprovar a versão final completa; qualquer alteração posterior invalida sua aprovação para assinatura.
 - **FR-038**: Somente contrato final completo e aprovado pelo jurídico pode ser enviado à Clicksign para assinatura digital de todas as partes exigidas.
@@ -239,15 +259,21 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - **FR-041**: Depois da abertura do caso, o Justina deve criar tarefas iniciais, informar financeiro e controladoria e acompanhar etapas e pendências do serviço executado pela Goulart.
 - **FR-042**: O acompanhamento da execução deve permitir apurar indicadores operacionais a partir dos estados e eventos registrados.
 
+**Retenção provisória — entrega inicial**
+
+- **FR-043**: Enquanto o escritório não definir a política de retenção, o Justina deve manter conteúdo de reuniões, atas e documentos sob os controles de acesso aplicáveis, sem exclusão automática baseada em prazo. A ausência dessa política não impede a entrada em produção da entrega inicial.
+
 ### Key Entities *(include if feature involves data)*
 
 - **Parceiro e usuário**: identificação, estado de acesso, vínculo e credenciais individuais.
 - **Perfil e permissão**: escopo por módulo, função, ação e conteúdo, inclusive inteligência artificial; permissão individual do parceiro limitada pelo escopo dele.
 - **Lead e atendimento**: dados iniciais, origem, parceiro, comercial responsável, etapa, estado, pendências e histórico; agrega reunião, ata, documentos e versões.
+- **Configuração de distribuição**: modo manual ou rodízio automático, estado da configuração e comerciais ativos elegíveis; alterações preservam autoria e momento.
+- **Acesso temporário do cliente**: e-mail validado, atendimento e etapa autorizados, prazo de validade e estado de uso; não concede acesso a outros atendimentos.
 - **Participante e reunião**: convidados, horário, histórico de reagendamentos, ocorrência confirmada, evento e link da reunião por voz no Teams.
 - **Conteúdo da reunião, ata e dado conferido**: registro associado à reunião; relato do cliente, acordos, serviço, escopo, valores e honorários; campo proposto, confirmado, corrigido ou pendente, com origem, autoria e histórico.
 - **Modelo e minuta contratual**: serviço e tipo aplicáveis, aprovação e versão do modelo; pré-contrato da reunião, versões complementadas, estado, pendências e aprovação jurídica da versão final.
-- **Item documental, documento e dado extraído**: item da lista, arquivo PDF recebido, vínculos, origem, data, estado de conferência e informações propostas ou confirmadas.
+- **Lista e item documental, documento e dado extraído**: serviço e versão aprovada da lista, ajustes autorizados por atendimento, item solicitado, arquivo PDF recebido, vínculos, origem, data, estado de conferência e informações propostas ou confirmadas.
 - **Parecer de apresentação comercial**: modelo, contexto do caso, constatações, proposta, condições e versões propostas, revisadas e aprovadas pelo jurídico, a partir da evolução 1.
 - **Resposta, assinatura e caso**: resposta vinculada às versões apresentadas; signatários e confirmações; caso e contrato assinado, a partir da evolução 2.
 - **Notificação e evento de histórico**: destinatário, ação, entrega ou falha, autoria e momento da mudança, sem conteúdo sensível no aviso.
@@ -256,25 +282,26 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 ### Measurable Outcomes
 
-Os critérios **SC-001 a SC-006** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
+Os critérios **SC-001 a SC-006** e **SC-010** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
 
 - **SC-001**: Pelo menos 90% dos participantes de teste conseguem registrar lead válido e localizar o atendimento na fila, sem ajuda, em até 3 minutos.
 - **SC-002**: Em 100% dos testes de agendamento e reagendamento, o horário confirmado corresponde a evento existente e todos os participantes cadastrados recebem convite ou atualização com link válido.
 - **SC-003**: Em 100% dos testes de conflito, horário ocupado não é confirmado e o cliente recebe novas opções.
-- **SC-004**: Em 100% das reuniões por voz com conteúdo disponível usadas na homologação, a ata apresenta relato do cliente, acordos e condições comerciais identificáveis; dados ausentes ou incertos permanecem pendentes. Em 100% dos pré-contratos gerados, a versão do modelo é identificável e o estado não indica aprovação jurídica.
-- **SC-005**: Em 100% dos testes de acesso entre parceiros, por navegação ou link direto, atendimentos, documentos e atas de outro parceiro não são exibidos nem modificáveis.
+- **SC-004**: Em 100% das reuniões por voz com conteúdo disponível e autorização registrada usadas na homologação, a ata apresenta relato do cliente, acordos e condições comerciais identificáveis; dados ausentes ou incertos permanecem pendentes. Sem autorização registrada, a geração automática é bloqueada e a ata pode ser registrada manualmente. Em 100% dos pré-contratos gerados, a versão do modelo é identificável e o estado não indica aprovação jurídica.
+- **SC-005**: Em 100% dos testes de acesso entre parceiros ou por acesso temporário do cliente, por navegação ou link direto, atendimentos, documentos e atas sem vínculo autorizado não são exibidos nem modificáveis.
 - **SC-006**: Pelo menos 90% dos usuários comerciais e parceiros do piloto identificam a etapa do atendimento e os documentos pendentes sem orientação externa.
 - **SC-007** *(evolução 1)*: Em 100% dos testes com PDFs de texto e de páginas em imagem, o jurídico consegue localizar a origem dos dados propostos e validar ou rejeitar informações incertas antes de aprovar o parecer; nenhum parecer não aprovado é apresentado ao cliente.
 - **SC-008** *(evolução 2)*: Em 100% dos testes de contratação, o contrato só é enviado para assinatura após concordância do cliente, complementação dos dados e aprovação jurídica da versão final; o caso permanece fechado até confirmação de todas as assinaturas exigidas.
 - **SC-009** *(evolução 1)*: Pelo menos 90% dos clientes participantes do piloto conseguem localizar no parecer o problema analisado, o serviço proposto e as condições comerciais em até 3 minutos, sem orientação externa.
+- **SC-010** *(entrega inicial)*: Em 100% dos testes sem política de retenção definida, conteúdo de reuniões, atas e documentos permanecem disponíveis a usuários autorizados e não são excluídos automaticamente por prazo.
 
 ## Assumptions
 
-- A definição de comercial responsável segue regra operacional a configurar ou atribuição humana; esta spec não determina critérios de distribuição.
+- A entrega inicial começa com atribuição manual; o administrador pode ativar rodízio automático entre comerciais ativos para novos leads. A configuração não altera automaticamente responsáveis já definidos.
 - O negócio definirá participantes dos convites, signatários exigidos e a relação integral de dados que compõem contrato completo; a primeira entrega registra os insumos explicitamente informados e mantém outras lacunas visíveis.
-- O negócio aprovará e manterá modelos contratuais, modelos de parecer, critérios de compatibilidade e conteúdo da lista documental. O Justina não inventa cláusulas nem documentos obrigatórios.
+- O negócio aprovará e manterá modelos contratuais, modelos de parecer, critérios de compatibilidade e listas documentais por serviço. O Justina não inventa cláusulas nem documentos obrigatórios.
 - O negócio definirá eventos que geram lembretes, frequência e preferências de canal. Falha de aviso não altera o estado do atendimento.
 - Disponibilidade, eventos e conteúdo registrado da reunião dependem de acesso autorizado aos serviços Microsoft 365. A assinatura digital dos contratos depende da disponibilidade da Clicksign. Indisponibilidades deixam pendência visível, sem simular conclusão.
-- A reunião por voz terá registro de conteúdo autorizado e utilizável para elaborar a ata. A forma de obtenção desse conteúdo e eventuais exigências de consentimento serão definidas no planejamento e na operação do escritório.
-- Regras legais específicas, prazos de retenção e critérios de suficiência documental não foram informados e exigem definição do negócio antes de incorporá-los ao fluxo correspondente.
+- A reunião por voz terá registro de conteúdo utilizável para elaborar a ata automática quando houver autorização registrada no Justina. A forma de obtenção do conteúdo e os requisitos para coletar essa autorização serão definidos no planejamento e na operação do escritório.
+- Regras legais específicas e critérios de suficiência documental não foram informados e exigem definição do negócio antes de incorporá-los ao fluxo correspondente. Os prazos de retenção ainda serão definidos pelo escritório; até lá, a entrega inicial mantém conteúdo de reuniões, atas e documentos sem exclusão automática baseada em prazo.
 - Conteúdo produzido por inteligência artificial é sempre proposta sujeita a conferência; aprovação jurídica e confirmação das assinaturas são atos distintos e explícitos.
