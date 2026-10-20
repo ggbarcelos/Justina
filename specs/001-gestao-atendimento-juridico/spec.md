@@ -26,7 +26,7 @@ As **quatro etapas do atendimento** descrevem a jornada de uma oportunidade. As 
 
 **Evolução 1 — análise jurídica.** Acrescenta verificação de suficiência, pedidos de complemento, extração de informações dos documentos em PDF, cruzamento com a ata, geração de parecer em modelo de apresentação comercial, revisão, ajustes e aprovação jurídica do parecer apresentável.
 
-**Evolução 2 — contratação.** Acrescenta apresentação do parecer ao cliente, aceite ou recusa, negociação, complementação do pré-contrato após concordância do cliente, aprovação jurídica da versão final, envio à plataforma de assinatura digital do escritório, acompanhamento de assinaturas e abertura do caso após todas as assinaturas exigidas.
+**Evolução 2 — contratação.** Acrescenta apresentação do parecer ao cliente, aceite ou recusa, negociação, complementação do pré-contrato após concordância do cliente, aprovação jurídica da versão final, envio à Clicksign para assinatura digital, acompanhamento de assinaturas e abertura do caso após todas as assinaturas exigidas.
 
 **Evolução 3 — execução.** Acrescenta tarefas do serviço jurídico, comunicação a financeiro e controladoria, gestão de pendências da execução e indicadores. A prestação jurídica continua sob responsabilidade da equipe da Goulart.
 
@@ -136,7 +136,7 @@ Como cliente, quero avaliar o parecer e responder à proposta; como comercial e 
 3. **Dado** pedido de ajuste no parecer ou nas condições, **quando** surge nova versão, **então** ela retorna à revisão e aprovação jurídica; se o escopo mudar, o atendimento retorna antes à análise documental e jurídica.
 4. **Dada** a concordância do cliente com a proposta apresentada, **quando** o contrato é preparado, **então** o pré-contrato da reunião é complementado com dados documentais conferidos, serviço, escopo, valores e honorários acordados, condições e identificação das partes; lacunas permanecem visíveis.
 5. **Dado** um contrato completo, **quando** o jurídico revisa e aprova sua versão final, **então** a aprovação identifica versão e responsável; alteração posterior exige nova revisão e aprovação.
-6. **Dado** um contrato final completo e aprovado, **quando** ele é enviado à plataforma de assinatura digital do escritório, **então** cada assinatura exigida é acompanhada; o caso só é aberto após a confirmação de todas.
+6. **Dado** um contrato final completo e aprovado, **quando** ele é enviado à Clicksign, **então** cada assinatura exigida é acompanhada; o caso só é aberto após a confirmação de todas.
 
 ### User Story 8 — Iniciar e acompanhar o serviço (Prioridade: P3; evolução 3)
 
@@ -230,7 +230,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - **FR-035**: Após aprovação jurídica do parecer, o Justina deve apresentar ao cliente o parecer e as condições propostas e registrar sua resposta vinculada à versão apresentada.
 - **FR-036**: Em recusa, a oportunidade deve ser encerrada com motivo; em pedido de ajuste, a nova versão do parecer retorna à aprovação jurídica; mudança de escopo retorna antes à análise documental e jurídica.
 - **FR-037**: Após concordância do cliente com a proposta, o Justina deve complementar o pré-contrato com informações documentais conferidas e termos acordados, preservando a origem e as versões. O jurídico deve revisar e aprovar a versão final completa; qualquer alteração posterior invalida sua aprovação para assinatura.
-- **FR-038**: Somente contrato final completo e aprovado pelo jurídico pode ser enviado à plataforma de assinatura digital utilizada pelo escritório para assinatura de todas as partes exigidas.
+- **FR-038**: Somente contrato final completo e aprovado pelo jurídico pode ser enviado à Clicksign para assinatura digital de todas as partes exigidas.
 - **FR-039**: O Justina deve acompanhar cada assinatura exigida e poder lembrar signatários pendentes; sem confirmação de todas, não deve abrir caso.
 - **FR-040**: Confirmadas todas as assinaturas exigidas, o Justina deve abrir caso e arquivar contrato assinado, preservando vínculo com o atendimento.
 
@@ -274,7 +274,7 @@ Os critérios **SC-001 a SC-006** avaliam a entrega inicial em homologação com
 - O negócio definirá participantes dos convites, signatários exigidos e a relação integral de dados que compõem contrato completo; a primeira entrega registra os insumos explicitamente informados e mantém outras lacunas visíveis.
 - O negócio aprovará e manterá modelos contratuais, modelos de parecer, critérios de compatibilidade e conteúdo da lista documental. O Justina não inventa cláusulas nem documentos obrigatórios.
 - O negócio definirá eventos que geram lembretes, frequência e preferências de canal. Falha de aviso não altera o estado do atendimento.
-- Disponibilidade, eventos e conteúdo registrado da reunião dependem de acesso autorizado aos serviços Microsoft 365. A plataforma de assinatura digital do escritório constava como Clicksign na versão anterior desta especificação; o nome será confirmado pelo usuário. Indisponibilidades deixam pendência visível, sem simular conclusão.
+- Disponibilidade, eventos e conteúdo registrado da reunião dependem de acesso autorizado aos serviços Microsoft 365. A assinatura digital dos contratos depende da disponibilidade da Clicksign. Indisponibilidades deixam pendência visível, sem simular conclusão.
 - A reunião por voz terá registro de conteúdo autorizado e utilizável para elaborar a ata. A forma de obtenção desse conteúdo e eventuais exigências de consentimento serão definidas no planejamento e na operação do escritório.
 - Regras legais específicas, prazos de retenção e critérios de suficiência documental não foram informados e exigem definição do negócio antes de incorporá-los ao fluxo correspondente.
 - Conteúdo produzido por inteligência artificial é sempre proposta sujeita a conferência; aprovação jurídica e confirmação das assinaturas são atos distintos e explícitos.
