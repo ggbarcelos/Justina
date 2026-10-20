@@ -13,7 +13,7 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 | Campo | Decisão |
 | --- | --- |
 | Linguagem/versão | C# / .NET 11, SDK e pacotes compatíveis fixados enquanto RC2; solução nova `Justina.slnx` |
-| Dependências primárias | ASP.NET Core Minimal API, Blazor WebAssembly, Bootstrap, EF Core com Npgsql, xUnit; JavaScript pequeno para service worker, Web Crypto e IndexedDB |
+| Dependências primárias | ASP.NET Core Minimal API, Blazor WebAssembly, Bootstrap, EF Core com Npgsql, xUnit; JavaScript pequeno para service worker, Web Crypto e IndexedDB; Microsoft Graph para agenda/Teams e transcrição quando disponível |
 | Dados | PostgreSQL por ambiente; arquivos em Supabase Storage privado em homologação/produção; stack Supabase local em Docker para desenvolvimento/teste |
 | Testes | xUnit unitário, integração HTTP por rota/verbo com PostgreSQL real, contrato/storage contra Supabase local isolado, testes de interação PWA em navegador desktop/móvel |
 | Plataforma | Contêineres Linux em host Docker; navegador moderno com HTTPS em implantação remota e `localhost` no desenvolvimento |
@@ -28,7 +28,7 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 | --- | --- | --- |
 | I–II Vertical Slice e fronteiras | Fatias por caso de uso, endpoint chama handler diretamente | `architecture.md` define entrada, handler, domínio, EF e UI/API; sem mediador |
 | III Persistência | EF Core isolado, sem repositório genérico | Infra do hospedeiro fornece Npgsql e storage; clientes não acessam provedores |
-| IV HTTP | DTOs e erros explícitos | `contracts/` define 400/401/403/404/409/5xx e autorização por recurso |
+| IV HTTP | DTOs e erros explícitos | `contracts/` define 400/401/403/404/409/5xx, autorização por recurso e validação CSRF explícita nos comandos JSON com cookie |
 | V Testes | xUnit, PostgreSQL e Storage reais isolados | `quickstart.md` exige suíte Docker e testes de integração local Supabase |
 | VI Simplicidade | Separação por confiança/runtime somente | Núcleo reutilizável e dois clientes têm justificativa; sem CQRS obrigatório |
 | VII Segurança/UX | Dados sensíveis fora de cliente persistente | Consentimento, TTL, limpeza, PWA e estados acessíveis registrados |
@@ -41,7 +41,7 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 
 | Fase | Capacidades e prova de aceite | Dependências |
 | --- | --- | --- |
-| Inicial | US1–US5, US9; FR-001–FR-030, FR-043–FR-050; SC-001–SC-006, SC-010–SC-012. Pré-contrato apenas **gerado**; documento apenas **recebido/pendente** | Acessos, templates/listas aprovados, Microsoft 365 autorizado, captura de reunião autorizada, IA configurada, Supabase e Docker |
+| Inicial | US1–US5, US9; FR-001–FR-030, FR-043–FR-050; SC-001–SC-006, SC-010–SC-012. Pré-contrato apenas **gerado**; documento apenas **recebido/pendente** | Acessos, templates/listas aprovados, calendário Microsoft 365 autorizado; transcrição somente se política, permissão, produção do artefato e autorização de uso permitirem, com ata manual nos demais casos; IA configurada, Supabase e Docker |
 | Evolução 1 | US6; FR-031–FR-034; SC-007/SC-009. Suficiência, extração e parecer aprovado | Dados/documentos da inicial; critérios jurídicos e modelos aprovados |
 | Evolução 2 | US7; FR-035–FR-040; SC-008. Proposta, contrato final, Clicksign e abertura do caso | Parecer aprovado da evolução 1; signatários e completude definidos |
 | Evolução 3 | US8; FR-041–FR-042. Execução e indicadores | Caso aberto da evolução 2; processos financeiro/controladoria definidos |
@@ -72,17 +72,17 @@ deploy/
 
 ## Pesquisa e desenho
 
-- Fase 0 concluída em [research.md](research.md): renderização PWA, cache, dados locais, banco/storage, autenticação, integrações e alternativas.
+- Fase 0 revisada com o MCP Microsoft Learn em [research.md](research.md): renderização PWA, cache, dados locais, banco/storage, proteção CSRF, agenda/Teams, transcrições, integrações e alternativas.
 - Fase 1 concluída em [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md) e [architecture.md](architecture.md).
 - A decomposição em tarefas e sprints será feita em etapa posterior por `speckit-tasks`, preservando esta separação de fases.
 
 ## Riscos, dependências e esclarecimentos necessários
 
-1. **Conteúdo do Teams e autorização**: confirmar com o escritório a forma de coleta e as permissões Microsoft Graph/Teams disponíveis; sem conteúdo utilizável, usar ata manual conforme FR-018. A integração não pode simular transcrição.
+1. **Agenda e conteúdo do Teams**: validar no tenant a conta organizadora, o modo de permissão do Graph, o calendário com Teams habilitado e as políticas de transcrição. A entrega usa evento Outlook com reunião online e `event.onlineMeeting.joinUrl`; criação do evento não produz transcrição. A leitura de transcrições exige permissão e política próprias, artefato efetivamente produzido e autorização registrada para uso do conteúdo. Ausência ou falha mantém a ata manual de FR-018; a integração não simula transcrição.
 2. **Modelos e documentos**: negócio precisa aprovar modelos, listas, critérios de compatibilidade e participantes; ausência bloqueia geração/envio correspondente, não todo o produto.
 3. **Retenção**: dados jurídicos no servidor seguem FR-043 até política futura. O prazo técnico de 24 h afeta só resumos locais; validar esse compromisso de risco com o responsável por segurança antes da publicação.
 4. **Revogação offline**: nenhuma PWA pode apagar remotamente um dispositivo desconectado. O risco residual dura no máximo a validade local e exige comunicação transparente ao usuário.
-5. **Versões .NET 11 RC2/Supabase local**: fixar tags/digests e matriz de compatibilidade no momento da implementação; estabelecer gate para atualizar SDK/runtime/pacotes à versão estável de .NET 11 antes da produção, com build/testes completos, e versionar o recorte do Compose Supabase.
+5. **Versões .NET 11 RC2/Supabase local**: fixar tags/digests e matriz de compatibilidade no momento da implementação; estabelecer gate para atualizar SDK/runtime/pacotes à versão estável de .NET 11 antes da produção, com build/testes completos, e versionar o recorte do Compose Supabase. A [documentação do .NET 11](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-11/overview) ainda o identifica como prévia em 2026-10-20.
 6. **Push e Teams**: permissões, escolha dos eventos e frequência de lembretes dependem de configuração operacional; falhas mantêm pendências visíveis.
 
 ## Rastreabilidade

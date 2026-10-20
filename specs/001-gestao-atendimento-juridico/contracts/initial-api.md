@@ -12,11 +12,11 @@ Base `/api/v1`, JSON `camelCase`, IDs opacos e timestamps ISO 8601 UTC. Arquivo 
 | `POST /client-access` | `{ attendanceId, stage }` | 202 resposta neutra; envia acesso ao e-mail validado | FR-009, FR-013 |
 | `POST /client-access/redeem` | token temporário | 200 sessão limitada a atendimento/etapa; 401 expirado/usado/inválido | FR-009, FR-013 |
 | `GET /attendances/{id}/schedule-options` | janela solicitada | 200 horários livres ou pendência de disponibilidade; 503 externo indisponível | FR-012–013 |
-| `POST /attendances/{id}/meeting` | horário, participantes, chave idempotente | 201 evento/link só após confirmação Teams; 409 conflito com novas opções; 503 sem confirmação | FR-013–014 |
-| `PUT /attendances/{id}/meeting` | novo horário, revisão, chave idempotente | 200 revisão/evento; 409 conflito; 503 mantém estado anterior | FR-015–016 |
+| `POST /attendances/{id}/meeting` | horário, participantes, chave idempotente | 201 só após criar evento Outlook online Teams, guardar ID e `onlineMeeting.joinUrl`; 409 conflito com novas opções; 503 sem confirmação | FR-013–014 |
+| `PUT /attendances/{id}/meeting` | novo horário, revisão, chave idempotente | 200 só após atualizar evento e histórico; 409 conflito; 503 mantém estado anterior e reconcilia o Graph | FR-015–016 |
 | `POST /attendances/{id}/meeting/occurrence` | `{ occurred, expectedVersion }` | 200 estado/pendência; não inferir ocorrência pela data | FR-017 |
 | `POST /attendances/{id}/meeting/content-authorization` | registro de autorização e referência auditável | 201 autorização; 403 se ator não puder registrar | FR-018 |
-| `POST /attendances/{id}/meeting/content` | referência ao conteúdo obtido de forma autorizada | 202 associação/pendência; sem conteúdo válido não gera ata | FR-018 |
+| `POST /attendances/{id}/meeting/content` | referência, tipo, origem e ID do conteúdo obtido de forma autorizada | 202 associação/pendência; link Teams sem transcrição não é conteúdo; sem artefato válido não gera ata | FR-018 |
 | `POST /attendances/{id}/minutes/generate` | reunião/versão | 202 proposta ou 409 sem autorização/conteúdo; falha IA deixa pendência | FR-018–021 |
 | `PUT /attendances/{id}/minutes` | campos, origem, estado, revisão; via manual ou correção | 200 nova versão; 400 campos, 409 revisão | FR-019–020 |
 | `POST /attendances/{id}/minutes/confirm` | `{ version }` | 200 versão confirmada; 409 se pendências impedirem caso de uso | FR-020–023 |
@@ -36,3 +36,5 @@ Base `/api/v1`, JSON `camelCase`, IDs opacos e timestamps ISO 8601 UTC. Arquivo 
 | `GET/PUT /notifications/preferences` | preferências por canal/evento | 200; conteúdo sem segredo | FR-028–030 |
 
 **Nota de desenho**: `GET/POST` numa mesma célula representa duas combinações rota/verbo, cada uma com validação e teste próprios. Regras de negócio para participantes, modelos e lembretes dependem de configuração/aprovação do escritório; o contrato não inventa valores. Em operações Microsoft/IA, `202` indica processamento/pendência, não sucesso final. O cliente consulta o atendimento para o estado confirmado. Não há rota de análise de suficiência, parecer, contrato final, Clicksign ou execução nesta fase.
+
+Na confirmação de agenda, a chave interna `Idempotency-Key` é mapeada ao `event.transactionId` do Graph. Timeout ou resposta incerta exige localizar/reconciliar o evento antes de nova tentativa. Disponibilidade consultada por `getSchedule` não reserva horário. O convite deve referenciar o evento do organizador, que contém o link Teams em `onlineMeeting.joinUrl`; a leitura posterior de transcrição requer permissão e política separadas. Ver [pesquisa](../research.md#7-integrações-e-consistência) e [contrato de acesso](access.md) para CSRF em todos os comandos.

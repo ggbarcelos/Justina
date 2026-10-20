@@ -5,7 +5,7 @@
 ## Pré-requisitos
 
 - Docker Engine/Compose recente, espaço suficiente para SDK .NET 11 RC2, PostgreSQL e stack Supabase local; navegador desktop e móvel/emulação para validação PWA. Versões de imagem e SDK devem estar fixadas por tag/digest e `global.json` quando a implementação começar.
-- Integrações Microsoft 365 e IA em sandbox com credenciais de teste para cenários end-to-end que as exercitam; cenários determinísticos de falha usam adaptadores locais. Nunca usar conta, bucket, banco ou chave de produção.
+- Integrações Microsoft 365 e IA em sandbox com credenciais de teste para cenários end-to-end que as exercitam; cenários determinísticos de falha usam adaptadores locais. O tenant de teste deve ter organizador com calendário/Teams, consentimento para permissões Graph de calendário e, para o cenário de ata automática, política e permissão próprias para transcrição. Nunca usar conta, bucket, banco ou chave de produção.
 - `localhost` é permitido para teste de service worker; host remoto precisa HTTPS válido. Não colocar segredos em `appsettings` públicos, `wwwroot`, build args, manifesto ou repositório.
 
 ## Stack local prevista
@@ -29,15 +29,15 @@ O Compose deve definir healthchecks, dependências, redes privadas e volumes por
 
 | Cenário | Procedimento resumido | Resultado esperado |
 | --- | --- | --- |
-| Acesso e portabilidade | Criar parceiro/usuário, reduzir escopo, tentar link direto e rodar AdminCore no host de referência | 403/404 sem conteúdo indevido; núcleo não depende de Justina/Supabase/tema; SC-005 |
+| Acesso e portabilidade | Criar parceiro/usuário, reduzir escopo, tentar link direto; enviar comandos JSON e upload com token CSRF válido/ausente/inválido; rodar AdminCore no host de referência | 403/404 sem conteúdo indevido; 400 antes de mutação sem CSRF válido; núcleo não depende de Justina/Supabase/tema; SC-005 |
 | Lead e distribuição | Registrar lead válido/inválido, atribuir manualmente e ativar rodízio com/sem comercial ativo | Erros 400 por campo; fila/pendência e aviso coerentes; SC-001 |
-| Agenda | Escolher opção Outlook, simular conflito e reagendar | Só confirmar após evento Teams/convite; conflito 409 com alternativas; SC-002/003 |
-| Ata e pré-contrato | Reunião com/sem autorização de conteúdo; conferir dados incertos, selecionar modelo aprovado | Sem consentimento não roda IA; ata manual possível; pré-contrato `generated`, nunca aprovado; SC-004 |
+| Agenda | Escolher opção via `getSchedule`, simular conflito, criar evento Outlook online Teams, repetir por timeout/chave idempotente e reagendar | Um evento e convite com `onlineMeeting.joinUrl`; nenhum evento duplicado no retry; conflito 409 com alternativas; SC-002/003 |
+| Ata e pré-contrato | No tenant de teste, produzir transcrição com permissão/política válidas; repetir sem transcrição, sem permissão e sem autorização de uso; conferir dados incertos, selecionar modelo aprovado | Link Teams sozinho não gera ata; sem artefato/autorização não roda IA e ata manual permanece possível; pré-contrato `generated`, nunca aprovado; SC-004 |
 | Arquivos | Enviar PDF para lista aprovada, consultar via parceiro autorizado e outro parceiro | Objeto privado no Storage local, vínculo no PostgreSQL; outro parceiro não acessa; recebido não significa suficiente; SC-005/006 |
 | Retenção provisória | Avançar relógio sem política de retenção | Reunião/ata/PDF permanecem disponíveis a autorizados; SC-010 |
-| PWAs | Instalar ambas, perder rede, interromper update, ativar/revogar opt-in e inspecionar storage | Shell abre; ações online indisponíveis; resumos cifrados expiram/limpam; nenhum PDF/dado pessoal em cache; SC-011/012 |
+| PWAs | Publicar/instalar ambas, inspecionar `service-worker-assets.js` e Cache API, abrir deep link offline, navegar para auth/API offline, manter múltiplas abas durante update, interromper download, ativar/revogar opt-in e simular quota/401/403/426 | `updateViaCache: 'none'`; shell só para rotas cliente; versão anterior continua se update falhar e nova aguarda fechamento das abas; ações online indisponíveis; resumos cifrados expiram/limpam; nenhum PDF/dado pessoal em cache; SC-011/012 |
 
-Cada combinação rota/verbo em [contracts/access.md](contracts/access.md) e [contracts/initial-api.md](contracts/initial-api.md) terá teste de integração de pipeline real. Cada regra nova terá teste unitário xUnit. Os testes de Storage incluem upload e recuperação de objeto privado no Supabase local, isolado de produção.
+Cada combinação rota/verbo em [contracts/access.md](contracts/access.md) e [contracts/initial-api.md](contracts/initial-api.md) terá teste de integração de pipeline real, incluindo comandos com token CSRF válido, ausente e inválido. Cada regra nova terá teste unitário xUnit. Os testes de Storage incluem upload e recuperação de objeto privado no Supabase local, isolado de produção. Os cenários Graph em tenant de teste formam um gate de integração externa também executado pelo fluxo Docker com perfil e segredos de teste próprios; a suíte padrão usa adaptadores determinísticos e não exige tenant de produção.
 
 ## Configuração de implantação remota
 
