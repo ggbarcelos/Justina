@@ -1,0 +1,191 @@
+---
+description: "Tarefas executáveis da feature 001 — gestão do atendimento comercial e jurídico"
+---
+
+# Tasks: Gestão do atendimento comercial e jurídico
+
+**Input**: `spec.md`, `plan.md`, `architecture.md`, `research.md`, `data-model.md`, `contracts/` e `quickstart.md` neste diretório.
+
+**Organização**: tarefas por história e fatia vertical. `[P]` indica arquivos independentes e ausência de dependência em tarefa incompleta. Cada tarefa tem chave remota `001-Tnnn`. Testes são exigidos pelo plano e por `quickstart.md`; os testes de cada história precedem sua implementação e devem falhar pelo comportamento ainda ausente. Nenhuma caixa está marcada porque este documento planeja trabalho futuro.
+
+**Planejamento**: sem capacidade ou velocity registrada para Justina, a Sprint 01 é provisória e contém somente US1, a história P1 que habilita as demais, mais sua infraestrutura bloqueadora. Estimativas, responsáveis e capacidade dependem do time; não foram inventados. A sprint começa na próxima segunda-feira após 2026-10-20. Evoluções 1–3 permanecem no Product Backlog, sem migração ou endpoint antecipado.
+
+## Sprint 01 — 2026-10-26 — 2026-11-08 (provisória)
+
+**Sprint Goal**: disponibilizar administração de parceiros e acessos com bloqueio real na API, versões de modelos e prova de portabilidade do núcleo. **Capacidade/estimativa**: pendentes de dados do time. **Dependências externas**: identidade inicial do administrador, catálogo de módulos e modelos aprovados pelo escritório. Caso esses insumos não cheguem, manter a história em refinamento sem declarar aceite.
+
+### Phase 1: Setup (Shared Infrastructure)
+
+- [ ] T001 Fixar SDK .NET 11 e versões compatíveis de ASP.NET Core, EF Core, Npgsql e xUnit em `global.json` e `Directory.Packages.props`, com gate documentado para release estável antes de produção.
+- [ ] T002 Criar solução XML `Justina.slnx` e projetos `src/Justina.Api/Justina.Api.csproj`, `src/Justina.AdminCore/Justina.AdminCore.csproj`, `src/Justina.Dashboard.Client/Justina.Dashboard.Client.csproj`, `src/Justina.Partner.Client/Justina.Partner.Client.csproj` e projetos de `tests/` definidos em `plan.md`.
+- [ ] T003 [P] Configurar formatação, analisadores e ignores de build/segredos em `.editorconfig`, `Directory.Build.props` e `.gitignore`.
+- [ ] T004 [P] Criar Compose local isolável para dev/test, Supabase self-hosted versionado, jobs `migrate`/`provision-storage` e healthchecks em `deploy/local/compose.yml` e `deploy/local/.env.example`.
+- [ ] T005 Criar runner Docker de testes com banco/buckets isolados, código de saída fiel e limpeza determinística em `deploy/local/test.sh`.
+
+### Phase 2: Foundational (Blocking Prerequisites)
+
+- [ ] T006 Criar `JustinaDbContext`, migração inicial apenas do schema Justina e job explícito de migração em `src/Justina.Api/Infrastructure/Persistence/JustinaDbContext.cs`, `src/Justina.Api/Infrastructure/Persistence/Migrations/` e `deploy/local/compose.yml`.
+- [ ] T007 [P] Configurar Minimal API, DTOs, OpenAPI, `ProblemDetails`, validação e respostas `no-store` em `src/Justina.Api/Program.cs` e `src/Justina.Api/Infrastructure/Http/ApiDefaults.cs`.
+- [ ] T008 Implementar sessão por cookie host-only, login/logout, endpoint de CSRF e filtro que bloqueia comandos JSON e upload sem token válido em `src/Justina.Api/Features/Access/AuthEndpoints.cs` e `src/Justina.Api/Infrastructure/Http/CsrfEndpointFilter.cs`.
+- [ ] T009 [P] Implementar autenticação de recurso e política de decisão por ação, parceiro, atendimento e usuário bloqueado em `src/Justina.Api/Infrastructure/Security/ResourceAuthorization.cs`.
+- [ ] T010 [P] Implementar cliente servidor de Storage privado, proxy de bytes e provisionamento default-deny em `src/Justina.Api/Infrastructure/Storage/PrivateStorageClient.cs` e `deploy/local/provision-storage.sh`.
+- [ ] T011 [P] Criar registro de eventos append-only, versão de concorrência e intenções externas idempotentes em `src/Justina.Api/Infrastructure/Persistence/AttendanceEvent.cs` e `src/Justina.Api/Infrastructure/Persistence/ExternalOperation.cs`.
+- [ ] T012 Criar fixture HTTP/PostgreSQL/Supabase Storage local e testar isolamento, CSRF em POST/PUT/PATCH/DELETE e respostas de erro em `tests/Justina.Api.IntegrationTests/Infrastructure/JustinaWebApplicationFactory.cs` e `tests/Justina.Api.IntegrationTests/Infrastructure/SecurityPipelineTests.cs`.
+- [ ] T013 Configurar proxy de mesma origem para `/api`, hosts separados e HTTPS local/remoto em `deploy/local/proxy.conf` e `deploy/remote/proxy.conf`.
+
+### Phase 3: User Story 1 — Administrar parceiros e acessos (P1, MVP)
+
+**Goal**: administrador gerencia parceiros, usuários, permissões e modelos versionados; acesso direto também é negado. **Independent Test**: cadastrar parceiro/usuário, reduzir escopo, bloquear usuário, testar menu, URL direta e versão de modelo; executar AdminCore em host de referência sem dependência do Justina.
+
+- [ ] T014 [P] [US1] Escrever testes unitários de concessão limitada ao escopo do parceiro e revisão de autorização em `tests/Justina.UnitTests/Access/AdministrationRulesTests.cs`.
+- [ ] T015 [P] [US1] Escrever testes HTTP por rota/verbo de `contracts/access.md`, incluindo 401/403/404, CSRF e bloqueio após redução de escopo em `tests/Justina.Api.IntegrationTests/Features/Access/AccessEndpointsTests.cs`.
+- [ ] T016 [P] [US1] Escrever teste de host de referência com catálogo, persistência e tema próprios em `tests/Justina.AdminCore.ReferenceHostTests/AdministrationPortabilityTests.cs`.
+- [ ] T017 [US1] Definir `User`, `PartnerScope`, `PermissionGrant` e interfaces de catálogo, política, identidade e armazenamento sem dependência Justina/EF em `src/Justina.AdminCore/Administration/`.
+- [ ] T018 [US1] Implementar casos de uso de parceiro, usuário, concessão, bloqueio e incremento de revisão em `src/Justina.AdminCore/Administration/AdministrationService.cs`.
+- [ ] T019 [US1] Persistir parceiros, usuários, concessões e `AccessRevision` com concorrência em `src/Justina.Api/Features/Access/AccessEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
+- [ ] T020 [US1] Adaptar catálogo, políticas e armazenamento do Justina ao AdminCore em `src/Justina.Api/Features/Access/JustinaAdministrationAdapter.cs`.
+- [ ] T021 [US1] Implementar rotas de parceiros, usuários, permissões e catálogo de `contracts/access.md` com autorização por ação/recurso em `src/Justina.Api/Features/Access/AdministrationEndpoints.cs`.
+- [ ] T022 [P] [US1] Implementar modelos de contrato e parecer com versões imutáveis, aprovação/desativação e rotas administrativas de `contracts/initial-api.md` em `src/Justina.Api/Features/Access/TemplateEndpoints.cs` e `src/Justina.Api/Features/Access/TemplateEntities.cs`.
+- [ ] T023 [US1] Criar telas de administração de parceiros, usuários, permissões e modelos com estados acessíveis em `src/Justina.Dashboard.Client/Features/Administration/AdministrationPage.razor` e `src/Justina.Dashboard.Client/Features/Administration/TemplatePage.razor`.
+- [ ] T024 [US1] Integrar sessão, menus autorizados e bloqueio de navegação direta nas duas áreas em `src/Justina.Dashboard.Client/App.razor` e `src/Justina.Partner.Client/App.razor`, mantendo a API como autoridade.
+- [ ] T025 [US1] Validar a história com host de referência, teste de acesso entre parceiros e navegação por teclado em `tests/Justina.Pwa.BrowserTests/Access/AccessJourneyTests.cs`.
+
+## Product Backlog (sem sprint)
+
+### Phase 4: User Story 2 — Registrar e distribuir o lead (P1, entrega inicial)
+
+**Goal**: registrar lead, abrir atendimento e atribuir comercial manualmente ou por rodízio configurado. **Independent Test**: lead válido/inválido, arquivo inicial, atribuição manual, rodízio com/sem comercial elegível e acesso temporário restrito à etapa.
+
+- [ ] T026 [P] [US2] Escrever testes de validação, fila, atribuição manual/rodízio e concorrência em `tests/Justina.Api.IntegrationTests/Features/Leads/LeadFlowTests.cs`.
+- [ ] T027 [P] [US2] Escrever testes de token temporário com e-mail validado, expiração, uso único e isolamento por atendimento/etapa em `tests/Justina.Api.IntegrationTests/Features/ClientAccess/ClientAccessTests.cs`.
+- [ ] T028 [US2] Persistir `Lead`, `Attendance`, `AssignmentPolicy`, `AssignmentEvent` e `ClientAccessGrant` com migração em `src/Justina.Api/Features/Leads/LeadEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
+- [ ] T029 [US2] Implementar registro, fila, detalhe, histórico, atribuição manual e rodízio transacional em `src/Justina.Api/Features/Leads/LeadEndpoints.cs` e `src/Justina.Api/Features/Leads/AssignmentHandlers.cs`.
+- [ ] T030 [US2] Implementar emissão por e-mail, hash, resgate e sessão limitada do acesso temporário em `src/Justina.Api/Features/ClientAccess/ClientAccessEndpoints.cs`.
+- [ ] T031 [US2] Criar jornada web própria e online para registro de lead e acesso temporário do cliente em `src/Justina.Api/Features/ClientAccess/ClientLeadPage.cs` e `src/Justina.Api/Features/ClientAccess/ClientJourneyEndpoints.cs`.
+- [ ] T032 [US2] Criar fila comercial, filtros, detalhe, atribuição e estado textual em `src/Justina.Dashboard.Client/Features/Leads/LeadQueue.razor` e `src/Justina.Dashboard.Client/Features/Leads/AttendanceDetail.razor`.
+- [ ] T033 [US2] Criar entrada de lead/consulta autorizada na área parceira em `src/Justina.Partner.Client/Features/Leads/PartnerLeadPage.razor`.
+- [ ] T034 [US2] Avisar responsável após atribuição confirmada sem vazar conteúdo no aviso em `src/Justina.Api/Features/Notifications/AssignmentNotificationHandler.cs`.
+
+### Phase 5: User Story 3 — Agendar e reagendar a reunião (P1, entrega inicial)
+
+**Goal**: consultar disponibilidade real, confirmar evento Outlook com link Teams e reagendar com histórico. **Independent Test**: opção válida/conflitante, idempotência sob timeout, convite a todos os participantes e bloqueio de acesso temporário inválido.
+
+- [ ] T035 [P] [US3] Escrever testes de contrato, conflito 409, retry idempotente e falha Graph sem confirmação em `tests/Justina.Api.IntegrationTests/Features/Scheduling/SchedulingTests.cs`.
+- [ ] T036 [P] [US3] Escrever teste de Graph em tenant de teste para `getSchedule`, evento Teams, convites e reagendamento em `tests/Justina.Api.IntegrationTests/External/GraphCalendarTests.cs`.
+- [ ] T037 [US3] Persistir `Meeting`, `MeetingRevision` e `Participant` com IDs Graph e UTC/timezone em `src/Justina.Api/Features/Scheduling/MeetingEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
+- [ ] T038 [US3] Implementar adaptador Graph de `getSchedule`, evento `isOnlineMeeting`, `transactionId`, reconciliação e atualização em `src/Justina.Api/Infrastructure/Microsoft365/GraphCalendarAdapter.cs`.
+- [ ] T039 [US3] Implementar opções, confirmação, reagendamento e alteração de participantes com revalidação e histórico em `src/Justina.Api/Features/Scheduling/SchedulingEndpoints.cs`.
+- [ ] T040 [US3] Criar jornada online de escolha de horário por acesso temporário em `src/Justina.Api/Features/ClientAccess/SchedulingPage.cs`.
+- [ ] T041 [US3] Criar painel comercial de alternativas e estado de convite em `src/Justina.Dashboard.Client/Features/Scheduling/MeetingSchedule.razor`.
+- [ ] T042 [US3] Registrar aviso de ausência de resposta e falha de convite sem avançar estado em `src/Justina.Api/Features/Notifications/MeetingNotificationHandler.cs`.
+
+### Phase 6: User Story 4 — Conferir a ata e gerar o pré-contrato (P1, entrega inicial)
+
+**Goal**: registrar ocorrência/autorização, produzir ou escrever ata, conferir campos e gerar minuta apenas `generated`. **Independent Test**: transcrição real autorizada versus ausente, ata manual, dado ambíguo, modelo único/ambíguo/inexistente e reunião sem avanço.
+
+- [ ] T043 [P] [US4] Escrever testes de consentimento, fonte, ata manual, revisão humana e campos pendentes em `tests/Justina.Api.IntegrationTests/Features/Minutes/MinutesTests.cs`.
+- [ ] T044 [P] [US4] Escrever testes de seleção de modelo, ausência/ambiguidade, lacunas e estado apenas `generated` em `tests/Justina.Api.IntegrationTests/Features/PreContracts/PreContractTests.cs`.
+- [ ] T045 [US4] Persistir ocorrência, autorização, conteúdo, `MinuteVersion`/`MinuteField` e `PreContractVersion` com proveniência em `src/Justina.Api/Features/Minutes/MinutesEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
+- [ ] T046 [US4] Implementar coleta Graph de transcrição efetivamente produzida e registro de origem, com pendência quando indisponível em `src/Justina.Api/Infrastructure/Microsoft365/GraphTranscriptAdapter.cs`.
+- [ ] T047 [US4] Implementar proposta de ata via IA somente com autorização/fonte válida, sem confirmar campos automaticamente em `src/Justina.Api/Features/Minutes/GenerateMinutesHandler.cs` e `src/Justina.Api/Infrastructure/Ai/MinutesAiAdapter.cs`.
+- [ ] T048 [US4] Implementar rotas de ocorrência, autorização, conteúdo, ata manual, correção e confirmação versionada em `src/Justina.Api/Features/Meetings/MeetingOccurrenceEndpoints.cs` e `src/Justina.Api/Features/Minutes/MinutesEndpoints.cs`.
+- [ ] T049 [US4] Implementar seleção de modelo aprovado, escolha humana se ambígua e geração da minuta só com dados confirmados em `src/Justina.Api/Features/PreContracts/GeneratePreContractHandler.cs`.
+- [ ] T050 [US4] Criar editor de ata com fonte/estado por campo e geração de minuta com lacunas visíveis em `src/Justina.Dashboard.Client/Features/Minutes/MinutesReview.razor` e `src/Justina.Dashboard.Client/Features/PreContracts/PreContractPage.razor`.
+- [ ] T051 [US4] Validar Graph/Teams no tenant de teste e manter ata manual quando não houver artefato/autorização em `tests/Justina.Api.IntegrationTests/External/GraphTranscriptTests.cs`.
+
+### Phase 7: User Story 5 — Solicitar e acompanhar documentos (P1, entrega inicial)
+
+**Goal**: lista aprovada e ajustável, upload PDF privado e estado recebido/pendente sem suficiência. **Independent Test**: lista aprovada/ausente, ajuste auditado, PDF válido/inválido, arquivo anterior à lista, download autorizado e parceiro estranho.
+
+- [ ] T052 [P] [US5] Escrever testes por rota/verbo de lista, ajuste, upload, classificação e download entre parceiros em `tests/Justina.Api.IntegrationTests/Features/Documents/DocumentsTests.cs`.
+- [ ] T053 [P] [US5] Escrever contrato de upload/download privado no Supabase local e falha parcial em `tests/Justina.Api.IntegrationTests/External/PrivateStorageTests.cs`.
+- [ ] T054 [US5] Persistir versões aprovadas de lista, itens, ajustes, documento e revisões com migração em `src/Justina.Api/Features/Documents/DocumentEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
+- [ ] T055 [US5] Implementar administração da lista por serviço, aprovação de versão e geração/ajuste auditado antes de envio em `src/Justina.Api/Features/Documents/ChecklistEndpoints.cs`.
+- [ ] T056 [US5] Implementar upload PDF com assinatura/MIME/tamanho, objeto privado, vínculo, reconciliação de órfãos e download reautorizado em `src/Justina.Api/Features/Documents/DocumentEndpoints.cs`.
+- [ ] T057 [US5] Criar tela parceira móvel de itens pendentes/recebidos e upload online em `src/Justina.Partner.Client/Features/Documents/PartnerDocuments.razor`.
+- [ ] T058 [US5] Criar acompanhamento comercial, classificação posterior e ajuste de lista em `src/Justina.Dashboard.Client/Features/Documents/DocumentChecklist.razor`.
+- [ ] T059 [US5] Enviar aviso genérico ao parceiro após lista efetivamente enviada, preservando pendência em falha em `src/Justina.Api/Features/Notifications/ChecklistNotificationHandler.cs`.
+
+### Phase 8: User Story 9 — Consultar resumos na PWA instalada (P1, entrega inicial)
+
+**Goal**: ambas as PWAs instalam, abrem shell offline e guardam somente resumos mínimos criptografados mediante opt-in. **Independent Test**: publicar/instalar as duas origens, inspecionar caches, testar opt-in, 24 h, logout, troca de conta, revogação offline/online, atualização interrompida e acessibilidade.
+
+- [ ] T060 [P] [US9] Escrever testes de navegador para instalação, cache, fallback, atualização e versão antiga nas duas origens em `tests/Justina.Pwa.BrowserTests/Installation/PwaLifecycleTests.cs`.
+- [ ] T061 [P] [US9] Escrever testes de navegador para opt-in, ciphertext, TTL, segredo, revogação, logout, troca de conta e falha IndexedDB em `tests/Justina.Pwa.BrowserTests/Offline/OfflineSummaryTests.cs`.
+- [ ] T062 [US9] Implementar `GET /offline-summaries` mínimo, revisão de autorização e `GET /client-policy`/426 em `src/Justina.Api/Features/OfflineSummaries/OfflineSummaryEndpoints.cs` e `src/Justina.Api/Infrastructure/Http/ClientVersionFilter.cs`.
+- [ ] T063 [P] [US9] Configurar manifesto, ícones, registro e worker publicado com allowlist de shell e bypass de API/auth/arquivos no dashboard em `src/Justina.Dashboard.Client/wwwroot/manifest.webmanifest` e `src/Justina.Dashboard.Client/wwwroot/service-worker.published.js`.
+- [ ] T064 [P] [US9] Configurar manifesto, ícones, registro e worker publicado isolado com as mesmas restrições no parceiro em `src/Justina.Partner.Client/wwwroot/manifest.webmanifest` e `src/Justina.Partner.Client/wwwroot/service-worker.published.js`.
+- [ ] T065 [US9] Implementar Web Crypto AES-GCM/IndexedDB com segredo só em memória e envelope versionado em `src/Justina.Dashboard.Client/wwwroot/js/offline-summary-store.js` e `src/Justina.Partner.Client/wwwroot/js/offline-summary-store.js`.
+- [ ] T066 [US9] Criar consentimento, desbloqueio, expiração/limpeza e revalidação antes de exibir resumo nas duas áreas em `src/Justina.Dashboard.Client/Features/Offline/OfflineSummaryPage.razor` e `src/Justina.Partner.Client/Features/Offline/OfflineSummaryPage.razor`.
+- [ ] T067 [US9] Criar instrução de instalação, aviso de conexão/atualização, bloqueio de comando offline e UI acessível em `src/Justina.Dashboard.Client/Shared/PwaStatus.razor` e `src/Justina.Partner.Client/Shared/PwaStatus.razor`.
+- [ ] T068 [US9] Testar publicação real e inspecionar `service-worker-assets.js` e Cache API de cada PWA em `tests/Justina.Pwa.BrowserTests/Installation/PublishedAssetsTests.cs`.
+
+### Phase 9: User Story 6 — Analisar documentos e aprovar parecer (P2, evolução 1)
+
+**Goal**: jurídico confere suficiência e extração, cruza dados e aprova versão apresentável. **Independent Test**: PDF texto/imagem, complemento, divergência da ata e bloqueio de parecer não aprovado.
+
+- [ ] T069 [P] [US6] Escrever testes de suficiência, liberação de PDF, conferência de dados e versionamento/aprovação de parecer em `tests/Justina.Api.IntegrationTests/Features/LegalReview/LegalReviewTests.cs`.
+- [ ] T070 [US6] Definir contratos HTTP desta evolução antes de rotas, com erros e pré-condições de `contracts/future-boundaries.md`, em `specs/001-gestao-atendimento-juridico/contracts/legal-review-api.md`.
+- [ ] T071 [US6] Persistir `DocumentReview`, `ExtractedFact`, `OpinionVersion` e `LegalApproval` com migração própria em `src/Justina.Api/Features/LegalReview/LegalReviewEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
+- [ ] T072 [US6] Implementar conferência/suficiência, pedido de complemento e liberação de documento em `src/Justina.Api/Features/LegalReview/DocumentReviewEndpoints.cs`.
+- [ ] T073 [US6] Implementar extração de PDF texto/imagem com origem por trecho e correção/rejeição jurídica em `src/Justina.Api/Features/LegalReview/ExtractDocumentFactsHandler.cs`.
+- [ ] T074 [US6] Implementar cruzamento com ata, parecer por modelo aprovado e aprovação de versão específica em `src/Justina.Api/Features/LegalReview/OpinionEndpoints.cs`.
+- [ ] T075 [US6] Criar telas jurídicas de documentos, divergências e revisão/aprovação de parecer em `src/Justina.Dashboard.Client/Features/LegalReview/LegalReviewPage.razor`.
+
+### Phase 10: User Story 7 — Responder à proposta e assinar (P2, evolução 2)
+
+**Goal**: resposta vinculada à versão, contrato final aprovado, Clicksign e caso só após todas as assinaturas. **Independent Test**: recusa, ajuste, mudança de escopo, acesso temporário inválido, contrato incompleto, nova versão e assinatura faltante.
+
+- [ ] T076 [P] [US7] Escrever testes de resposta, negociação, contrato final, Clicksign e guarda de abertura do caso em `tests/Justina.Api.IntegrationTests/Features/Contracting/ContractingTests.cs`.
+- [ ] T077 [US7] Definir contratos HTTP, eventos Clicksign e matriz de pré-condições em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`.
+- [ ] T078 [US7] Persistir apresentação, resposta, contrato final, aprovação, signatários, eventos e caso com migração própria em `src/Justina.Api/Features/Contracting/ContractingEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
+- [ ] T079 [US7] Implementar apresentação de parecer aprovado e resposta do cliente sob acesso temporário da etapa em `src/Justina.Api/Features/Contracting/ProposalResponseEndpoints.cs`.
+- [ ] T080 [US7] Implementar recusa/ajuste e retorno à revisão jurídica ou documental conforme mudança de escopo em `src/Justina.Api/Features/Contracting/NegotiationHandler.cs`.
+- [ ] T081 [US7] Implementar complementação rastreável do pré-contrato, completude e aprovação jurídica versionada em `src/Justina.Api/Features/Contracting/FinalContractEndpoints.cs`.
+- [ ] T082 [US7] Implementar envio idempotente à Clicksign, webhook validado, acompanhamento de cada assinatura e bloqueio de caso incompleto em `src/Justina.Api/Infrastructure/Signing/ClicksignAdapter.cs` e `src/Justina.Api/Features/Contracting/SignatureEndpoints.cs`.
+- [ ] T083 [US7] Abrir caso e arquivar contrato assinado somente após todas as confirmações em `src/Justina.Api/Features/Contracting/OpenLegalCaseHandler.cs`.
+- [ ] T084 [US7] Criar jornada online de resposta do cliente e painel interno de contrato/assinaturas em `src/Justina.Api/Features/ClientAccess/ProposalPage.cs` e `src/Justina.Dashboard.Client/Features/Contracting/ContractingPage.razor`.
+
+### Phase 11: User Story 8 — Iniciar e acompanhar o serviço (P3, evolução 3)
+
+**Goal**: executar tarefas humanas após caso aberto e comunicar áreas internas com indicadores derivados. **Independent Test**: caso aberto cria tarefas/avisos; atualização de pendência aparece no histórico e indicadores sem simular prestação jurídica.
+
+- [ ] T085 [P] [US8] Escrever testes de caso aberto, tarefas, avisos e métricas derivadas em `tests/Justina.Api.IntegrationTests/Features/Execution/ExecutionTests.cs`.
+- [ ] T086 [US8] Definir contratos HTTP da execução e indicadores a partir de eventos reais em `specs/001-gestao-atendimento-juridico/contracts/execution-api.md`.
+- [ ] T087 [US8] Persistir `ExecutionTask`, `DepartmentNotice` e eventos de execução com migração própria em `src/Justina.Api/Features/Execution/ExecutionEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
+- [ ] T088 [US8] Implementar criação/atualização de tarefas, avisos a financeiro/controladoria e consultas de indicadores em `src/Justina.Api/Features/Execution/ExecutionEndpoints.cs`.
+- [ ] T089 [US8] Criar painel de tarefas, pendências e indicadores derivados em `src/Justina.Dashboard.Client/Features/Execution/ExecutionPage.razor`.
+
+### Phase 12: Polish & Cross-Cutting Concerns
+
+- [ ] T090 Revisar permissões, `no-store`, segredos, logs e falhas de integrações em `src/Justina.Api/Infrastructure/Security/ResourceAuthorization.cs` e `src/Justina.Api/Program.cs`.
+- [ ] T091 Validar retenção provisória sem expurgo automático e autorização contínua de reunião/ata/PDF em `tests/Justina.Api.IntegrationTests/Infrastructure/RetentionTests.cs`.
+- [ ] T092 Completar notificações genéricas push/Teams, preferências, tentativas e falhas rastreáveis em `src/Justina.Api/Features/Notifications/NotificationEndpoints.cs` e `src/Justina.Api/Infrastructure/Messaging/NotificationDispatcher.cs`.
+- [ ] T093 Configurar imagens imutáveis, Compose remoto e procedimentos de migração/rollback por ambiente em `deploy/remote/compose.yml` e `deploy/remote/README.md`.
+- [ ] T094 Executar e registrar cenários de `quickstart.md` por entrega, inclusive acessibilidade e gates externos, em `specs/001-gestao-atendimento-juridico/quickstart.md`.
+
+## Dependencies & Execution Order
+
+- Setup T001–T005 precede Foundational T006–T013. A fundação bloqueia todas as histórias.
+- US1 precede US2 por cadastro/escopo e US9 por revisão de autorização. US2 precede US3 e US5; US3 precede US4. US5 e US4 alimentam US6. US6 precede US7, que precede US8. US9 pode avançar após US1 e endpoints de resumo, usando atendimentos de teste; deve estar pronta na entrega inicial.
+- T092 é cross-cutting da entrega inicial e deve ser concluída antes do aceite integrado de US2–US5; seus avisos específicos permanecem nas histórias. T091 e T093 são gates da entrega inicial; T094 se repete por entrega, sem antecipar evoluções.
+- Em cada história, testes precedem modelos/handlers/rotas/UI; arquivos `Migrations/` são serializados entre histórias para evitar conflitos. Testes externos Graph/IA/Clicksign usam sandbox e adaptadores determinísticos na suíte padrão.
+
+## Parallel Execution Examples
+
+- **US1**: T014, T015 e T016 podem começar em paralelo; T022 pode correr após a fundação em arquivo próprio, enquanto T017–T021 seguem sua sequência.
+- **US2**: T026 e T027 são independentes; após T028, T029 e T030 tratam fatias distintas, com T031–T034 integrando as jornadas.
+- **US3**: T035 e T036 cobrem API determinística e Graph sandbox em paralelo; T037–T039 antecedem T040–T042.
+- **US4**: T043 e T044 são independentes; T046 depende do tenant/autorização e T047–T050 dependem da persistência T045.
+- **US5**: T052 e T053 cobrem contratos HTTP e Storage em paralelo; T054–T056 antecedem telas T057–T058.
+- **US9**: T060 e T061 podem começar em paralelo; T063 e T064 alteram origens diferentes; T062 e T065–T068 completam a integração.
+- **US6**: T069 pode começar com T070 em arquivos distintos; T071–T074 precedem T075.
+- **US7**: T076 pode começar com T077 em arquivos distintos; T078–T083 precedem T084.
+- **US8**: T085 pode começar com T086 em arquivos distintos; T087–T088 precedem T089.
+
+## Implementation Strategy
+
+1. **MVP**: Setup + Foundational + US1; validar independentemente e revisar capacidade/estimativa antes de comprometer novas histórias.
+2. **Entrega inicial incremental**: US2 → US3 → US4, com US5 após US2 e US9 após US1; concluir notificações, retenção, publicação e validação comum. Cada história só muda para Done após critérios e DoD comprovados.
+3. **Evoluções**: US6, depois US7, depois US8; detalhar contratos e migrações apenas na respectiva evolução. O Product Backlog conserva as três evoluções sem sprint até replanejamento.
+4. **Sprint provisória**: início 2026-10-26, fim inclusivo 2026-11-08; capacidade, pontos e responsáveis permanecem pendentes. Não mover novas histórias para a sprint iniciada sem autorização.

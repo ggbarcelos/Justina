@@ -1,0 +1,435 @@
+{
+  "featureId": "001",
+  "repository": "ggbarcelos/Justina",
+  "projectUrl": "https://github.com/users/ggbarcelos/projects/5",
+  "epic": {
+    "number": 1,
+    "url": "https://github.com/ggbarcelos/Justina/issues/1"
+  },
+  "feature": {
+    "number": 2,
+    "url": "https://github.com/ggbarcelos/Justina/issues/2"
+  },
+  "sprint": {
+    "name": "Sprint 01 — 2026-10-26",
+    "startDate": "2026-10-26",
+    "endDate": "2026-11-08",
+    "iterationId": "9dffaa26"
+  },
+  "userStories": {
+    "US1": {
+      "number": 3,
+      "url": "https://github.com/ggbarcelos/Justina/issues/3"
+    },
+    "US2": {
+      "number": 4,
+      "url": "https://github.com/ggbarcelos/Justina/issues/4"
+    },
+    "US3": {
+      "number": 5,
+      "url": "https://github.com/ggbarcelos/Justina/issues/5"
+    },
+    "US4": {
+      "number": 6,
+      "url": "https://github.com/ggbarcelos/Justina/issues/6"
+    },
+    "US5": {
+      "number": 7,
+      "url": "https://github.com/ggbarcelos/Justina/issues/7"
+    },
+    "US9": {
+      "number": 8,
+      "url": "https://github.com/ggbarcelos/Justina/issues/8"
+    },
+    "US6": {
+      "number": 9,
+      "url": "https://github.com/ggbarcelos/Justina/issues/9"
+    },
+    "US7": {
+      "number": 10,
+      "url": "https://github.com/ggbarcelos/Justina/issues/10"
+    },
+    "US8": {
+      "number": 11,
+      "url": "https://github.com/ggbarcelos/Justina/issues/11"
+    }
+  },
+  "tasks": {
+    "001-T001": {
+      "number": 12,
+      "url": "https://github.com/ggbarcelos/Justina/issues/12"
+    },
+    "001-T002": {
+      "number": 13,
+      "url": "https://github.com/ggbarcelos/Justina/issues/13"
+    },
+    "001-T003": {
+      "number": 14,
+      "url": "https://github.com/ggbarcelos/Justina/issues/14"
+    },
+    "001-T004": {
+      "number": 15,
+      "url": "https://github.com/ggbarcelos/Justina/issues/15"
+    },
+    "001-T005": {
+      "number": 16,
+      "url": "https://github.com/ggbarcelos/Justina/issues/16"
+    },
+    "001-T006": {
+      "number": 17,
+      "url": "https://github.com/ggbarcelos/Justina/issues/17"
+    },
+    "001-T007": {
+      "number": 18,
+      "url": "https://github.com/ggbarcelos/Justina/issues/18"
+    },
+    "001-T008": {
+      "number": 19,
+      "url": "https://github.com/ggbarcelos/Justina/issues/19"
+    },
+    "001-T009": {
+      "number": 20,
+      "url": "https://github.com/ggbarcelos/Justina/issues/20"
+    },
+    "001-T010": {
+      "number": 21,
+      "url": "https://github.com/ggbarcelos/Justina/issues/21"
+    },
+    "001-T011": {
+      "number": 22,
+      "url": "https://github.com/ggbarcelos/Justina/issues/22"
+    },
+    "001-T012": {
+      "number": 23,
+      "url": "https://github.com/ggbarcelos/Justina/issues/23"
+    },
+    "001-T013": {
+      "number": 24,
+      "url": "https://github.com/ggbarcelos/Justina/issues/24"
+    },
+    "001-T014": {
+      "number": 25,
+      "url": "https://github.com/ggbarcelos/Justina/issues/25"
+    },
+    "001-T015": {
+      "number": 26,
+      "url": "https://github.com/ggbarcelos/Justina/issues/26"
+    },
+    "001-T016": {
+      "number": 27,
+      "url": "https://github.com/ggbarcelos/Justina/issues/27"
+    },
+    "001-T017": {
+      "number": 28,
+      "url": "https://github.com/ggbarcelos/Justina/issues/28"
+    },
+    "001-T018": {
+      "number": 29,
+      "url": "https://github.com/ggbarcelos/Justina/issues/29"
+    },
+    "001-T019": {
+      "number": 30,
+      "url": "https://github.com/ggbarcelos/Justina/issues/30"
+    },
+    "001-T020": {
+      "number": 31,
+      "url": "https://github.com/ggbarcelos/Justina/issues/31"
+    },
+    "001-T021": {
+      "number": 32,
+      "url": "https://github.com/ggbarcelos/Justina/issues/32"
+    },
+    "001-T022": {
+      "number": 33,
+      "url": "https://github.com/ggbarcelos/Justina/issues/33"
+    },
+    "001-T023": {
+      "number": 34,
+      "url": "https://github.com/ggbarcelos/Justina/issues/34"
+    },
+    "001-T024": {
+      "number": 35,
+      "url": "https://github.com/ggbarcelos/Justina/issues/35"
+    },
+    "001-T025": {
+      "number": 36,
+      "url": "https://github.com/ggbarcelos/Justina/issues/36"
+    },
+    "001-T026": {
+      "number": 37,
+      "url": "https://github.com/ggbarcelos/Justina/issues/37"
+    },
+    "001-T027": {
+      "number": 38,
+      "url": "https://github.com/ggbarcelos/Justina/issues/38"
+    },
+    "001-T028": {
+      "number": 39,
+      "url": "https://github.com/ggbarcelos/Justina/issues/39"
+    },
+    "001-T029": {
+      "number": 40,
+      "url": "https://github.com/ggbarcelos/Justina/issues/40"
+    },
+    "001-T030": {
+      "number": 41,
+      "url": "https://github.com/ggbarcelos/Justina/issues/41"
+    },
+    "001-T031": {
+      "number": 42,
+      "url": "https://github.com/ggbarcelos/Justina/issues/42"
+    },
+    "001-T032": {
+      "number": 43,
+      "url": "https://github.com/ggbarcelos/Justina/issues/43"
+    },
+    "001-T033": {
+      "number": 44,
+      "url": "https://github.com/ggbarcelos/Justina/issues/44"
+    },
+    "001-T034": {
+      "number": 45,
+      "url": "https://github.com/ggbarcelos/Justina/issues/45"
+    },
+    "001-T035": {
+      "number": 46,
+      "url": "https://github.com/ggbarcelos/Justina/issues/46"
+    },
+    "001-T036": {
+      "number": 47,
+      "url": "https://github.com/ggbarcelos/Justina/issues/47"
+    },
+    "001-T037": {
+      "number": 48,
+      "url": "https://github.com/ggbarcelos/Justina/issues/48"
+    },
+    "001-T038": {
+      "number": 49,
+      "url": "https://github.com/ggbarcelos/Justina/issues/49"
+    },
+    "001-T039": {
+      "number": 50,
+      "url": "https://github.com/ggbarcelos/Justina/issues/50"
+    },
+    "001-T040": {
+      "number": 51,
+      "url": "https://github.com/ggbarcelos/Justina/issues/51"
+    },
+    "001-T041": {
+      "number": 52,
+      "url": "https://github.com/ggbarcelos/Justina/issues/52"
+    },
+    "001-T042": {
+      "number": 53,
+      "url": "https://github.com/ggbarcelos/Justina/issues/53"
+    },
+    "001-T043": {
+      "number": 54,
+      "url": "https://github.com/ggbarcelos/Justina/issues/54"
+    },
+    "001-T044": {
+      "number": 55,
+      "url": "https://github.com/ggbarcelos/Justina/issues/55"
+    },
+    "001-T045": {
+      "number": 56,
+      "url": "https://github.com/ggbarcelos/Justina/issues/56"
+    },
+    "001-T046": {
+      "number": 57,
+      "url": "https://github.com/ggbarcelos/Justina/issues/57"
+    },
+    "001-T047": {
+      "number": 58,
+      "url": "https://github.com/ggbarcelos/Justina/issues/58"
+    },
+    "001-T048": {
+      "number": 59,
+      "url": "https://github.com/ggbarcelos/Justina/issues/59"
+    },
+    "001-T049": {
+      "number": 60,
+      "url": "https://github.com/ggbarcelos/Justina/issues/60"
+    },
+    "001-T050": {
+      "number": 61,
+      "url": "https://github.com/ggbarcelos/Justina/issues/61"
+    },
+    "001-T051": {
+      "number": 62,
+      "url": "https://github.com/ggbarcelos/Justina/issues/62"
+    },
+    "001-T052": {
+      "number": 63,
+      "url": "https://github.com/ggbarcelos/Justina/issues/63"
+    },
+    "001-T053": {
+      "number": 64,
+      "url": "https://github.com/ggbarcelos/Justina/issues/64"
+    },
+    "001-T054": {
+      "number": 65,
+      "url": "https://github.com/ggbarcelos/Justina/issues/65"
+    },
+    "001-T055": {
+      "number": 66,
+      "url": "https://github.com/ggbarcelos/Justina/issues/66"
+    },
+    "001-T056": {
+      "number": 67,
+      "url": "https://github.com/ggbarcelos/Justina/issues/67"
+    },
+    "001-T057": {
+      "number": 68,
+      "url": "https://github.com/ggbarcelos/Justina/issues/68"
+    },
+    "001-T058": {
+      "number": 69,
+      "url": "https://github.com/ggbarcelos/Justina/issues/69"
+    },
+    "001-T059": {
+      "number": 70,
+      "url": "https://github.com/ggbarcelos/Justina/issues/70"
+    },
+    "001-T060": {
+      "number": 71,
+      "url": "https://github.com/ggbarcelos/Justina/issues/71"
+    },
+    "001-T061": {
+      "number": 72,
+      "url": "https://github.com/ggbarcelos/Justina/issues/72"
+    },
+    "001-T062": {
+      "number": 73,
+      "url": "https://github.com/ggbarcelos/Justina/issues/73"
+    },
+    "001-T063": {
+      "number": 74,
+      "url": "https://github.com/ggbarcelos/Justina/issues/74"
+    },
+    "001-T064": {
+      "number": 75,
+      "url": "https://github.com/ggbarcelos/Justina/issues/75"
+    },
+    "001-T065": {
+      "number": 76,
+      "url": "https://github.com/ggbarcelos/Justina/issues/76"
+    },
+    "001-T066": {
+      "number": 77,
+      "url": "https://github.com/ggbarcelos/Justina/issues/77"
+    },
+    "001-T067": {
+      "number": 78,
+      "url": "https://github.com/ggbarcelos/Justina/issues/78"
+    },
+    "001-T068": {
+      "number": 79,
+      "url": "https://github.com/ggbarcelos/Justina/issues/79"
+    },
+    "001-T069": {
+      "number": 80,
+      "url": "https://github.com/ggbarcelos/Justina/issues/80"
+    },
+    "001-T070": {
+      "number": 81,
+      "url": "https://github.com/ggbarcelos/Justina/issues/81"
+    },
+    "001-T071": {
+      "number": 82,
+      "url": "https://github.com/ggbarcelos/Justina/issues/82"
+    },
+    "001-T072": {
+      "number": 83,
+      "url": "https://github.com/ggbarcelos/Justina/issues/83"
+    },
+    "001-T073": {
+      "number": 84,
+      "url": "https://github.com/ggbarcelos/Justina/issues/84"
+    },
+    "001-T074": {
+      "number": 85,
+      "url": "https://github.com/ggbarcelos/Justina/issues/85"
+    },
+    "001-T075": {
+      "number": 86,
+      "url": "https://github.com/ggbarcelos/Justina/issues/86"
+    },
+    "001-T076": {
+      "number": 87,
+      "url": "https://github.com/ggbarcelos/Justina/issues/87"
+    },
+    "001-T077": {
+      "number": 88,
+      "url": "https://github.com/ggbarcelos/Justina/issues/88"
+    },
+    "001-T078": {
+      "number": 89,
+      "url": "https://github.com/ggbarcelos/Justina/issues/89"
+    },
+    "001-T079": {
+      "number": 90,
+      "url": "https://github.com/ggbarcelos/Justina/issues/90"
+    },
+    "001-T080": {
+      "number": 91,
+      "url": "https://github.com/ggbarcelos/Justina/issues/91"
+    },
+    "001-T081": {
+      "number": 92,
+      "url": "https://github.com/ggbarcelos/Justina/issues/92"
+    },
+    "001-T082": {
+      "number": 93,
+      "url": "https://github.com/ggbarcelos/Justina/issues/93"
+    },
+    "001-T083": {
+      "number": 94,
+      "url": "https://github.com/ggbarcelos/Justina/issues/94"
+    },
+    "001-T084": {
+      "number": 95,
+      "url": "https://github.com/ggbarcelos/Justina/issues/95"
+    },
+    "001-T085": {
+      "number": 96,
+      "url": "https://github.com/ggbarcelos/Justina/issues/96"
+    },
+    "001-T086": {
+      "number": 97,
+      "url": "https://github.com/ggbarcelos/Justina/issues/97"
+    },
+    "001-T087": {
+      "number": 98,
+      "url": "https://github.com/ggbarcelos/Justina/issues/98"
+    },
+    "001-T088": {
+      "number": 99,
+      "url": "https://github.com/ggbarcelos/Justina/issues/99"
+    },
+    "001-T089": {
+      "number": 100,
+      "url": "https://github.com/ggbarcelos/Justina/issues/100"
+    },
+    "001-T090": {
+      "number": 101,
+      "url": "https://github.com/ggbarcelos/Justina/issues/101"
+    },
+    "001-T091": {
+      "number": 102,
+      "url": "https://github.com/ggbarcelos/Justina/issues/102"
+    },
+    "001-T092": {
+      "number": 103,
+      "url": "https://github.com/ggbarcelos/Justina/issues/103"
+    },
+    "001-T093": {
+      "number": 104,
+      "url": "https://github.com/ggbarcelos/Justina/issues/104"
+    },
+    "001-T094": {
+      "number": 105,
+      "url": "https://github.com/ggbarcelos/Justina/issues/105"
+    }
+  }
+}
