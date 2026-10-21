@@ -3,7 +3,7 @@
 | Aspecto | Dashboard interno | Área dos parceiros |
 | --- | --- | --- |
 | Origem/escopo planejado | `https://dashboard.<domínio>/`, manifesto e service worker exclusivos | `https://parceiros.<domínio>/`, manifesto e service worker exclusivos |
-| Uso primário | Desktop: fila, filtros, estado, pendências, administração autorizada | Móvel: atendimentos vinculados, itens pendentes, upload PDF online |
+| Uso primário | Desktop: fila, filtros, estado, pendências, administração autorizada | Móvel: atendimentos do parceiro obrigatório desde o cadastro, itens pendentes, upload PDF online |
 | Instalação | CTA/instrução de instalação quando o navegador permitir; instrução manual acessível quando não oferecer prompt | Mesmo comportamento, com orientação para tela inicial em navegador móvel compatível |
 | Atualização | Assets com hash instalados em cache novo; aviso de versão pronta; ativação após fechar abas controladas; versão anterior se instalação falhar | Mesmo ciclo, cache e atualização independentes |
 | Offline sem opt-in | Shell, navegação genérica e explicação da conexão; nenhum dado de atendimento | Igual |
@@ -15,7 +15,7 @@
 
 **Consentimento**: controle explícito desmarcado por padrão, com resumo dos campos guardados, prazo, risco em dispositivo compartilhado e limite da revogação remota offline. A opção é local à origem, conta e dispositivo. Ativar exige sessão atual e segredo local fornecido na ocasião; `IndexedDB` armazena somente ciphertext, salt/nonce, parâmetros KDF, versão e metadados mínimos para expiração. O segredo e a chave derivada vivem somente em memória. Ao reabrir offline, pedir segredo; não usar senha de login como segredo local por padrão. Revogar, logout, trocar usuário ou expirar apaga registros e chave. Falha de escrita/quotas ou segredo perdido mostra falha e permite limpar/recomeçar online. Nunca sincronizar um resumo antigo para o servidor como atualização.
 
-**Cache de service worker**: inspecionar `service-worker-assets.js` de cada build publicado e usar allowlist no `onInstall` (`.wasm`, assemblies, CSS, JS, ícones, fontes locais, offline shell); o manifesto gerado não é a allowlist. Registrar o worker com `updateViaCache: 'none'`. O fallback de navegação para `index.html` cobre apenas rotas da PWA; login, logout, callback, `/api`, downloads e páginas servidas pelo servidor seguem pela rede e nunca retornam o shell em substituição. Respostas da API, HTML com dados, PDFs, URLs de Storage, tokens, links de Teams e payload de push não entram no Cache API. `Cache-Control: no-store` nas respostas autenticadas. Notificação push contém ação genérica/URL opaca; abrir exige sessão e autorização atuais. [Blazor PWA](https://learn.microsoft.com/aspnet/core/blazor/progressive-web-app/?view=aspnetcore-11.0).
+**Cache de service worker**: inspecionar `service-worker-assets.js` de cada build publicado e usar allowlist no `onInstall` (`.wasm`, assemblies, CSS, JS, ícones, fontes locais, offline shell); o manifesto gerado não é a allowlist. Registrar o worker com `updateViaCache: 'none'`. O fallback de navegação para `index.html` cobre apenas rotas da PWA; login, logout, callback, `/api`, downloads e páginas servidas pelo servidor seguem pela rede e nunca retornam o shell em substituição. Respostas da API, HTML com dados, PDFs, URLs de Storage, tokens, links de Teams e payload de push não entram no Cache API. `Cache-Control: no-store` nas respostas autenticadas. Notificação push contém somente ação genérica/ID opaco; recebimento e clique são tratados pelo worker da própria origem conforme [notifications.md](notifications.md), com sessão e autorização atuais antes de buscar dados. [Blazor PWA](https://learn.microsoft.com/aspnet/core/blazor/progressive-web-app/?view=aspnetcore-11.0).
 
 **Conexão e ação**: indicador textual online/offline e última sincronização; botões dependentes do servidor indisponíveis offline com explicação. A API continua exigindo confirmação/validação de negócio, então não há fila de operações. Ao reconectar, validar sessão e revisão de permissões, limpar dados revogados, atualizar resumos elegíveis, só então exibi-los. Mudança de conta limpa antes do próximo login. Acessibilidade: foco visível, labels, feedback `aria-live` adequado, contraste e etapa/estado em texto, sem depender apenas de cor; testes desktop e viewport móvel.
 
@@ -33,3 +33,15 @@
 - Testar navegação por teclado/leitor de tela e tamanhos desktop/móvel; verificar orientação clara em conexão ruim e ação sem confirmação.
 
 Rastreio: US9, FR-044–FR-050, SC-011–SC-013; segregação FR-003–FR-006 e SC-005. Acessibilidade dos fluxos essenciais é validada pelos roteiros de [quickstart.md](../quickstart.md).
+
+## Acesso e notificações
+
+As únicas jornadas autenticadas são dashboard da equipe interna e portal de parceiros comerciais. Formulários de login, ativação e recuperação são para contas previamente provisionadas do público correto, sempre online; não há cadastro público nem página de cliente final. Dados/horários/respostas desse cliente são registrados por usuário autorizado. Links de ativação de conta não autenticam nem concedem acesso a atendimentos.
+
+Cada PWA implementa pedido de permissão por gesto, subscribe/getSubscription/unsubscribe, registro/reconciliação pela API com CSRF, push e notificationclick. Permissão negada/não suportada recebe orientação acessível sem impedir consultar pendências. Opt-in de push é distinto do opt-in de resumos offline; conceder um não concede o outro.
+
+No logout online, servidor revoga sessão e vínculos push associados e o browser cancela inscrição/fecha avisos; na troca de conta, não transferir endpoint nem consentimento da conta anterior. Offline, limpar/cancelar nativamente quando possível e informar que a revogação remota não foi confirmada. Um aviso em trânsito continua genérico. Clique na conta errada ou com acesso revogado não carrega dados.
+
+Inscrição nativa PushManager e cookie HttpOnly são administrados pelo navegador; não copiar credenciais ou endpoint/auth para IndexedDB/localStorage/Cache API. Somente chave pública VAPID pode ser fornecida à PWA; chave privada e capacidades de envio persistem protegidas no servidor. Notificações exibidas pelo sistema operacional permanecem sem dado jurídico ou pessoal.
+
+Testar instalação/atualização e push nas duas origens e públicos, incluindo autorização de criação de lead/agendamento/registro de resposta somente conforme concessões do host. Para iOS/iPadOS, exigir app na Tela de Início e dispositivo físico compatível no gate de push; registrar versão do sistema/browser e resultado de negação, revogação, logout e recebimento em segundo plano.

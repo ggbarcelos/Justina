@@ -1,21 +1,21 @@
 # Plano de implementação: gestão do atendimento comercial e jurídico
 
-**Branch**: `feature/gestao-atendimento-juridico` | **Data**: 2026-10-20 | **Spec**: [spec.md](spec.md)
+**Branch**: `feature/gestao-atendimento-juridico` | **Data**: 2026-10-21 | **Spec**: [spec.md](spec.md)
 
-**Entrada**: spec revisada para incluir FR-044–FR-050 e SC-011–SC-013. Este plano registra o desenho; a decomposição atual está em [tasks.md](tasks.md) e ainda não inicia implementação.
+**Entrada**: [spec.md](spec.md), incluindo as decisões de 2026-10-21: equipe interna e parceiros comerciais autenticados; parceiro obrigatório desde o cadastro; cliente final sem conta, cadastro autônomo, portal ou acesso temporário. Este plano conclui pesquisa e desenho; a decomposição em [tasks.md](tasks.md) precisa ser reconciliada antes de implementação.
 
 ## Resumo
 
-Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e PostgreSQL, com duas PWAs Blazor WebAssembly instaláveis: dashboard interno desktop e área móvel de parceiros. A API é a única fronteira de acesso a dados, arquivos e integrações. O núcleo reutilizável de administração de usuários contém contratos e regras genéricas; o hospedeiro Justina fornece políticas, módulos, persistência e identidade visual. A entrega inicial cobre US1–US5 e US9; US6, US7 e US8 continuam nas evoluções 1, 2 e 3.
+Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e PostgreSQL, com duas PWAs Blazor WebAssembly instaláveis: dashboard interno desktop e área móvel de parceiros. A API é a única fronteira de acesso a dados, arquivos e integrações. O núcleo reutilizável de administração de usuários contém contratos e regras genéricas; o hospedeiro Justina fornece políticas, módulos, persistência e identidade visual. A entrega inicial cobre US1–US5 e US9; US6, US7 e US8 continuam nas evoluções 1, 2 e 3. Somente a equipe interna e os parceiros comerciais usam as duas PWAs. Todo atendimento tem `PartnerId` obrigatório e `CreatedByUserId` distinto; registros internos em nome do parceiro preservam a autoria. Horários e respostas obtidos com o cliente fora da Justina são registrados por usuários autorizados. Identidade usa ASP.NET Core Identity no hospedeiro, agenda usa reservas duráveis e push tem inscrições próprias por origem.
 
 ## Contexto técnico
 
 | Campo | Decisão |
 | --- | --- |
 | Linguagem/versão | C# / .NET 11, SDK e pacotes compatíveis fixados enquanto RC2; solução nova `Justina.slnx` |
-| Dependências primárias | ASP.NET Core Minimal API, Blazor WebAssembly, Bootstrap, EF Core com Npgsql, xUnit; JavaScript pequeno para service worker, Web Crypto e IndexedDB; Microsoft Graph para agenda/Teams e transcrição quando disponível |
-| Dados | PostgreSQL por ambiente; arquivos em Supabase Storage privado em homologação/produção; stack Supabase local em Docker para desenvolvimento/teste |
-| Testes | xUnit unitário, integração HTTP por rota/verbo com PostgreSQL real, contrato/storage contra Supabase local isolado, testes de interação PWA em navegador desktop/móvel e verificação da UI administrativa no host de referência |
+| Dependências primárias | ASP.NET Core Identity e Minimal API, Blazor WebAssembly, Bootstrap, EF Core/Npgsql e xUnit; MailKit para SMTP e Lib.Net.Http.WebPush para VAPID/criptografia Web Push, isolados em adaptadores do hospedeiro; JavaScript restrito às APIs de navegador exigidas pela PWA, incluindo service worker, PushManager, Web Crypto e IndexedDB; Microsoft Graph para agenda/Teams e transcrição quando disponível |
+| Dados | PostgreSQL por ambiente; arquivos em Supabase Storage privado em homologação/produção; stack Supabase local em Docker para desenvolvimento/teste; Identity em schema próprio da aplicação, sem Supabase Auth; Mailpit captura e-mail apenas em dev/test |
+| Testes | xUnit unitário, integração HTTP por rota/verbo com PostgreSQL real, contrato/storage contra Supabase local isolado, testes de interação PWA em navegador desktop/móvel e verificação da UI administrativa no host de referência, credenciais/convites/sessões reais, duas instâncias concorrentes de agenda e push nas duas origens com gate móvel físico |
 | Plataforma | Contêineres Linux em host Docker; navegador moderno com HTTPS em implantação remota e `localhost` no desenvolvimento |
 | Tipo | Aplicação web com duas PWAs cliente, API, processo servidor de integrações/trabalhos e infraestrutura por ambiente |
 | Metas | Homologar os SCs da spec; aferir latência, tamanho de download WASM e tempo de instalação antes de fixar SLOs numéricos |
@@ -28,9 +28,9 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 | --- | --- | --- |
 | I–II Vertical Slice e fronteiras | Fatias por caso de uso, endpoint chama handler diretamente | `architecture.md` define entrada, handler, domínio, EF e UI/API; sem mediador |
 | III Persistência | EF Core isolado, sem repositório genérico | Infra do hospedeiro fornece Npgsql e storage; clientes não acessam provedores |
-| IV HTTP | DTOs e erros explícitos | `contracts/` define 400/401/403/404/409/5xx, autorização por recurso e validação CSRF explícita nos comandos JSON com cookie; ciclo completo de modelos, envio de lista e confirmação/retomada de pré-contrato |
+| IV HTTP | DTOs, validação e erros explícitos | Contratos de acesso, agenda e notificações definem CSRF, 400/401/403/404/409/429/5xx; 202 é intenção aceita, não agendamento confirmado nem aviso recebido; ator e escopo vêm da sessão |
 | V Testes | xUnit, PostgreSQL e Storage reais isolados | `quickstart.md` exige suíte Docker e testes de integração local Supabase |
-| VI Simplicidade | Separação por confiança/runtime somente | Núcleo reutilizável e dois clientes têm justificativa; sem CQRS obrigatório |
+| VI Simplicidade | Separação por confiança/runtime somente | Núcleo reutilizável e dois clientes têm justificativa; sem CQRS obrigatório; Identity evita hashing próprio, MailKit fornece SMTP moderno e Lib.Net.Http.WebPush evita implementar VAPID/criptografia; versões e transitivas serão fixadas e verificadas antes do primeiro build |
 | VII Segurança/UX | Dados sensíveis fora de cliente persistente | Autorização de conteúdo registrada por ator/papel/escopo, consentimento local, TTL, limpeza e critérios de acessibilidade de FR-044/SC-013 |
 | VIII Rastreabilidade | Artefatos vinculados à spec | Matriz abaixo e contratos por fase; nomes de código em inglês |
 | IX Núcleo portátil | Justina depende do núcleo, nunca o inverso | Adaptadores de host para módulos, políticas, EF, storage e tema; a mesma UI administrativa compartilhada deve ser renderizada e verificada em host de referência com identidade própria |
@@ -54,8 +54,8 @@ Na entrega inicial, a lista documental tem rascunho interno e envio explícito d
 Justina.slnx
 src/
   Justina.Api/                 # host HTTP, DI, auth, endpoints por fatia
-    Features/{Access,Leads,Scheduling,Meetings,Minutes,PreContracts,Documents,Notifications}/
-    Infrastructure/{Persistence,Storage,Microsoft365,Ai,Messaging}/
+    Features/{Access,Leads,Scheduling,Meetings,Minutes,PreContracts,Documents,Notifications,OfflineSummaries}/
+    Infrastructure/{Identity,Persistence,Storage,Microsoft365,Ai,Messaging}/
   Justina.Worker/              # processo servidor de intenções externas e repetição de avisos
   Justina.AdminCore/           # administração portátil: contratos, regras, casos de uso
   Justina.Dashboard.Client/    # PWA interna Blazor WASM e Bootstrap
@@ -75,9 +75,9 @@ deploy/
 
 ## Pesquisa e desenho
 
-- Fase 0 revisada com o MCP Microsoft Learn em [research.md](research.md): renderização PWA, cache, dados locais, banco/storage, proteção CSRF, agenda/Teams, transcrições, integrações e alternativas.
+- Fase 0 revisada com fontes primárias Microsoft, PostgreSQL, Web Push e repositórios dos adaptadores em [research.md](research.md): identidade, coordenação de agenda e notificações, além das decisões preservadas de PWA e Supabase.
 - Fase 1 concluída em [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md) e [architecture.md](architecture.md).
-- A decomposição em tarefas e sprints consta de [tasks.md](tasks.md), preservando esta separação de fases.
+- Fase 2: reconciliar [tasks.md](tasks.md) com este desenho por `$speckit-tasks`, preservando IDs, vínculos, histórico, Product Backlog e sprint; não executar a decomposição anterior antes dessa revisão.
 
 ## Riscos, dependências e esclarecimentos necessários
 
@@ -86,7 +86,7 @@ deploy/
 3. **Retenção**: dados jurídicos no servidor seguem FR-043 até política futura. O prazo técnico de 24 h afeta só resumos locais; validar esse compromisso de risco com o responsável por segurança antes da publicação.
 4. **Revogação offline**: nenhuma PWA pode apagar remotamente um dispositivo desconectado. O risco residual dura no máximo a validade local e exige comunicação transparente ao usuário.
 5. **Versões .NET 11 RC2/Supabase local**: fixar tags/digests e matriz de compatibilidade no momento da implementação; estabelecer gate para atualizar SDK/runtime/pacotes à versão estável de .NET 11 antes da produção, com build/testes completos, e versionar o recorte do Compose Supabase. A [documentação do .NET 11](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-11/overview) ainda o identifica como prévia em 2026-10-20.
-6. **Push e Teams**: permissões, escolha dos eventos e frequência de lembretes dependem de configuração operacional; falhas mantêm pendências visíveis.
+6. **Push, SMTP e Teams**: endpoints e inscrições têm ciclo definido em `contracts/notifications.md`; SMTP requer remetente/TLS e segredos por ambiente. Eventos de negócio e frequência de lembretes dependem da configuração aprovada. Aceitação pelo provedor não prova entrega ao dispositivo; falhas conservam pendências.
 
 ## Rastreabilidade
 
@@ -99,3 +99,22 @@ deploy/
 | Retenção | FR-043, SC-010 | architecture.md; quickstart.md |
 | PWAs e dados locais | US9, FR-044–FR-050, SC-011–SC-013 | research.md; architecture.md; contracts/pwa.md; quickstart.md |
 | Evoluções | US6–US8, FR-031–FR-042, SC-007–SC-009 | architecture.md; contracts/future-boundaries.md |
+
+## Decisões consolidadas de 2026-10-21
+
+- **Identidade**: contas pré-criadas por administrador, ativação de uso único, senha verificada por Identity, cookies separados por público e sessões revogáveis no servidor. O job `bootstrap-admin` cria somente o primeiro administrador pelo mesmo fluxo; não há senha padrão nem endpoint de cadastro público. [Contrato de acesso](contracts/access.md).
+- **Agenda**: `OrganizerSchedule` canônico serializa admissões por organizador em transações curtas PostgreSQL; `MeetingReservation` conserva intervalos enquanto Graph está pendente ou incerto. Nenhum lock de memória nem transação de banco aberta durante Graph. [Contrato de agenda](contracts/scheduling.md).
+- **Push**: inscrição por usuário, origem e instalação; gesto explícito, VAPID por área/ambiente, recebimento no service worker e clique reautorizado. Retries são persistidos no worker; códigos 201 do serviço significam `accepted`. [Contrato de notificações](contracts/notifications.md).
+- **Fronteiras**: cliente final permanece dado do atendimento e participante externo de Teams/Clicksign. Nenhuma entidade de concessão, rota, página ou credencial de acesso desse cliente faz parte do desenho.
+
+## Impacto na próxima decomposição
+
+| Recorte existente | Reconciliação necessária em tasks |
+| --- | --- |
+| T001–T025 / US1 | Incluir Identity no host, convites, sessão revogável, bootstrap, SMTP/Mailpit e testes do adaptador portátil; preservar administração e UI de referência |
+| T026–T034 / US2 | Exigir parceiro e autoria; retirar T027, T030 e T031 do escopo antigo de acesso do cliente final, sem marcar como concluídas nem reutilizar silenciosamente seus IDs |
+| T035–T042 / US3 | Incluir reserva, operação, locks de banco, consulta por ID para reagendamento e teste simultâneo; retirar T040 no formato de página do cliente final |
+| T060–T068 / US9 e T092 | Incluir permissão/inscrição/recebimento/clique push nas duas origens, logout e testes de erro; T092 antecede o aceite integrado de US2–US5, sem depender da conclusão dessa entrega |
+| T076–T084 / US7 | Substituir resposta direta do cliente por registro autenticado e auditável; remover a página externa do cliente em T084, preservando o caso de uso e o painel autorizado |
+
+A revisão de tasks deve consultar itens abertos e fechados, registrar cancelamentos como cancelamentos e criar novos IDs globais somente para trabalho novo. Esta fase não cria tarefas, não muda sprint nem declara entrega funcional concluída.

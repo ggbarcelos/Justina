@@ -1,10 +1,10 @@
 # Pesquisa e decisões técnicas — 001
 
-As decisões abaixo atendem à [spec](spec.md) e à [constituição](../../.specify/memory/constitution.md). Referências externas servem para fundamentar mecanismos; versões exatas serão fixadas quando a implementação começar. Questões de negócio permanecem em aberto sem criar regras novas.
+As decisões abaixo atendem à [spec](spec.md) e à [constituição](../../.specify/memory/constitution.md). Referências externas servem para fundamentar mecanismos; versões exatas serão fixadas quando a implementação começar. Questões de negócio permanecem em aberto sem criar regras novas. A revisão de 2026-10-21 incorpora as clarificações de público e parceiro obrigatório e a pesquisa técnica dos itens 9–11.
 
 ## 1. Hospedagem e renderização das duas PWAs
 
-**Decisão**: duas aplicações **Blazor WebAssembly standalone** em origens distintas (`dashboard.<domínio>` e `parceiros.<domínio>`), cada uma com manifesto, escopo, ícones e service worker próprios. Um proxy no host Docker serve os assets estáticos e encaminha `/api` da respectiva origem para a mesma Minimal API. Bootstrap e componentes Blazor respondem a desktop e toque móvel. A jornada do cliente com acesso temporário permanece web online.
+**Decisão**: duas aplicações **Blazor WebAssembly standalone** em origens distintas (`dashboard.<domínio>` e `parceiros.<domínio>`), cada uma com manifesto, escopo, ícones e service worker próprios. Um proxy no host Docker serve os assets estáticos e encaminha `/api` da respectiva origem para a mesma Minimal API. Bootstrap e componentes Blazor respondem a desktop e toque móvel. Somente equipe interna e parceiros comerciais acessam essas origens; cliente final é dado do atendimento, sem conta ou jornada própria.
 
 **Justificativa**: WebAssembly executa a interface no navegador depois da instalação, permite shell offline e integração controlada com IndexedDB/Web Crypto. A documentação Microsoft distingue Interactive Server, que depende de circuito com o servidor, de WebAssembly executado no cliente, e documenta o service worker e a atualização de PWAs Blazor. Origens separadas também isolam cotas, caches e cookies dos públicos. [Render modes](https://learn.microsoft.com/en-us/aspnet/core/blazor/components/render-modes) · [Blazor PWA](https://learn.microsoft.com/en-us/aspnet/core/blazor/progressive-web-app)
 
@@ -38,7 +38,7 @@ O TTL local depende do relógio e da integridade do dispositivo. Uma pessoa com 
 
 ## 5. API, autenticação e limites de confiança
 
-**Decisão**: Minimal API e handlers diretos por fatia. Cada origem PWA usa cookie de sessão `HttpOnly`, `Secure`, `SameSite` apropriado e host-only por meio do proxy `/api`, com token CSRF obtido antes do login e renovado após autenticação, validação explícita no servidor para todo comando com cookie (`POST`, `PUT`, `PATCH`, `DELETE`), rate limiting de login/acesso temporário e revalidação server-side de autorização por recurso. Em .NET 11, a proteção CSRF automática registra o veredito, mas endpoints Minimal API que recebem JSON não são bloqueados automaticamente; a validação de token deve efetivamente barrar o handler. UI usa DTOs explícitos; nenhuma chave Supabase, credencial Microsoft/IA, connection string ou segredo de push aparece no bundle. A API nunca confia no conteúdo do resumo local como fonte de autoridade. [Antiforgery em ASP.NET Core 11](https://learn.microsoft.com/aspnet/core/security/anti-request-forgery?view=aspnetcore-11.0)
+**Decisão**: Minimal API e handlers diretos por fatia. Cada origem PWA usa cookie de sessão `HttpOnly`, `Secure`, `SameSite` apropriado e host-only por meio do proxy `/api`, com token CSRF obtido antes do login e renovado após autenticação, validação explícita no servidor para todo comando com cookie (`POST`, `PUT`, `PATCH`, `DELETE`), rate limiting de login, ativação e recuperação de contas provisionadas e revalidação server-side de autorização por recurso. Em .NET 11, a proteção CSRF automática registra o veredito, mas endpoints Minimal API que recebem JSON não são bloqueados automaticamente; a validação de token deve efetivamente barrar o handler. UI usa DTOs explícitos; nenhuma chave Supabase, credencial Microsoft/IA, connection string ou segredo de push aparece no bundle. A API nunca confia no conteúdo do resumo local como fonte de autoridade. [Antiforgery em ASP.NET Core 11](https://learn.microsoft.com/aspnet/core/security/anti-request-forgery?view=aspnetcore-11.0)
 
 **Alternativas**: JWT duradouro em `localStorage` facilitaria acesso cross-origin, mas aumenta impacto de XSS e persistência indevida. A opção por cookie implica proxy de mesma origem e endpoint CSRF formalizado nos contratos.
 
@@ -71,3 +71,39 @@ Para ata automática, o evento e o link **não** garantem transcrição. Com aut
 - Segurança: aceitar janela técnica de 24 h para resumos offline; eventual política corporativa de dispositivos pode exigir desativar o opt-in para determinados perfis.
 
 Nenhuma dessas respostas foi inventada como regra de negócio. Os caminhos de bloqueio e pendência da spec permanecem válidos.
+
+## 9. Identidade e provisionamento no hospedeiro
+
+**Decisão**: ASP.NET Core Identity com stores EF/Npgsql no schema da aplicação; endpoints próprios de Access usam UserManager/SignInManager. AdminCore recebe adaptador neutro, sem Identity, EF ou Supabase. Não publicar MapIdentityApi integralmente: registro público e bearer não integram este desenho. Contas internas e de parceiro são criadas por administrador; ativação de uso único define senha, confirma controle do e-mail da conta já criada e não concede sessão automaticamente.
+
+**Motivo**: hashing e verificação ficam em mecanismo mantido pelo framework; contratos e regras portáteis continuam no núcleo. Bootstrap por job explícito evita senha padrão e seed recorrente; recuperação anterior ao primeiro login só reemite convite para a mesma identidade invited, sem nova concessão. Cookies por audiência, AuthSession revogável e validação por requisição aplicam bloqueio/redução de escopo na próxima chamada; apagar cookie sozinho não revoga uma cópia do ticket.
+
+**Alternativas**: Supabase Auth acrescentaria outro ciclo de identidade sem benefício identificado; Entra/SSO obrigatório não foi solicitado e excluiria parceiros sem identidade compatível; bearer persistido no navegador amplia exposição. Token Identity para convite é possível, mas a emissão nova não substitui o controle explícito de revogação/uso único; AccountInvitation registra isso no host.
+
+**Parâmetros técnicos iniciais configuráveis**: ticket absoluto de 8 h, cookie não persistente e sem sliding; 5 falhas de senha bloqueiam por 5 min; convite 24 h; recuperação 1 h; validação de sessão/stamp/estado em toda requisição. São parâmetros de segurança do host, não prazos de atendimento. Medir o custo antes de adicionar cache de revogação. Password reset usa os provedores Identity e invalida sessões/stamp após consumo.
+
+**E-mail**: MailKit no adaptador SMTP, TLS obrigatório e credenciais secretas em produção. Mailpit no Compose isolado dev/test captura mensagens sem envio externo. Para retry, token do convite só aparece dentro de envelope cifrado Data Protection, eliminado após envio/expiração; o digest permanece no registro de validação. Key ring persistente e protegido sobrevive ao reinício e tem backup separado dos dados de aplicação.
+
+**Fontes primárias**: [Identity para SPAs](https://learn.microsoft.com/aspnet/core/security/authentication/identity-api-authorization?view=aspnetcore-11.0), [cookies](https://learn.microsoft.com/aspnet/core/security/authentication/cookie?view=aspnetcore-11.0), [configuração Identity](https://learn.microsoft.com/aspnet/core/security/authentication/identity-configuration?view=aspnetcore-11.0), [Data Protection](https://learn.microsoft.com/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-11.0), [SMTP recomendado](https://learn.microsoft.com/dotnet/api/system.net.mail.smtpclient), [Mailpit](https://mailpit.axllent.org/docs/configuration/).
+
+## 10. Concorrência entre atendimentos na agenda
+
+**Decisão**: linha canônica OrganizerSchedule por tenant/mailbox, lock de linha em transação curta READ COMMITTED e reservas persistidas de intervalos UTC semiabertos. Persistir reserva e operação antes de Graph; o worker executa fora da transação. Chave idempotente e transactionId tratam repetição da mesma intenção; reserva trata solicitações diferentes. Reagendamento mantém reserva antiga e proposta até confirmação; calendarView paginado permite excluir precisamente o evento atual.
+
+**Motivo**: funciona entre réplicas e após crash sem exigir extensão adicional. Lease não libera horário; timeout mantém reconciliação por marcador estável no evento. Fencing impede finalização local por worker obsoleto, mas não cancela chamada Graph já transmitida. Releitura detecta conflito externo; não há promessa de atomicidade com edições feitas diretamente no Outlook.
+
+**Alternativas**: mutex em memória não coordena réplicas. Serializable exige repetição integral de transação. GiST/tstzrange/btree_gist pode excluir sobreposição no banco, mas adiciona verificação de extensão/permissão e complexidade para reserva antiga/proposta; não é necessário nesta linha base. Não confiar em transactionId como reserva nem em If-Match do PATCH Graph sem prova específica de contrato.
+
+**Fontes primárias**: [PostgreSQL locks](https://www.postgresql.org/docs/current/explicit-locking.html), [event e transactionId](https://learn.microsoft.com/graph/api/resources/event?view=graph-rest-1.0), [calendarView](https://learn.microsoft.com/graph/api/calendar-list-calendarview?view=graph-rest-1.0), [propriedades estendidas](https://learn.microsoft.com/graph/api/singlevaluelegacyextendedproperty-get?view=graph-rest-1.0), [ranges](https://www.postgresql.org/docs/current/rangetypes.html), [extensões Supabase](https://supabase.com/docs/guides/database/extensions).
+
+## 11. Inscrições, transporte e recebimento de push
+
+**Decisão**: Web Push padrão em cada origem; gesto explícito, inscrição vinculada à conta/sessão atual, VAPID separado e ciclo register/reconcile/revoke. Lib.Net.Http.WebPush fica em adaptador do host para VAPID/RFC8291, com AutoRetryAfter=false; retry durável fica apenas no worker. Fixar versão e auditar transitivas no primeiro restore/build .NET 11; não afirmar compatibilidade já testada. TTL técnico inicial de 1 h é configurável e não muda a pendência de negócio nem define frequência de lembrete.
+
+**Motivo**: evita criptografia e protocolo próprios. 201 do serviço significa aceitação, não exibição ou leitura; estado é accepted. 404/410 revogam inscrição; 429 respeita Retry-After; timeout/5xx podem gerar repetição e exigem tag estável e estado unknown quando o resultado não for conhecido. Não prometer exatamente uma entrega externa. Segurança de saída aplica allowlist e IP público no transporte para evitar SSRF e DNS rebinding.
+
+**Alternativas**: WebPush/web-push-libs é possível; serviço gerenciado só se surgir necessidade concreta. Polling de pendências continua disponível na interface, mas não substitui FR-028. Chaves da inscrição nativa do navegador não são copiadas para o armazenamento opcional de resumos. iOS/iPadOS exige PWA adicionada à Tela de Início e versão compatível; Playwright não substitui teste em aparelho físico.
+
+**Fontes primárias**: [PushManager.subscribe](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe), [Push API](https://www.w3.org/TR/push-api/), [RFC8030](https://datatracker.ietf.org/doc/html/rfc8030), [WebKit iOS/iPadOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), [Lib.Net.Http.WebPush](https://github.com/tpeczek/Lib.Net.Http.WebPush), [SSRF](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+**Situação da pesquisa**: decisões técnicas deste recorte resolvidas. Não foi executado build nem integração: versões exatas, configuração SMTP/Graph/VAPID e desempenho serão comprovados pelos gates de implementação. As decisões de negócio explicitamente reservadas na spec — modelos, participantes e política de ata automática — mantêm seus bloqueios, sem regra inventada.

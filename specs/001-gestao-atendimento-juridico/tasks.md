@@ -4,6 +4,8 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 # Tasks: Gestão do atendimento comercial e jurídico
 
+> **Replanejamento pendente — 2026-10-21**: [spec.md](spec.md), [plan.md](plan.md), arquitetura e contratos foram revisados para equipe interna e parceiros comerciais, vínculo obrigatório ao parceiro e ausência de acesso do cliente final. Os IDs e estados abaixo preservam a decomposição anterior; suas jornadas de acesso do cliente final perderam autorização e não podem ser implementadas. Reconciliar por `$speckit-tasks` conforme a seção de impacto do plano, incluindo identidade, reservas e push, antes de `$speckit-implement`. Este aviso não marca cancelamento como conclusão nem altera a sprint.
+
 **Input**: `spec.md`, `plan.md`, `architecture.md`, `research.md`, `data-model.md`, `contracts/` e `quickstart.md` neste diretório.
 
 **Organização**: tarefas por história e fatia vertical. `[P]` indica arquivos independentes e ausência de dependência em tarefa incompleta. Cada tarefa tem chave remota `001-Tnnn`. Toda tela das duas PWAs deve cumprir FR-044 e ser verificável pelos roteiros de SC-013. Testes são exigidos pelo plano e por `quickstart.md`; os testes de cada história precedem sua implementação e devem falhar pelo comportamento ainda ausente. Nenhuma caixa está marcada porque este documento planeja trabalho futuro.
