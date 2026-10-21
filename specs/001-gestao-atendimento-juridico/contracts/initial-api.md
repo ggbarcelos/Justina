@@ -15,12 +15,13 @@ Base `/api/v1`, JSON `camelCase`, IDs opacos e timestamps ISO 8601 UTC. Arquivo 
 | `POST /attendances/{id}/meeting` | horário, participantes, chave idempotente | 201 só após criar evento Outlook online Teams, guardar ID e `onlineMeeting.joinUrl`; 409 conflito com novas opções; 503 sem confirmação | FR-013–014 |
 | `PUT /attendances/{id}/meeting` | novo horário, revisão, chave idempotente | 200 só após atualizar evento e histórico; 409 conflito; 503 mantém estado anterior e reconcilia o Graph | FR-015–016 |
 | `POST /attendances/{id}/meeting/occurrence` | `{ occurred, expectedVersion }` | 200 estado/pendência; não inferir ocorrência pela data | FR-017 |
-| `POST /attendances/{id}/meeting/content-authorization` | registro de autorização e referência auditável | 201 autorização; 403 se ator não puder registrar | FR-018 |
+| `POST /attendances/{id}/meeting/content-authorization` | reunião, fonte, finalidade e referência auditável; ator/papel obtidos da sessão | 201 autorização versionada; 403 se papel não habilitado; 409 enquanto política de papéis e artefatos derivados não estiver aprovada | FR-018 |
+| `POST /attendances/{id}/meeting/content-authorization/revoke` | versão da autorização e motivo | 200 revogação auditada que impede novos processamentos; 403 se papel não habilitado; 409 em conflito de versão | FR-018 |
 | `POST /attendances/{id}/meeting/content` | referência, tipo, origem e ID do conteúdo obtido de forma autorizada | 202 associação/pendência; link Teams sem transcrição não é conteúdo; sem artefato válido não gera ata | FR-018 |
-| `POST /attendances/{id}/minutes/generate` | reunião/versão | 202 proposta ou 409 sem autorização/conteúdo; falha IA deixa pendência | FR-018–021 |
+| `POST /attendances/{id}/minutes/generate` | reunião/versão | 202 intenção pendente; 403 sem permissão da ação de IA; 409 sem autorização vigente no escopo, política aprovada ou conteúdo; worker revalida autorização/permissão antes de enviar conteúdo; falha IA deixa pendência | FR-005, FR-018–021 |
 | `PUT /attendances/{id}/minutes` | campos, origem, estado, revisão; via manual ou correção | 200 nova versão; 400 campos, 409 revisão | FR-019–020 |
 | `POST /attendances/{id}/minutes/confirm` | `{ version }` | 200 versão confirmada; 409 se pendências impedirem caso de uso | FR-020–023 |
-| `POST /attendances/{id}/pre-contract` | versão de ata, modelo confirmado se escolha ambígua | 201 `{ version, state: generated, gaps }`; 409 sem modelo/dado/avanço | FR-022–023 |
+| `POST /attendances/{id}/pre-contract` | versão de ata, modelo confirmado se escolha ambígua | 201 `{ version, state: generated, gaps }`; 403 sem permissão da ação de IA; 409 sem modelo/dado/avanço | FR-005, FR-022–023 |
 | `GET/POST /contract-templates` | lista/cadastro de metadados de modelo | 200/201; administrador; versões aprovadas rastreadas | FR-008, FR-022 |
 | `POST /contract-templates/{id}/versions/{version}/approval` | aprovação explícita | 200 estado; administrador; 409 versão inválida | FR-008 |
 | `GET/POST /opinion-templates` | lista/cadastro de metadados de modelo de parecer | 200/201; administrador; nenhum parecer é gerado na inicial | FR-008 |

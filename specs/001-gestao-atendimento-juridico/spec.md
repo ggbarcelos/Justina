@@ -56,6 +56,8 @@ Como administrador, quero cadastrar parceiros e usuários, limitar suas permiss�
 2. **Dado** um usuário do parceiro, **quando** tenta acessar por link direto um módulo, ação, atendimento ou documento não autorizado, **então** o acesso é negado e nenhum conteúdo sensível é exibido.
 3. **Dado** um usuário bloqueado ou um parceiro com escopo reduzido, **quando** tenta continuar a operação, **então** o bloqueio ou a redução de escopo se aplica ao acesso aos dados e às ações.
 4. **Dado** um modelo de contrato ou de parecer aprovado, **quando** o administrador cria nova versão, **então** a versão anterior permanece identificável nos documentos que a utilizaram.
+5. **Dada** uma ação de inteligência artificial cadastrada, **quando** o administrador altera os perfis autorizados, **então** a concessão fica limitada ao escopo aplicável e a chamada direta à ação por perfil não autorizado é recusada sem executar a integração.
+6. **Dado** um host de referência com catálogo, persistência e identidade visual próprios, **quando** a administração reutilizável é integrada, **então** a mesma interface administrativa usa os tokens e componentes desse host sem alterar o núcleo ou copiar a interface.
 
 ### User Story 2 — Registrar e distribuir o lead (Prioridade: P1; entrega inicial)
 
@@ -106,6 +108,7 @@ Como comercial, quero conferir a ata da reunião por voz no Teams e obter um pr�
 5. **Dado** que não existe modelo aprovado compatível ou faltam informações indispensáveis para escolhê-lo, **quando** a ata é confirmada, **então** a geração automática fica impedida, a pendência é exibida e o atendimento permanece consultável.
 6. **Dada** uma reunião sem avanço para possível proposta, **quando** a ata é confirmada, **então** ela permanece registrada e nenhum pré-contrato é gerado.
 7. **Dada** uma reunião sem autorização registrada para usar seu conteúdo, **quando** o comercial tenta gerar a ata automaticamente, **então** o processamento é bloqueado e ele pode registrar a ata manualmente.
+8. **Dada** uma autorização de uso revogada, **quando** alguém tenta iniciar novo processamento automático do conteúdo daquela reunião, **então** o processamento é bloqueado e a pendência fica visível, sem impedir a ata manual.
 
 ### User Story 5 — Solicitar e acompanhar documentos (Prioridade: P1; entrega inicial)
 
@@ -138,6 +141,7 @@ Como usuário interno ou parceiro autorizado, quero instalar minha área e escol
 4. **Dado** que o usuário revoga a opção, sai da conta, troca de conta ou o prazo local termina, **quando** a área é aberta, **então** os resumos locais não são apresentados e são apagados do dispositivo; a redução ou perda de permissão apaga os resumos afetados na próxima comunicação com o servidor.
 5. **Dado** um dispositivo offline quando um acesso é revogado remotamente, **quando** a área permanece sem conexão, **então** o resumo expira no prazo local e a interface avisa que a autorização não pôde ser revalidada; ao reconectar, o conteúdo afetado é removido antes de nova exibição.
 6. **Dado** um documento, ata, conteúdo de reunião, dado pessoal, minuta ou credencial, **quando** a PWA opera ou atualiza, **então** esse conteúdo não é incluído no armazenamento local opcional nem no cache de navegação da PWA.
+7. **Dada** qualquer uma das duas áreas, **quando** uma pessoa percorre seus fluxos essenciais por teclado e leitor de tela, **então** consegue identificar controles, erros, etapa e pendências e concluir as ações disponíveis ao seu perfil sem bloqueio de acessibilidade.
 
 ### User Story 6 — Analisar documentos e aprovar parecer (Prioridade: P2; evolução 1)
 
@@ -153,6 +157,7 @@ Como jurídico, quero conferir os documentos recebidos e revisar um parecer de a
 2. **Dado** um PDF com texto ou páginas em imagem cujo recebimento foi conferido e liberado pelo jurídico para análise, **quando** seus dados são propostos, **então** o jurídico pode conferir as informações extraídas contra o documento de origem e corrigir ou rejeitar trechos não confiáveis.
 3. **Dada** documentação suficiente e dados conferidos, **quando** o parecer é preparado, **então** ele usa um modelo de apresentação legível e adequado ao cliente, reúne contexto do problema, constatações, serviço, escopo, valores e honorários propostos, condições de pagamento e pendências antes da aprovação.
 4. **Dada** uma versão revisada, **quando** o jurídico aprova o parecer, **então** a aprovação identifica versão e responsável; somente essa versão aprovada pode ser apresentada ao cliente.
+5. **Dado** um perfil sem permissão para extração documental por IA, **quando** tenta solicitá-la por acesso direto, **então** a ação é recusada antes de enviar o PDF à integração, mesmo que o documento tenha sido liberado para análise.
 
 ### User Story 7 — Responder à proposta e assinar (Prioridade: P2; evolução 2)
 
@@ -223,7 +228,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - **FR-002**: O administrador deve definir, por parceiro, módulos, funcionalidades e itens de menu disponíveis; permissões de usuário do parceiro não podem exceder esse escopo.
 - **FR-003**: O Justina deve aplicar permissões à visualização e à execução de ações, inclusive por link direto e independentemente da visibilidade do menu.
 - **FR-004**: Cada parceiro deve consultar apenas atendimentos e documentos aos quais esteja vinculado; acesso interno deve respeitar responsabilidades e permissões.
-- **FR-005**: O administrador deve definir perfis autorizados para cada ação de inteligência artificial; ações não autorizadas devem ser recusadas.
+- **FR-005**: O administrador deve definir perfis autorizados separadamente para cada ação de inteligência artificial, incluindo geração de ata, proposta/seleção de modelo para pré-contrato e extração de dados documentais quando essa evolução estiver disponível. A autorização deve ser revalidada no caso de uso e imediatamente antes da execução externa quando houver trabalho pendente; acesso direto à rota por perfil não autorizado deve ser recusado sem processar conteúdo.
 - **FR-006**: Conteúdo da reunião, atas, documentos, pareceres e contratos devem ser exibidos apenas a perfis autorizados em todas as experiências do produto.
 - **FR-007**: Alterações relevantes de dados da reunião, ata, documentos, dados extraídos, minutas, pareceres, estados, aprovações e recusas devem registrar autoria, data, estado e versão aplicável, preservando versões anteriores.
 - **FR-008**: O administrador deve cadastrar, aprovar, atualizar e desativar modelos de contrato e de parecer, identificando suas versões e os serviços e tipos de documento aos quais se aplicam.
@@ -242,7 +247,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 **Reunião, ata, pré-contrato e documentos — etapas 2 e início da 3, entrega inicial**
 
 - **FR-017**: O comercial deve poder registrar se a reunião ocorreu e manter pendência quando não houver confirmação.
-- **FR-018**: Após a reunião por voz no Teams, o Justina deve associar seu conteúdo ao atendimento e gerar uma ata automaticamente somente se houver autorização registrada para usar esse conteúdo. Sem essa autorização, deve bloquear o processamento automático e permitir que o comercial registre a ata manualmente. A ata deve ser consultável apenas por usuários autorizados.
+- **FR-018**: Após a reunião por voz no Teams, o Justina deve associar seu conteúdo ao atendimento e gerar uma ata automaticamente somente se houver autorização vigente registrada para essa reunião, fonte de conteúdo e finalidade de geração automática. O registro deve identificar o ator e seu papel verificado, a origem da evidência, o momento e o estado da autorização. Somente papel habilitado por política aprovada pelo escritório pode registrar ou revogar a autorização; revogação impede novos processamentos automáticos, inclusive os que estavam pendentes e ainda não enviaram conteúdo à IA. Sem autorização vigente, deve bloquear o processamento automático e permitir que o comercial registre a ata manualmente. A ata deve ser consultável apenas por usuários autorizados. O escritório ainda deve definir quais papéis podem autorizar e o tratamento dos artefatos já derivados após revogação, antes de habilitar a geração automática.
 - **FR-019**: A ata deve registrar o relato do cliente sobre seu problema, objetivo, fatos relevantes, decisões e acordos da reunião, bem como as informações necessárias a uma possível proposta: serviço pretendido, escopo e entregas, valores e honorários discutidos, condições de pagamento, partes envolvidas e pendências. Cada informação relevante deve distinguir proposta, confirmação e origem no conteúdo autorizado da reunião ou no registro manual atribuído ao comercial.
 - **FR-020**: O comercial deve poder conferir, corrigir e confirmar a ata e seus campos estruturados; informação ausente, ambígua ou não confirmada deve permanecer pendente, com alterações rastreáveis.
 - **FR-021**: O Justina não deve apresentar conteúdo proposto por inteligência artificial como fato confirmado, condição acordada, cláusula aprovada ou decisão jurídica sem confirmação humana correspondente.
@@ -286,7 +291,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 **Instalação e dados locais das duas PWAs — entrega inicial**
 
-- **FR-044**: O dashboard interno para desktop e a área dedicada dos parceiros para dispositivos móveis devem ser distribuídos como PWAs Blazor instaláveis, com identidade, navegação e instruções de instalação próprias; ambas devem ter layouts responsivos e acessíveis, com etapa e pendências legíveis em texto.
+- **FR-044**: O dashboard interno para desktop e a área dedicada dos parceiros para dispositivos móveis devem ser distribuídos como PWAs Blazor instaláveis, com identidade, navegação e instruções de instalação próprias. Em ambas as áreas, os fluxos essenciais disponíveis ao perfil devem funcionar por teclado sem armadilhas, manter foco visível, identificar controles e mensagens de erro por texto e expor etapa, estado e pendências sem depender de cor. Os fluxos devem ser verificáveis com leitor de tela em navegador desktop e móvel compatível; layouts devem responder aos tamanhos desses dispositivos.
 - **FR-045**: Cada PWA deve informar estado de conexão, última sincronização e disponibilidade de versão nova; a atualização dos recursos da interface deve preservar a versão anterior se o download falhar e oferecer ao usuário a ativação da nova versão quando estiver pronta.
 - **FR-046**: Sem conexão, a interface instalada pode abrir e explicar o que está indisponível. Envio de lead ou PDF, alteração de permissões, agendamento, reagendamento, ata, pré-contrato e demais ações que exigem confirmação do servidor não podem ser apresentadas como concluídas nem enfileiradas para envio automático nesta entrega.
 - **FR-047**: Manter resumos de atendimentos no dispositivo exige opção explícita, separada por usuário e dispositivo, inicialmente desativada. Somente identificador local não nominativo, etapa, estado resumido, contagem de pendências e momento da última sincronização são elegíveis; nomes, contatos, motivo, texto de pendências, detalhes da reunião, ata, documentos, dados extraídos, modelos, minutas, pareceres, contratos, tokens e credenciais não são elegíveis.
@@ -314,7 +319,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 ### Measurable Outcomes
 
-Os critérios **SC-001 a SC-006** e **SC-010 a SC-012** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
+Os critérios **SC-001 a SC-006** e **SC-010 a SC-013** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
 
 - **SC-001**: Em pelo menos 90% das sessões de teste com uma dupla cliente ou parceiro e comercial, o primeiro registra um lead válido e o segundo localiza o atendimento na fila sem ajuda; o fluxo completo termina em até 3 minutos.
 - **SC-002**: Em 100% dos testes de agendamento e reagendamento no tenant de homologação, o horário confirmado corresponde a evento existente, cada participante cadastrado consta no evento e o convite ou atualização com horário e link válido é encontrado na caixa de teste de cada destinatário em até 5 minutos após a confirmação. Falha de entrega permanece identificável sem apresentar convite não recebido como sucesso.
@@ -328,6 +333,7 @@ Os critérios **SC-001 a SC-006** e **SC-010 a SC-012** avaliam a entrega inicia
 - **SC-010** *(entrega inicial)*: Em 100% dos testes sem política de retenção definida, conteúdo de reuniões, atas e documentos permanecem disponíveis a usuários autorizados e não são excluídos automaticamente por prazo.
 - **SC-011** *(entrega inicial)*: Em ambas as áreas, testes em navegador desktop e móvel compatível demonstram instalação, abertura da interface sem rede, indicação da falta de conexão e atualização controlada; nenhuma operação dependente do servidor é apresentada como concluída offline.
 - **SC-012** *(entrega inicial)*: Em 100% dos testes de opção local, somente campos de FR-047 ficam disponíveis offline após desbloqueio; logout, revogação local e expiração em 24 horas removem os resumos; perda de permissão detectada online os remove antes de nova exibição; nenhum documento, dado pessoal ou credencial aparece no armazenamento da PWA.
+- **SC-013** *(entrega inicial)*: Em 100% dos roteiros de homologação dos fluxos essenciais das duas PWAs — administração e fila no dashboard; consulta de atendimento e envio de PDF na área parceira; instalação, estado de conexão e leitura offline autorizada em ambas — teclado e leitor de tela permitem identificar controles, erros, etapa e pendências e concluir as ações disponíveis ao perfil sem bloqueio. Registrar por roteiro o público, dispositivo, navegador, tecnologia assistiva, resultado e impedimentos.
 
 ## Assumptions
 
@@ -337,5 +343,6 @@ Os critérios **SC-001 a SC-006** e **SC-010 a SC-012** avaliam a entrega inicia
 - O negócio definirá eventos que geram lembretes, frequência e preferências de canal. Falha de aviso não altera o estado do atendimento.
 - Disponibilidade, eventos e conteúdo registrado da reunião dependem de acesso autorizado aos serviços Microsoft 365. A assinatura digital dos contratos depende da disponibilidade da Clicksign. Indisponibilidades deixam pendência visível, sem simular conclusão.
 - A reunião por voz terá registro de conteúdo utilizável para elaborar a ata automática quando houver autorização registrada no Justina. A forma de obtenção do conteúdo e os requisitos para coletar essa autorização serão definidos no planejamento e na operação do escritório.
+- O escritório ainda definirá os papéis que podem conceder e revogar autorização de uso do conteúdo da reunião e o tratamento dos artefatos já derivados após revogação. Até essa definição e aprovação, a geração automática permanece desabilitada e a ata manual continua disponível.
 - Regras legais específicas e critérios de suficiência documental não foram informados e exigem definição do negócio antes de incorporá-los ao fluxo correspondente. Os prazos de retenção ainda serão definidos pelo escritório; até lá, a entrega inicial mantém conteúdo de reuniões, atas e documentos sem exclusão automática baseada em prazo.
 - Conteúdo produzido por inteligência artificial é sempre proposta sujeita a conferência; aprovação jurídica e confirmação das assinaturas são atos distintos e explícitos.

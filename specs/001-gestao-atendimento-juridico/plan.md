@@ -2,7 +2,7 @@
 
 **Branch**: `feature/gestao-atendimento-juridico` | **Data**: 2026-10-20 | **Spec**: [spec.md](spec.md)
 
-**Entrada**: spec revisada para incluir FR-044–FR-050 e SC-011–SC-012. Este plano termina no desenho; não inicia implementação nem cria `tasks.md`.
+**Entrada**: spec revisada para incluir FR-044–FR-050 e SC-011–SC-013. Este plano registra o desenho; a decomposição atual está em [tasks.md](tasks.md) e ainda não inicia implementação.
 
 ## Resumo
 
@@ -15,7 +15,7 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 | Linguagem/versão | C# / .NET 11, SDK e pacotes compatíveis fixados enquanto RC2; solução nova `Justina.slnx` |
 | Dependências primárias | ASP.NET Core Minimal API, Blazor WebAssembly, Bootstrap, EF Core com Npgsql, xUnit; JavaScript pequeno para service worker, Web Crypto e IndexedDB; Microsoft Graph para agenda/Teams e transcrição quando disponível |
 | Dados | PostgreSQL por ambiente; arquivos em Supabase Storage privado em homologação/produção; stack Supabase local em Docker para desenvolvimento/teste |
-| Testes | xUnit unitário, integração HTTP por rota/verbo com PostgreSQL real, contrato/storage contra Supabase local isolado, testes de interação PWA em navegador desktop/móvel |
+| Testes | xUnit unitário, integração HTTP por rota/verbo com PostgreSQL real, contrato/storage contra Supabase local isolado, testes de interação PWA em navegador desktop/móvel e verificação da UI administrativa no host de referência |
 | Plataforma | Contêineres Linux em host Docker; navegador moderno com HTTPS em implantação remota e `localhost` no desenvolvimento |
 | Tipo | Aplicação web com duas PWAs cliente, API, processo servidor de integrações/trabalhos e infraestrutura por ambiente |
 | Metas | Homologar os SCs da spec; aferir latência, tamanho de download WASM e tempo de instalação antes de fixar SLOs numéricos |
@@ -31,17 +31,17 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 | IV HTTP | DTOs e erros explícitos | `contracts/` define 400/401/403/404/409/5xx, autorização por recurso e validação CSRF explícita nos comandos JSON com cookie |
 | V Testes | xUnit, PostgreSQL e Storage reais isolados | `quickstart.md` exige suíte Docker e testes de integração local Supabase |
 | VI Simplicidade | Separação por confiança/runtime somente | Núcleo reutilizável e dois clientes têm justificativa; sem CQRS obrigatório |
-| VII Segurança/UX | Dados sensíveis fora de cliente persistente | Consentimento, TTL, limpeza, PWA e estados acessíveis registrados |
+| VII Segurança/UX | Dados sensíveis fora de cliente persistente | Autorização de conteúdo registrada por ator/papel/escopo, consentimento local, TTL, limpeza e critérios de acessibilidade de FR-044/SC-013 |
 | VIII Rastreabilidade | Artefatos vinculados à spec | Matriz abaixo e contratos por fase; nomes de código em inglês |
-| IX Núcleo portátil | Justina depende do núcleo, nunca o inverso | Adaptadores de host para módulos, políticas, EF, storage e tema; integração de referência exigida |
+| IX Núcleo portátil | Justina depende do núcleo, nunca o inverso | Adaptadores de host para módulos, políticas, EF, storage e tema; a mesma UI administrativa compartilhada deve ser renderizada e verificada em host de referência com identidade própria |
 
-**Resultado dos gates**: aprovado no planejamento. Não há violação deliberada. Dependências externas e decisões operacionais pendentes estão em `research.md`; não alteram critérios de negócio já definidos.
+**Resultado dos gates**: desenho coerente com a constituição, sem violação deliberada. A geração automática da ata permanece bloqueada até o escritório aprovar os papéis autorizadores e o tratamento de artefatos derivados após revogação; a ata manual continua disponível. Outras dependências externas e decisões operacionais estão em `research.md`.
 
 ## Entregas e dependências
 
 | Fase | Capacidades e prova de aceite | Dependências |
 | --- | --- | --- |
-| Inicial | US1–US5, US9; FR-001–FR-030, FR-043–FR-050; SC-001–SC-006, SC-010–SC-012. Pré-contrato apenas **gerado**; documento apenas **recebido/pendente** | Acessos, templates/listas aprovados, calendário Microsoft 365 autorizado; transcrição somente se política, permissão, produção do artefato e autorização de uso permitirem, com ata manual nos demais casos; IA configurada, Supabase e Docker |
+| Inicial | US1–US5, US9; FR-001–FR-030, FR-043–FR-050; SC-001–SC-006, SC-010–SC-013. Pré-contrato apenas **gerado**; documento apenas **recebido/pendente** | Acessos, templates/listas aprovados, calendário Microsoft 365 autorizado; transcrição somente se política, permissão, produção do artefato e autorização de uso permitirem, com ata manual nos demais casos; papéis de autorização e destino de artefatos derivados após revogação aprovados antes da geração automática; IA configurada, Supabase e Docker |
 | Evolução 1 | US6; FR-031–FR-034; SC-007/SC-009. Suficiência, extração e parecer aprovado | Dados/documentos da inicial; critérios jurídicos e modelos aprovados |
 | Evolução 2 | US7; FR-035–FR-040; SC-008. Proposta, contrato final, Clicksign e abertura do caso | Parecer aprovado da evolução 1; signatários e completude definidos |
 | Evolução 3 | US8; FR-041–FR-042. Execução e indicadores | Caso aberto da evolução 2; processos financeiro/controladoria definidos |
@@ -58,7 +58,7 @@ src/
   Justina.AdminCore/           # administração portátil: contratos, regras, casos de uso
   Justina.Dashboard.Client/    # PWA interna Blazor WASM e Bootstrap
   Justina.Partner.Client/      # PWA parceira Blazor WASM e Bootstrap
-  Justina.Ui.Shared/           # componentes visuais sem regra de negócio, somente se houver reuso real
+  Justina.Ui.Shared/           # componentes administrativos reutilizados no Justina e host de referência, sem regra de negócio
 tests/
   Justina.UnitTests/
   Justina.Api.IntegrationTests/
@@ -69,17 +69,17 @@ deploy/
   remote/                      # Compose, proxy, variáveis e procedimentos do host
 ```
 
-**Decisão estrutural**: projetos distintos para as duas origens PWA separam cache, instalação e dados por público. `Justina.Api` contém fatias de negócio e adaptadores do hospedeiro; `Justina.Worker` executa intenções externas persistidas e repetição de avisos, chamando casos de uso compartilhados sem passar por endpoints HTTP. O processo separado permite reinício e escala próprios dos trabalhos assíncronos, sem criar uma camada de negócio duplicada. O núcleo portátil não referencia Justina, EF, Supabase ou Bootstrap. Não criar projetos vazios apenas para espelhar camadas. Consultar [architecture.md](architecture.md) para propriedade de dados e fluxos.
+**Decisão estrutural**: projetos distintos para as duas origens PWA separam cache, instalação e dados por público. `Justina.Api` contém fatias de negócio e adaptadores do hospedeiro; `Justina.Worker` executa intenções externas persistidas e repetição de avisos, chamando casos de uso compartilhados sem passar por endpoints HTTP. O processo separado permite reinício e escala próprios dos trabalhos assíncronos, sem criar uma camada de negócio duplicada. O núcleo portátil não referencia Justina, EF, Supabase ou Bootstrap. `Justina.Ui.Shared` tem reuso concreto: expõe a mesma UI administrativa aos dois hospedeiros, lendo tokens e componentes visuais fornecidos por cada um, sem regra de negócio nem dependência inversa do núcleo. Consultar [architecture.md](architecture.md) para propriedade de dados e fluxos.
 
 ## Pesquisa e desenho
 
 - Fase 0 revisada com o MCP Microsoft Learn em [research.md](research.md): renderização PWA, cache, dados locais, banco/storage, proteção CSRF, agenda/Teams, transcrições, integrações e alternativas.
 - Fase 1 concluída em [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md) e [architecture.md](architecture.md).
-- A decomposição em tarefas e sprints será feita em etapa posterior por `speckit-tasks`, preservando esta separação de fases.
+- A decomposição em tarefas e sprints consta de [tasks.md](tasks.md), preservando esta separação de fases.
 
 ## Riscos, dependências e esclarecimentos necessários
 
-1. **Agenda e conteúdo do Teams**: validar no tenant a conta organizadora, o modo de permissão do Graph, o calendário com Teams habilitado e as políticas de transcrição. A entrega usa evento Outlook com reunião online e `event.onlineMeeting.joinUrl`; criação do evento não produz transcrição. A leitura de transcrições exige permissão e política próprias, artefato efetivamente produzido e autorização registrada para uso do conteúdo. Ausência ou falha mantém a ata manual de FR-018; a integração não simula transcrição.
+1. **Agenda e conteúdo do Teams**: validar no tenant a conta organizadora, o modo de permissão do Graph, o calendário com Teams habilitado e as políticas de transcrição. A entrega usa evento Outlook com reunião online e `event.onlineMeeting.joinUrl`; criação do evento não produz transcrição. A leitura de transcrições exige permissão e política próprias, artefato efetivamente produzido e autorização vigente para reunião, fonte e finalidade. O escritório deve aprovar papéis autorizadores e tratamento dos artefatos derivados após revogação antes de habilitar a ata automática; ausência, revogação ou falha mantém a ata manual de FR-018. A integração não simula transcrição.
 2. **Modelos e documentos**: negócio precisa aprovar modelos, listas, critérios de compatibilidade e participantes; ausência bloqueia geração/envio correspondente, não todo o produto.
 3. **Retenção**: dados jurídicos no servidor seguem FR-043 até política futura. O prazo técnico de 24 h afeta só resumos locais; validar esse compromisso de risco com o responsável por segurança antes da publicação.
 4. **Revogação offline**: nenhuma PWA pode apagar remotamente um dispositivo desconectado. O risco residual dura no máximo a validade local e exige comunicação transparente ao usuário.
@@ -90,10 +90,10 @@ deploy/
 
 | Evidência | Critérios relacionados | Artefato de desenho |
 | --- | --- | --- |
-| Administração e segregação | US1, FR-001–FR-008, SC-005 | architecture.md; contracts/access.md |
+| Administração e segregação | US1, FR-001–FR-008, SC-005; autorização por ação de IA e UI no host de referência | architecture.md; contracts/access.md; quickstart.md |
 | Lead/agendamento | US2–US3, FR-009–FR-016, SC-001–SC-003 | data-model.md; contracts/initial-api.md |
 | Ata e pré-contrato | US4, FR-017–FR-023, SC-004 | architecture.md; contracts/initial-api.md |
 | Documentos/pendências | US5, FR-024–FR-030, SC-006 | data-model.md; contracts/initial-api.md |
 | Retenção | FR-043, SC-010 | architecture.md; quickstart.md |
-| PWAs e dados locais | US9, FR-044–FR-050, SC-011–SC-012 | research.md; architecture.md; contracts/pwa.md |
+| PWAs e dados locais | US9, FR-044–FR-050, SC-011–SC-013 | research.md; architecture.md; contracts/pwa.md; quickstart.md |
 | Evoluções | US6–US8, FR-031–FR-042, SC-007–SC-009 | architecture.md; contracts/future-boundaries.md |

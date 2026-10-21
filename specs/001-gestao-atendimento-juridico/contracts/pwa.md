@@ -32,4 +32,4 @@
 - Falha de IndexedDB/quota, senha errada e navegador sem suporte: informar perda/indisponibilidade e não apresentar dados falsamente persistidos.
 - Testar navegação por teclado/leitor de tela e tamanhos desktop/móvel; verificar orientação clara em conexão ruim e ação sem confirmação.
 
-Rastreio: US9, FR-044–FR-050, SC-011–SC-012; segregação FR-003–FR-006 e SC-005.
+Rastreio: US9, FR-044–FR-050, SC-011–SC-013; segregação FR-003–FR-006 e SC-005. Acessibilidade dos fluxos essenciais é validada pelos roteiros de [quickstart.md](../quickstart.md).
