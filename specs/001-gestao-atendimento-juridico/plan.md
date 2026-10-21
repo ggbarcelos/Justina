@@ -28,7 +28,7 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 | --- | --- | --- |
 | I–II Vertical Slice e fronteiras | Fatias por caso de uso, endpoint chama handler diretamente | `architecture.md` define entrada, handler, domínio, EF e UI/API; sem mediador |
 | III Persistência | EF Core isolado, sem repositório genérico | Infra do hospedeiro fornece Npgsql e storage; clientes não acessam provedores |
-| IV HTTP | DTOs e erros explícitos | `contracts/` define 400/401/403/404/409/5xx, autorização por recurso e validação CSRF explícita nos comandos JSON com cookie |
+| IV HTTP | DTOs e erros explícitos | `contracts/` define 400/401/403/404/409/5xx, autorização por recurso e validação CSRF explícita nos comandos JSON com cookie; ciclo completo de modelos, envio de lista e confirmação/retomada de pré-contrato |
 | V Testes | xUnit, PostgreSQL e Storage reais isolados | `quickstart.md` exige suíte Docker e testes de integração local Supabase |
 | VI Simplicidade | Separação por confiança/runtime somente | Núcleo reutilizável e dois clientes têm justificativa; sem CQRS obrigatório |
 | VII Segurança/UX | Dados sensíveis fora de cliente persistente | Autorização de conteúdo registrada por ator/papel/escopo, consentimento local, TTL, limpeza e critérios de acessibilidade de FR-044/SC-013 |
@@ -45,6 +45,8 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 | Evolução 1 | US6; FR-031–FR-034; SC-007/SC-009. Suficiência, extração e parecer aprovado | Dados/documentos da inicial; critérios jurídicos e modelos aprovados |
 | Evolução 2 | US7; FR-035–FR-040; SC-008. Proposta, contrato final, Clicksign e abertura do caso | Parecer aprovado da evolução 1; signatários e completude definidos |
 | Evolução 3 | US8; FR-041–FR-042. Execução e indicadores | Caso aberto da evolução 2; processos financeiro/controladoria definidos |
+
+Na entrega inicial, a lista documental tem rascunho interno e envio explícito da revisão ao parceiro; somente o envio publica a lista e persiste o aviso. A confirmação da ata dispara a geração do pré-contrato por intenção durável no worker, com andamento, bloqueios e retomada idempotente, sem chamada direta entre handlers de fatias distintas. Administração cobre criação de versões e desativação de modelos, preservando versões aprovadas. Os contratos e as tarefas correspondentes estão em [contracts/initial-api.md](contracts/initial-api.md), [architecture.md](architecture.md) e [tasks.md](tasks.md).
 
 ## Estrutura projetada
 

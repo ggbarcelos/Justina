@@ -48,16 +48,17 @@ Como administrador, quero cadastrar parceiros e usuários, limitar suas permiss�
 
 **Por que P1**: Os demais fluxos dependem de acesso controlado e de modelos aprovados.
 
-**Teste independente**: Cadastrar parceiro e usuário, configurar menus e ações, bloquear o usuário e testar navegação normal e link direto.
+**Teste independente**: Cadastrar parceiro e usuário, configurar menus e ações, bloquear o usuário, testar navegação normal e link direto, criar nova versão de modelo aprovado e desativar o modelo preservando documentos anteriores.
 
 **Cenários de aceite**:
 
 1. **Dado** um parceiro ativo, **quando** o administrador cadastra um usuário e concede permissões dentro do escopo do parceiro, **então** esse usuário vê apenas os módulos autorizados e executa apenas as ações concedidas.
 2. **Dado** um usuário do parceiro, **quando** tenta acessar por link direto um módulo, ação, atendimento ou documento não autorizado, **então** o acesso é negado e nenhum conteúdo sensível é exibido.
 3. **Dado** um usuário bloqueado ou um parceiro com escopo reduzido, **quando** tenta continuar a operação, **então** o bloqueio ou a redução de escopo se aplica ao acesso aos dados e às ações.
-4. **Dado** um modelo de contrato ou de parecer aprovado, **quando** o administrador cria nova versão, **então** a versão anterior permanece identificável nos documentos que a utilizaram.
+4. **Dado** um modelo de contrato ou de parecer aprovado, **quando** o administrador altera seu conteúdo ou aplicabilidade, **então** uma nova versão é criada sem modificar a versão aprovada; os documentos anteriores continuam vinculados à versão exata que utilizaram.
 5. **Dada** uma ação de inteligência artificial cadastrada, **quando** o administrador altera os perfis autorizados, **então** a concessão fica limitada ao escopo aplicável e a chamada direta à ação por perfil não autorizado é recusada sem executar a integração.
 6. **Dado** um host de referência com catálogo, persistência e identidade visual próprios, **quando** a administração reutilizável é integrada, **então** a mesma interface administrativa usa os tokens e componentes desse host sem alterar o núcleo ou copiar a interface.
+7. **Dado** um modelo utilizado em documentos anteriores, **quando** o administrador o desativa, **então** ele deixa de ser elegível para novas seleções e os documentos e versões anteriores permanecem identificáveis e consultáveis por usuários autorizados.
 
 ### User Story 2 — Registrar e distribuir o lead (Prioridade: P1; entrega inicial)
 
@@ -97,18 +98,20 @@ Como comercial, quero conferir a ata da reunião por voz no Teams e obter um pr�
 
 **Por que P1**: É o resultado central da primeira entrega.
 
-**Teste independente**: Concluir uma reunião por voz no Teams, conferir a ata e seus campos, manter uma condição ambígua pendente e gerar o pré-contrato a partir do modelo aprovado compatível.
+**Teste independente**: Concluir uma reunião por voz no Teams, conferir a ata e seus campos, manter uma condição ambígua pendente e confirmar a ata para disparar a geração do pré-contrato a partir do modelo aprovado compatível; repetir a confirmação sem duplicar a minuta.
 
 **Cenários de aceite**:
 
 1. **Dada** uma reunião por voz no Teams confirmada como realizada e a autorização registrada para usar seu conteúdo, **quando** o conteúdo fica disponível no atendimento, **então** o Justina gera uma ata vinculada à reunião, acessível apenas a usuários autorizados, e o comercial pode conferir e corrigir as informações propostas.
 2. **Dado** o relato do cliente e as condições discutidas, **quando** a ata é gerada ou registrada manualmente, **então** ela distingue histórico e problema narrados, serviço pretendido, escopo, entregas, valores e honorários, condições de pagamento, acordos e pendências, indicando a origem e o estado de confirmação de cada informação relevante.
 3. **Dado** um dado ausente, ambíguo ou não confirmado, **quando** a ata ou os campos estruturados o apresentam, **então** ele permanece pendente e não aparece como acordo ou cláusula definitiva.
-4. **Dados** o avanço para possível proposta, serviço e tipo de contrato confirmados e modelo aprovado compatível, **quando** o comercial confirma a ata, **então** o Justina seleciona automaticamente o modelo aplicável, identifica sua versão, aproveita apenas informações confirmadas, destaca lacunas e gera uma minuta em estado **gerada**, sem revisão ou aprovação jurídica.
-5. **Dado** que não existe modelo aprovado compatível ou faltam informações indispensáveis para escolhê-lo, **quando** a ata é confirmada, **então** a geração automática fica impedida, a pendência é exibida e o atendimento permanece consultável.
+4. **Dados** o avanço para possível proposta, serviço e tipo de contrato confirmados e modelo aprovado compatível, **quando** o comercial confirma a ata, **então** o Justina dispara automaticamente a geração do pré-contrato, informa seu andamento, seleciona o modelo aplicável, identifica sua versão, aproveita apenas informações confirmadas, destaca lacunas e disponibiliza a minuta em estado **gerada** quando o processamento terminar, sem revisão ou aprovação jurídica.
+5. **Dado** que não existe modelo aprovado compatível, faltam informações indispensáveis ou falta permissão para a ação de IA do pré-contrato, **quando** a ata é confirmada, **então** a confirmação da ata é preservada, a geração fica pendente com motivo visível e nenhum processamento não autorizado é realizado.
 6. **Dada** uma reunião sem avanço para possível proposta, **quando** a ata é confirmada, **então** ela permanece registrada e nenhum pré-contrato é gerado.
 7. **Dada** uma reunião sem autorização registrada para usar seu conteúdo, **quando** o comercial tenta gerar a ata automaticamente, **então** o processamento é bloqueado e ele pode registrar a ata manualmente.
 8. **Dada** uma autorização de uso revogada, **quando** alguém tenta iniciar novo processamento automático do conteúdo daquela reunião, **então** o processamento é bloqueado e a pendência fica visível, sem impedir a ata manual.
+9. **Dada** uma ata já confirmada, **quando** sua confirmação é repetida ou a geração já concluída é retomada, **então** o Justina conserva a mesma operação e a minuta existente, sem criar duplicata.
+10. **Dados** vários modelos aprovados plausíveis, **quando** a escolha exige confirmação humana, **então** a ata permanece confirmada, a geração aguarda a escolha autorizada com motivo registrado e a retomada conclui a mesma operação.
 
 ### User Story 5 — Solicitar e acompanhar documentos (Prioridade: P1; entrega inicial)
 
@@ -116,14 +119,17 @@ Como parceiro, quero receber a lista de documentos necessários e enviar os arqu
 
 **Por que P1**: Completa o núcleo operacional e preserva a entrada dos documentos.
 
-**Teste independente**: Gerar lista, enviar arquivo para um item e verificar recebido e pendente, sem declarar suficiência documental.
+**Teste independente**: Gerar rascunho de lista, ajustar e enviar sua revisão ao parceiro, repetir o envio sem duplicar aviso, enviar arquivo para um item e verificar recebido e pendente, sem declarar suficiência documental.
 
 **Cenários de aceite**:
 
-1. **Dados** serviço e informações conferidas e uma lista documental aprovada para esse serviço, **quando** a lista é gerada, **então** seus itens ficam vinculados ao atendimento e o parceiro responsável recebe aviso sem conteúdo sensível; ajustes exigem usuário autorizado e registro da alteração.
+1. **Dados** serviço e informações conferidas e uma lista documental aprovada para esse serviço, **quando** a lista é gerada, **então** seus itens ficam vinculados ao atendimento como rascunho interno, sem publicação ao parceiro nem aviso; ajustes exigem usuário autorizado e registro da alteração.
 2. **Dado** um item solicitado, **quando** o parceiro autorizado envia um PDF, **então** o arquivo fica vinculado ao atendimento e ao item, com autoria e data.
 3. **Dada** uma lista parcialmente atendida, **quando** comercial ou parceiro autorizado abre o atendimento, **então** vê itens com arquivo recebido e itens pendentes, sem indicação automática de suficiência jurídica.
 4. **Dado** um arquivo recebido, **quando** ele é classificado para um item da lista, **então** sua origem, vínculo e estado de conferência permanecem visíveis; o simples recebimento não autoriza usar seus dados no parecer.
+5. **Dada** uma revisão de lista em rascunho, **quando** usuário interno autorizado efetiva seu envio, **então** essa revisão fica disponível ao parceiro vinculado, o envio registra autoria e momento e um aviso genérico é solicitado.
+6. **Dada** uma lista já enviada, **quando** a mesma solicitação de envio é repetida, **então** a revisão publicada e a intenção de aviso permanecem únicas; uma edição ou envio concorrente com revisão desatualizada é recusado.
+7. **Dada** uma lista publicada, **quando** o aviso ao parceiro falha, **então** a lista continua disponível na interface e a falha fica identificável para acompanhamento e nova tentativa.
 
 ### User Story 9 — Consultar resumos na PWA instalada (Prioridade: P1; entrega inicial)
 
@@ -206,6 +212,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - Mais de um modelo de contrato aparentemente compatível: exigir confirmação da escolha por usuário autorizado antes de gerar a minuta; registrar o modelo escolhido e o motivo da confirmação.
 - Modelo não aprovado ou incompatível: impedir o pré-contrato e explicar a pendência. Termos indefinidos nunca aparecem como acordados.
 - Lista documental aprovada ausente para o serviço: impedir o envio de lista improvisada ao parceiro e mostrar pendência até aprovação da lista aplicável.
+- Lista documental em rascunho: permitir ajuste interno auditado antes do envio; não publicar ao parceiro nem emitir aviso. Envio repetido preserva a mesma revisão e intenção de aviso; falha de notificação não reverte a publicação.
 - Arquivo enviado antes da lista ou sem item: preservá-lo no atendimento para classificação autorizada, sem considerar item atendido automaticamente.
 - Arquivo em formato não aceito para a lista documental: informar o parceiro e manter o item pendente até o envio de um PDF válido.
 - PDF ilegível, página em imagem sem dados confiáveis ou informação extraída divergente da ata: exibir trecho e origem para conferência, manter dado pendente e permitir pedido de arquivo legível ou complemento.
@@ -231,7 +238,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - **FR-005**: O administrador deve definir perfis autorizados separadamente para cada ação de inteligência artificial, incluindo geração de ata, proposta/seleção de modelo para pré-contrato e extração de dados documentais quando essa evolução estiver disponível. A autorização deve ser revalidada no caso de uso e imediatamente antes da execução externa quando houver trabalho pendente; acesso direto à rota por perfil não autorizado deve ser recusado sem processar conteúdo.
 - **FR-006**: Conteúdo da reunião, atas, documentos, pareceres e contratos devem ser exibidos apenas a perfis autorizados em todas as experiências do produto.
 - **FR-007**: Alterações relevantes de dados da reunião, ata, documentos, dados extraídos, minutas, pareceres, estados, aprovações e recusas devem registrar autoria, data, estado e versão aplicável, preservando versões anteriores.
-- **FR-008**: O administrador deve cadastrar, aprovar, atualizar e desativar modelos de contrato e de parecer, identificando suas versões e os serviços e tipos de documento aos quais se aplicam.
+- **FR-008**: O administrador deve cadastrar, aprovar, atualizar e desativar modelos de contrato e de parecer, identificando suas versões e os serviços e tipos de documento aos quais se aplicam. Mudança de conteúdo ou aplicabilidade de versão aprovada exige nova versão, preservando a anterior. Desativar um modelo impede novas seleções e preserva as versões e os documentos já vinculados.
 
 **Entrada e agendamento — etapa 1, entrega inicial**
 
@@ -251,9 +258,9 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - **FR-019**: A ata deve registrar o relato do cliente sobre seu problema, objetivo, fatos relevantes, decisões e acordos da reunião, bem como as informações necessárias a uma possível proposta: serviço pretendido, escopo e entregas, valores e honorários discutidos, condições de pagamento, partes envolvidas e pendências. Cada informação relevante deve distinguir proposta, confirmação e origem no conteúdo autorizado da reunião ou no registro manual atribuído ao comercial.
 - **FR-020**: O comercial deve poder conferir, corrigir e confirmar a ata e seus campos estruturados; informação ausente, ambígua ou não confirmada deve permanecer pendente, com alterações rastreáveis.
 - **FR-021**: O Justina não deve apresentar conteúdo proposto por inteligência artificial como fato confirmado, condição acordada, cláusula aprovada ou decisão jurídica sem confirmação humana correspondente.
-- **FR-022**: Quando a ata confirmada indicar avanço para possível proposta e trouxer serviço e tipo de contrato confirmados, o Justina deve propor por inteligência artificial e selecionar automaticamente um modelo contratual aprovado compatível para gerar o pré-contrato, registrando a versão utilizada. A seleção deve seguir uma matriz de compatibilidade aprovada pelo negócio, que identifique os dados usados na escolha e o resultado quando nenhum ou vários modelos forem compatíveis. Se houver mais de um modelo plausível, a escolha exige confirmação de usuário autorizado; sem modelo compatível ou informação suficiente para escolhê-lo, deve impedir geração e indicar pendência. Sem avanço para proposta, deve preservar a ata sem gerar pré-contrato.
+- **FR-022**: A confirmação da ata deve disparar automaticamente a geração do pré-contrato quando houver avanço para possível proposta, com andamento e pendências visíveis. A geração exige serviço e tipo de contrato confirmados, permissão própria da ação de IA e modelo contratual ativo, aprovado e compatível, proposto por inteligência artificial e selecionado automaticamente com a versão utilizada registrada. A seleção deve seguir uma matriz de compatibilidade aprovada pelo negócio, que identifique os dados usados na escolha e o resultado quando nenhum ou vários modelos forem compatíveis. Se houver mais de um modelo plausível, a escolha exige confirmação de usuário autorizado; sem modelo compatível ou informação suficiente para escolhê-lo, deve impedir geração e indicar pendência. Falta de dados, modelo, escolha ou permissão mantém a geração pendente sem desfazer a confirmação válida da ata e sem processamento não autorizado. Repetir a confirmação ou retomar a mesma geração não deve duplicar a operação nem a minuta. Sem avanço para proposta, deve preservar a ata sem solicitar geração de pré-contrato.
 - **FR-023**: O pré-contrato deve aproveitar apenas dados confirmados da ata, identificar termos indefinidos e ter estado **gerado**; esse estado não significa **revisado**, **aprovado**, **completo** ou **assinado**, nem autoriza apresentação final ou assinatura.
-- **FR-024**: Com base no serviço e nas informações coletadas, o Justina deve gerar a lista de documentos a partir de uma versão aprovada para esse serviço, vinculá-la ao atendimento e avisar o parceiro responsável. Usuário autorizado pode ajustar itens para o caso antes do envio, com autoria, motivo e histórico; sem lista aprovada, o envio deve ficar pendente.
+- **FR-024**: Com base no serviço e nas informações coletadas, o Justina deve gerar uma lista documental em rascunho interno a partir de uma versão aprovada para esse serviço e vinculá-la ao atendimento. Usuário interno autorizado pode ajustar itens antes do envio, com autoria, motivo e histórico. O envio explícito publica a revisão ao parceiro vinculado, registra autoria e momento e solicita aviso sem conteúdo sensível. O parceiro consulta somente a revisão enviada; documentos iniciais continuam sujeitos ao vínculo autorizado do atendimento. Sem lista aprovada, o envio deve ficar pendente. Repetir o envio não deve duplicar publicação ou intenção de aviso; falha do aviso não desfaz a publicação.
 - **FR-025**: O parceiro autorizado deve poder enviar PDFs para itens da lista, incluindo extratos e contratos bancários quando solicitados; cada arquivo deve manter vínculo com atendimento, item, remetente e data. Arquivos anteriores à lista devem permanecer vinculados até classificação autorizada.
 - **FR-026**: Comercial e parceiro autorizado devem ver itens com arquivo recebido e itens pendentes; na primeira entrega, esse estado não equivale a suficiência documental.
 - **FR-027**: A área comercial deve exibir em texto etapa, estado e pendências; mudanças devem decorrer de respostas ou eventos confirmados e conservar histórico.
@@ -324,7 +331,7 @@ Os critérios **SC-001 a SC-006** e **SC-010 a SC-013** avaliam a entrega inicia
 - **SC-001**: Em pelo menos 90% das sessões de teste com uma dupla cliente ou parceiro e comercial, o primeiro registra um lead válido e o segundo localiza o atendimento na fila sem ajuda; o fluxo completo termina em até 3 minutos.
 - **SC-002**: Em 100% dos testes de agendamento e reagendamento no tenant de homologação, o horário confirmado corresponde a evento existente, cada participante cadastrado consta no evento e o convite ou atualização com horário e link válido é encontrado na caixa de teste de cada destinatário em até 5 minutos após a confirmação. Falha de entrega permanece identificável sem apresentar convite não recebido como sucesso.
 - **SC-003**: Em 100% dos testes de conflito, horário ocupado não é confirmado e o cliente recebe novas opções.
-- **SC-004**: Em 100% das reuniões por voz com conteúdo disponível e autorização registrada usadas na homologação, a ata apresenta relato do cliente, acordos e condições comerciais identificáveis; dados ausentes ou incertos permanecem pendentes. Sem autorização registrada, a geração automática é bloqueada e a ata pode ser registrada manualmente. Em 100% dos pré-contratos gerados, a versão do modelo é identificável e o estado não indica aprovação jurídica.
+- **SC-004**: Em 100% das reuniões por voz com conteúdo disponível e autorização registrada usadas na homologação, a ata apresenta relato do cliente, acordos e condições comerciais identificáveis; dados ausentes ou incertos permanecem pendentes. Sem autorização registrada, a geração automática é bloqueada e a ata pode ser registrada manualmente. Em 100% dos pré-contratos gerados, a versão do modelo é identificável e o estado não indica aprovação jurídica. Confirmar uma ata elegível dispara a geração do pré-contrato; repetição da confirmação ou da retomada não duplica a minuta, e bloqueios da geração preservam a ata confirmada.
 - **SC-005**: Em 100% dos testes de acesso entre parceiros ou por acesso temporário do cliente, por navegação ou link direto, atendimentos, documentos e atas sem vínculo autorizado não são exibidos nem modificáveis.
 - **SC-006**: Pelo menos 90% dos usuários comerciais e parceiros do piloto identificam a etapa do atendimento e os documentos pendentes sem orientação externa.
 - **SC-007** *(evolução 1)*: Em 100% dos testes com PDFs de texto e de páginas em imagem, o jurídico consegue localizar a origem dos dados propostos e validar ou rejeitar informações incertas antes de aprovar o parecer; nenhum parecer não aprovado é apresentado ao cliente.
