@@ -2,7 +2,7 @@
 
 **Branch**: `feature/gestao-atendimento-juridico` | **Data**: 2026-10-21 | **Spec**: [spec.md](spec.md)
 
-**Entrada**: [spec.md](spec.md), incluindo as decisões de 2026-10-21: equipe interna e parceiros comerciais autenticados; parceiro obrigatório desde o cadastro; cliente final sem conta, cadastro autônomo, portal ou acesso temporário. Este plano conclui pesquisa e desenho; a decomposição em [tasks.md](tasks.md) precisa ser reconciliada antes de implementação.
+**Entrada**: [spec.md](spec.md), incluindo as decisões de 2026-10-21: equipe interna e parceiros comerciais autenticados; parceiro obrigatório desde o cadastro; cliente final sem conta, cadastro autônomo, portal ou acesso temporário. Pesquisa e desenho concluídos; a decomposição foi reconciliada em [tasks.md](tasks.md), preservando IDs, histórico e sprint, sem comprovar implementação.
 
 ## Resumo
 
@@ -77,7 +77,7 @@ deploy/
 
 - Fase 0 revisada com fontes primárias Microsoft, PostgreSQL, Web Push e repositórios dos adaptadores em [research.md](research.md): identidade, coordenação de agenda e notificações, além das decisões preservadas de PWA e Supabase.
 - Fase 1 concluída em [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md) e [architecture.md](architecture.md).
-- Fase 2: reconciliar [tasks.md](tasks.md) com este desenho por `$speckit-tasks`, preservando IDs, vínculos, histórico, Product Backlog e sprint; não executar a decomposição anterior antes dessa revisão.
+- Fase 2 reconciliada por `$speckit-tasks`: [tasks.md](tasks.md) contém 115 tarefas ativas, quatro cancelamentos históricos e 22 novos IDs T098–T119. A Sprint 01 conserva US1/T001–T025 e a mesma iteração; complementos de identidade ficam no backlog e bloqueiam o aceite de US1 até implementação e replanejamento de capacidade. A rastreabilidade está em [work-items.json](work-items.json).
 
 ## Riscos, dependências e esclarecimentos necessários
 
@@ -107,14 +107,14 @@ deploy/
 - **Push**: inscrição por usuário, origem e instalação; gesto explícito, VAPID por área/ambiente, recebimento no service worker e clique reautorizado. Retries são persistidos no worker; códigos 201 do serviço significam `accepted`. [Contrato de notificações](contracts/notifications.md).
 - **Fronteiras**: cliente final permanece dado do atendimento e participante externo de Teams/Clicksign. Nenhuma entidade de concessão, rota, página ou credencial de acesso desse cliente faz parte do desenho.
 
-## Impacto na próxima decomposição
+## Reconciliação aplicada à decomposição
 
-| Recorte existente | Reconciliação necessária em tasks |
+| Recorte existente | Resultado em tasks |
 | --- | --- |
-| T001–T025 / US1 | Incluir Identity no host, convites, sessão revogável, bootstrap, SMTP/Mailpit e testes do adaptador portátil; preservar administração e UI de referência |
-| T026–T034 / US2 | Exigir parceiro e autoria; retirar T027, T030 e T031 do escopo antigo de acesso do cliente final, sem marcar como concluídas nem reutilizar silenciosamente seus IDs |
-| T035–T042 / US3 | Incluir reserva, operação, locks de banco, consulta por ID para reagendamento e teste simultâneo; retirar T040 no formato de página do cliente final |
-| T060–T068 / US9 e T092 | Incluir permissão/inscrição/recebimento/clique push nas duas origens, logout e testes de erro; T092 antecede o aceite integrado de US2–US5, sem depender da conclusão dessa entrega |
-| T076–T084 / US7 | Substituir resposta direta do cliente por registro autenticado e auditável; remover a página externa do cliente em T084, preservando o caso de uso e o painel autorizado |
+| T001–T025 / US1 | Escopo atualizado e complementado por T098–T105: Identity no host, convites, sessão revogável, bootstrap, SMTP/Mailpit e testes reais; administração e UI de referência preservadas |
+| T026–T034 / US2 | Parceiro obrigatório e autoria distintos detalhados; T027/T030/T031 canceladas, com IDs e issues preservados e sem conclusão fictícia |
+| T035–T042 / US3 | T106–T111 detalham reserva/operação, locks, consulta por ID, teste simultâneo e painel parceiro; T040 cancelada como página do cliente final |
+| T060–T068 / US9 e T092 | T112–T119 cobrem permissão/inscrição/recebimento/clique nas duas origens, logout e falhas; T092 movida para infraestrutura anterior ao aceite dos avisos, sem depender da conclusão de US2–US5/US9 |
+| T076–T084 / US7 | Resposta externa registrada por usuário autenticado, com autoria/momento/versão; T079/T084 conservam IDs e caso de uso, com painéis autorizados e sem página do cliente final |
 
-A revisão de tasks deve consultar itens abertos e fechados, registrar cancelamentos como cancelamentos e criar novos IDs globais somente para trabalho novo. Esta fase não cria tarefas, não muda sprint nem declara entrega funcional concluída.
+A reconciliação consultou issues em todos os estados e preserva os IDs e vínculos existentes. T027/T030/T031/T040 saem da lista executável e ficam no histórico como canceladas, nunca concluídas. T098–T105 detalham identidade; T106–T111, coordenação de agenda; T112–T119, inscrições e ciclo push. T092 antecede avisos/aceite de US2–US5, sem depender da conclusão dessas histórias ou de US9. Nenhum item novo recebeu sprint. Não houve implementação, build ou homologação funcional nesta fase.
