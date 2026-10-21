@@ -1,60 +1,79 @@
 # Contratos de acesso — entrega inicial
 
-Base `/api/v1`; JSON UTF-8 camelCase, timestamps UTC ISO 8601, IDs opacos e respostas no-store. Somente equipe interna e parceiros comerciais previamente provisionados acessam a Justina. Cliente final é dado do atendimento, sem conta, cadastro público, portal ou acesso temporário. Abrir reunião Teams ou assinar na Clicksign não muda essa fronteira.
+Base `/api/v1`; JSON UTF-8 camelCase, timestamps UTC ISO 8601, IDs opacos e respostas `no-store`. Somente equipe interna e contatos de parceiros previamente cadastrados acessam a Justina. O cliente final não tem conta, cadastro público, portal ou acesso temporário. O contato de um parceiro é uma identidade individual vinculada ao parceiro; a conta do parceiro não é compartilhada entre seus colaboradores.
 
-## Identidade, provisionamento e ativação
+## Cadastro do parceiro, contatos e concessões
 
-ASP.NET Core Identity com EF/Npgsql fica no hospedeiro. `AppIdentityUser` guarda credenciais e vínculo ao identificador administrativo; `AdminCore.User` não herda tipos Identity e recebe um `IdentityAdapter` neutro. Login usa e-mail normalizado único e senha; UserManager/SignInManager fazem hashing e verificação. Não publicar o conjunto MapIdentityApi, `/register` ou bearer/refresh na PWA.
+O parceiro é cadastrado como pessoa física (nome completo, CPF e endereço) ou pessoa jurídica (razão social, CNPJ e endereço). Os dados de identificação pertencem ao parceiro; nome e e-mail de login pertencem a cada contato. Uma pessoa física pode ser adicionada como seu próprio contato. E-mail normalizado identifica uma única conta.
+
+| Método e rota | Entrada → saída | Autorização e regras |
+| --- | --- | --- |
+| `GET /partners` | filtro/paginação → parceiros e estado | Administrador interno; inclui metadados, não expõe credenciais |
+| `POST /partners` | tipo, identificação e endereço → `201` parceiro | Administrador interno; CPF para PF, CNPJ para PJ; validação por campo, e-mail de contato não pertence ao cadastro jurídico do parceiro |
+| `PATCH /partners/{partnerId}` | identificação, endereço, estado/escopo máximo e revisão esperada → parceiro/revisão | Administrador interno; redução de escopo incrementa revisão e passa a valer na próxima chamada; `400/403/404/409` |
+| `GET /partners/{partnerId}/contacts` | filtro/paginação → contatos e resumo de acesso | Administrador interno; somente contatos daquele parceiro |
+| `POST /partners/{partnerId}/contacts` | nome, e-mail, nível de acesso, ajustes individuais e menus visíveis → `201` contato com resumo efetivo | Administrador interno; um fluxo salva identidade e acesso; contato sem nível/permissões permanece pendente e não pode autenticar |
+| `PATCH /partners/{partnerId}/contacts/{contactId}` | dados, estado, nível, ajustes, menus e revisão esperada → contato/resumo/revisão | Administrador interno; contato deve pertencer ao parceiro; escopo não ultrapassa o teto dele; `400/403/404/409` |
+| `GET /access/catalog` | sem corpo → níveis reutilizáveis, módulos, recursos, ações e IDs de menu | Administrador interno; inclui apenas itens disponíveis no host e no escopo máximo selecionado |
+| `POST /users` | nome, e-mail e dados de usuário interno → `201` usuário `invited` | Administrador interno; esta rota não cria contato de parceiro e não aceita cadastro público |
+| `POST /users/{userId}/activation` | revisão esperada → `202` nova ativação solicitada | Administrador; somente equipe interna; reenvio revoga emissão anterior; `400/403/404/409` |
+| `PATCH /users/{userId}` | dados/estado e revisão → usuário/revisão | Administrador; usuário interno bloqueado perde sessões; `400/403/404/409` |
+
+Os níveis reutilizáveis são predefinidos pelo escritório como ponto de partida (por exemplo, “operacional” ou “consulta”). Selecionar um nível carrega um conjunto de permissões; na mesma tela, o administrador pode ajustar recursos e ações individualmente e escolher os menus visíveis. A prévia apresenta o resultado antes de salvar. O contato recebe um snapshot versionado do nível e das permissões efetivas, evitando que a edição futura de um nível altere acessos já atribuídos sem revisão explícita. Um nível não pode conceder algo fora do escopo máximo do parceiro.
+
+Permissões de contato são calculadas dentro do limite do parceiro e revalidadas no servidor. A visibilidade do menu controla apenas a navegação; não concede ação ou acesso a dados. A API verifica ação, recurso e vínculo do parceiro inclusive em links diretos. Redução do teto, alteração da concessão ou bloqueio incrementa a revisão aplicável e invalida decisões/sessões conforme os parâmetros abaixo.
+
+## Autenticação de contato de parceiro por código de e-mail
+
+O primeiro acesso e os acessos seguintes de um contato de parceiro ativo usam o mesmo fluxo sem senha. A equipe interna registra o nome e o e-mail do contato e configura o nível e o acesso antes de ativá-lo. A confirmação do e-mail ocorre quando o próprio contato solicita e consome um código enviado àquela caixa; não há convite de ativação com senha nem recuperação de senha para parceiro.
 
 | Método e rota | Entrada → saída | Autorização e falhas |
 | --- | --- | --- |
-| `POST /users` | e-mail, público internal/partner, partnerId quando parceiro e revisão → 201 conta invited e estado da solicitação de ativação | Administrador interno; parceiro obrigatório para conta partner; 400/403/409; nenhuma senha padrão nem token no retorno |
-| `POST /users/{id}/activation` | revisão esperada → 202 nova emissão solicitada | Administrador; revoga convite anterior; conta ativa não recebe concessão nova; 400/403/404/409 |
-| `POST /auth/activate` | invitationToken e nova senha → 204 | Pré-login, CSRF e rate limit; conta já criada, propósito/revisão/validade vigentes; consumo atômico; token inválido, expirado ou usado gera falha genérica 400; não emite sessão |
-| `POST /auth/login` | e-mail, senha e CSRF inicial → 200 perfil mínimo, cookie e CSRF renovado | Público permitido para a origem; conta ativa; falha genérica 401, campos/CSRF 400 e limite 429 |
-| `POST /auth/logout` | sem corpo → 204 | Requer sessão e CSRF; revoga AuthSession e vínculos push dessa sessão, apaga cookie; cliente limpa resumos e inscrição nativa mesmo se a rede falhar |
-| `GET /auth/session` | sem corpo → userId, audience, permissionsVersion e expiresAt | 401 se sessão/conta inválida; no-store; não retornar credenciais, stamp ou política interna |
-| `GET /auth/csrf` | sem corpo → token inicial ou renovado | Anônimo de mesma origem, no-store; não autentica |
-| `POST /auth/password-recovery` | e-mail → 202 neutro | Pré-login, CSRF e rate limit; somente conta provisionada elegível pode gerar mensagem; não revelar existência, estado ou papel e nunca criar conta |
-| `POST /auth/password-reset` | token Identity de recuperação, e-mail e nova senha → 204 | Pré-login, CSRF e rate limit; validade/finalidade e estado; falha genérica 400; após sucesso invalida stamp/sessões e não autentica automaticamente |
-| `GET /users` | filtro/paginação → metadados administrativos | Administrador; 401/403 |
-| `PATCH /users/{id}` | dados/estado e revisão → usuário/revisão | Administrador; bloqueio revoga convites e sessões; 400/403/404/409 |
-| `GET/POST /partners` | filtro/cadastro → 200 lista ou 201 parceiro | Administrador; 400/403/409 |
-| `PATCH /partners/{id}` | estado/escopo e revisão → parceiro/revisão | Administrador; redução incrementa revisão e afeta autorização na próxima requisição; 400/403/404/409 |
-| `PUT /users/{id}/permissions` | concessões e revisão → nova versão | Administrador; concessão não excede escopo do parceiro; 400/403/409 |
-| `GET /access/catalog` | sem corpo → módulos/ações do hospedeiro | Administrador; separa ações de IA por finalidade; 403 sem permissão |
+| `POST /auth/partner-code/request` | `{ email }` → `202` neutro | Pré-login, CSRF e limites por IP/e-mail; sempre responde igual para e-mail inexistente, contato/parceiro inativo ou contato sem acesso válido; somente contato elegível recebe e-mail |
+| `POST /auth/partner-code/verify` | `{ email, code }` → `200` perfil mínimo, cookie de parceiro e CSRF renovado | Pré-login, CSRF e limites de tentativa; exige código vigente, não consumido, não substituído e vinculado ao e-mail/contato/audiência; contato e parceiro devem estar ativos; `400/401/429` genéricos |
+| `POST /auth/internal/login` | `{ email, password }` e CSRF inicial → `200` perfil mínimo, cookie interno e CSRF renovado | Somente dashboard/equipe interna; conta `active`; falha genérica `401`, validação/CSRF `400`, limite `429` |
+| `POST /auth/internal/activate` | token de ativação interno e nova senha → `204` | Pré-login, CSRF e limite; apenas conta interna previamente criada; validade/finalidade vigentes e consumo atômico; falha genérica `400`; não emite sessão |
+| `POST /auth/internal/password-recovery` | e-mail → `202` neutro | Pré-login, CSRF e limite; somente conta interna elegível recebe mensagem; não revela existência/estado e nunca cria conta |
+| `POST /auth/internal/password-reset` | token Identity, e-mail e nova senha → `204` | Somente conta interna; token vigente; falha genérica `400`; invalida sessões/stamp e não autentica automaticamente |
+| `POST /auth/logout` | sem corpo → `204` | Requer sessão e CSRF; revoga sessão e vínculos push, apaga cookie e limpa dados locais mesmo se a rede falhar |
+| `GET /auth/session` | sem corpo → usuário, audiência, `permissionsVersion`, validade | `401` se sessão/conta/parceiro inválido; `no-store`; sem credenciais, stamp ou políticas internas |
+| `GET /auth/csrf` | sem corpo → token inicial/renovado | Anônimo de mesma origem, `no-store`; não autentica |
 
-`GET/POST` representa dois pares rota/verbo, com testes próprios. O catálogo distingue criar lead, consultar/confirmar/reagendar reunião e registrar resposta externa da proposta, além de administração e ações de IA. Login sozinho não concede essas ações: o administrador configura as concessões dentro do escopo aprovado.
+O e-mail de acesso traz identidade visual Justina, um link para abrir a página de login da área de parceiros e um código de uso único válido por dez minutos. O link abre a página, mas não autentica nem carrega o código; o contato digita o código recebido e o e-mail correspondente para iniciar a sessão. Solicitar um novo código invalida o anterior. Um código inválido, expirado, consumido, substituído ou de outra conta nunca cria sessão. A resposta inicial não permite inferir se o e-mail existe.
 
-Convite de ativação é exclusivo de conta já provisionada e de público/origem aprovados. Token aleatório de 32 bytes por RNG criptográfico; AccountInvitation guarda digest SHA-256, usuário, propósito account_activation, revisão, expiração, consumo e revogação. Reenvio invalida emissão anterior. GET apenas abre formulário; POST com token + CSRF define senha por Identity, confirma controle do e-mail e ativa a conta na mesma transação, uma vez sob concorrência. Token fica em memória durante a interação, é removido da URL antes de telemetria e não vai a logs, Cache API, IndexedDB ou localStorage.
+Cada código é numérico, tem ao menos seis dígitos, é gerado com fonte criptográfica e armazenado no registro de validação somente como digest com chave (HMAC). A quantidade de falhas consecutivas é limitada por conta/e-mail (cinco inicialmente); solicitar um novo código não zera a contagem. Pedidos e tentativas também são limitados por IP e e-mail. Mensagem e código para repetição de envio ficam somente em envelope cifrado Data Protection, removido após aceitação SMTP ou expiração; tokens/códigos não aparecem em logs, telemetria, query string, Cache API, IndexedDB ou localStorage. Aceitação SMTP não significa leitura/entrega final. A página usa CSRF pré-login e respostas `no-store`.
 
-O job `bootstrap-admin`, após migração, usa configuração secreta de e-mail e uma marca única de bootstrap no banco para criar somente o primeiro administrador e solicitar ativação. Concorrência entre jobs não cria dois administradores; se já houver um, o job recusa nova concessão automática. Não há rota de bootstrap, senha padrão, seed administrativo em todo startup nem impressão de convite/credencial em logs. Se o convite inicial expirar antes da primeira ativação, um modo operacional explícito de reenvio só pode rotacionar o convite da mesma identidade invited registrada na marca de bootstrap, sem alterar e-mail, criar conta ou conceder novo papel; depois da primeira ativação, o fluxo administrativo normal assume esse controle.
+## Identidade, sessão e revogação no hospedeiro
 
-## Sessão, revogação e parâmetros técnicos
+ASP.NET Core Identity com EF/Npgsql fica no hospedeiro e autentica a equipe interna por senha. O adaptador de parceiros usa código por e-mail e cria a mesma sessão revogável sem persistir senha para o contato. `AppIdentityUser` liga a identidade técnica ao usuário administrativo opaco; `AdminCore` não herda tipos Identity e não depende de EF/Supabase. Não publicar `MapIdentityApi`, `/register` ou bearer/refresh na PWA.
+
+`InternalAccountInvitation` é exclusivo do provisionamento interno: token aleatório de 32 bytes, digest SHA-256, usuário, propósito, revisão, expiração, consumo e revogação. Um POST atômico define a senha inicial e ativa a conta interna; reenvio invalida a emissão anterior. `PartnerAccessCode` tem finalidade de login, digest HMAC, `issuedAt`, expiração de dez minutos, contador/limite de tentativas, consumo e revogação. Reenvio invalida qualquer código vigente anterior para o mesmo contato. Ambos ficam no host, fora do AdminCore.
 
 | Parâmetro configurável do host | Valor inicial |
 | --- | --- |
-| Ticket | 8 h absolutas, sem sliding e sem lembrar-me |
-| Cookie | Sessão do navegador; Secure, HttpOnly, host-only, SameSite=Lax |
-| Falhas de senha | 5 tentativas; bloqueio temporário de 5 min |
-| Convite de ativação | 24 h; emissão vigente única e consumo único |
-| Recuperação Identity | 1 h; sucesso invalida sessões/stamp |
-| Verificação de sessão, stamp, usuário e parceiro | Toda requisição autenticada, antes da execução |
+| Sessão | 8 h absolutas, sem sliding nem “lembrar-me” |
+| Cookies | Sessão do navegador; Secure, HttpOnly, host-only, SameSite=Lax |
+| Falhas de senha interna | 5 tentativas; bloqueio temporário de 5 min |
+| Código de parceiro | 10 min, uso único, mínimo de 6 dígitos; máximo inicial de 5 falhas consecutivas por conta/e-mail; nova emissão não zera a contagem e revoga o código anterior |
+| Ativação interna | 24 h, emissão vigente única e consumo único |
+| Recuperação interna | 1 h; sucesso invalida sessões/stamp |
+| Pedido/verificação de código | Limites configuráveis por IP e endereço de e-mail, com `Retry-After` |
+| Verificação de sessão, usuário, parceiro e concessões | Toda requisição autenticada, antes da execução |
 
-Cookies `__Host-Justina.Dashboard` e `__Host-Justina.Partner`, com Path=/ e sem Domain, e seus esquemas são distintos; o proxy confiável define a origem/audiência permitida e substitui cabeçalhos encaminhados recebidos do exterior. Um cookie de outro público é recusado. AuthSession tem ID opaco no ticket e estado/validade no servidor; logout e bloqueio invalidam também cópia reapresentada do ticket, não apenas o cookie do navegador. Redução de escopo passa a valer na próxima chamada; reconsultar autorização de recurso no handler e antes de efeito externo pendente.
+Cookies `__Host-Justina.Dashboard` e `__Host-Justina.Partner` e seus esquemas são distintos; têm Path=/ e não usam Domain. O proxy confiável determina a origem/audiência permitida e substitui cabeçalhos encaminhados externos. AuthSession guarda ID opaco no ticket e estado/validade no servidor; logout ou bloqueio invalidam cópias reapresentadas. A autorização de recurso é reconsultada no handler e antes de efeito externo pendente.
 
-Key ring Data Protection persiste fora do contêiner e tem proteção em repouso/acesso e backup por ambiente; réplicas compatíveis compartilham configuração, mantendo propósitos/esquemas de cookie separados. Reinício legítimo não perde sessões nem capacidade de decifrar envelopes de e-mail ainda pendentes.
+O key ring Data Protection persiste fora do contêiner, é protegido e compartilhado somente entre réplicas compatíveis do mesmo ambiente. Chaves/separação de propósitos protegem cookies e envelopes de e-mail. Reinício legítimo não deve perder sessões vigentes nem envelope ainda pendente.
 
-## CSRF, falhas e entrega de identidade
+## CSRF, falhas e entrega de mensagens
 
-Validar CSRF explicitamente antes de qualquer comando JSON ou upload, inclusive POST/PUT/PATCH/DELETE, login, ativação e recuperação/reset. O token inicial vem de GET de mesma origem e é renovado após login. Ausente, inválido ou de sessão anterior: 400 sem mutação. Não depender apenas de SameSite ou do registro automático do veredito CSRF do framework.
+Validar CSRF antes de todo comando JSON ou upload, incluindo login, pedido/verificação de código, ativação e recuperação/reset internos. Token inicial vem de GET de mesma origem e é renovado após login. Ausente, inválido ou de sessão anterior: `400` sem mutação. Não depender apenas de SameSite.
 
-Validação usa 400 ValidationProblemDetails por campo; autenticação 401; permissão 403; recurso alheio 404 quando necessário proteger existência; concorrência 409; limite 429 com Retry-After; inesperado 500 ProblemDetails sanitizado. Não retornar nem registrar senha, hash, stamp, token, URL de convite, cookie ou stack trace.
+Erros usam `400 ValidationProblemDetails` por campo, `401` autenticação, `403` autorização, `404` para proteger a existência de recurso alheio quando necessário, `409` concorrência, `429` com `Retry-After` e `500 ProblemDetails` sanitizado. Respostas de pedido de código e recuperação permanecem neutras. Nunca retornar ou registrar senha, hash, stamp, código, token, URL secreta, cookie ou stack trace.
 
-MailKit implementa SMTP no hospedeiro com TLS e segredos injetados. Mailpit captura e-mails apenas no ambiente Docker dev/test. A outbox genérica guarda referência; IdentityMessageDelivery contém envelope cifrado Data Protection para repetir a mesma mensagem, removido após aceitação SMTP ou expiração. O registro de validação contém somente digest; token não é serializado em claro para retry. Aceitação SMTP não prova leitura ou entrega final; falha permanece consultável pelo administrador.
+MailKit envia SMTP com TLS e segredos injetados; Mailpit captura e-mails apenas em dev/test. A outbox genérica guarda referência, não token em claro. `IdentityMessageDelivery` mantém envelope cifrado para repetição, registra tentativas e expiração, e remove o envelope após aceitação SMTP ou expiração. Falhas ficam consultáveis pelo administrador sem indicar que mensagem chegou ao destinatário.
 
 ## Validação exigida
 
-Teste de pipeline por rota/verbo e CSRF; senha correta/incorreta, invited/blocked, bootstrap concorrente, convite expirado/revogado/reutilizado/consumido simultaneamente, reset sem enumeração, público incorreto, cookie expirado, bloqueio/escopo na chamada seguinte, replay após logout e reinício com key ring persistido. SMTP real local é capturado no Mailpit. AdminCore e host de referência usam adaptadores próprios sem depender de Identity/EF/Supabase.
+Testar cada rota/verbo e CSRF no pipeline real; administração de parceiro PF/PJ, múltiplos contatos, nível reutilizável, ajuste de recursos/ações/menus, prévia e bloqueio de concessão acima do teto; menus não concedem autorização; link direto e escopo cruzado negados. No fluxo parceiro: e-mail conhecido/desconhecido/inativo com resposta equivalente, e-mail real no Mailpit, primeiro e novo acesso, código válido/inválido/expirado/consumido/substituído, tentativas excedidas, replay e consumo concorrente; bloqueio/redução refletem na próxima requisição. No fluxo interno: senha correta/incorreta, ativação/reenvio, bloqueio, recuperação sem enumeração, público incorreto, cookie expirado, replay após logout e reinício com key ring persistido. SMTP é capturado no Mailpit; AdminCore e host de referência usam adaptadores próprios sem depender de Identity/EF/Supabase.
 
-Rastreio: US1, FR-001–FR-008, FR-009–FR-013, FR-035, FR-048 e SC-005. [Arquitetura](../architecture.md), [pesquisa](../research.md#9-identidade-e-provisionamento-no-hospedeiro), [notificações](notifications.md).
+Rastreio: US1, FR-001–FR-008, FR-051–FR-054 e SC-005/SC-014/SC-015. [Arquitetura](../architecture.md), [pesquisa](../research.md#9-identidade-e-provisionamento-no-hospedeiro), [notificações](notifications.md).

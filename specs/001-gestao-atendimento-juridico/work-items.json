@@ -220,7 +220,7 @@
         "001-T098",
         "001-T013"
       ],
-      "scopeHash": "d9d8d4447dd4fa3d31489064ac30a7298afd66c0fbe2aca532758048e199fa21",
+      "scopeHash": "16892c9dd4661ef1898d132d990bc1eb16b8ed03be7f03e7f4fb8910adf120e2",
       "syncStatus": "verified",
       "projectItemId": 277873560,
       "scopeHistory": [
@@ -228,11 +228,16 @@
           "date": "2026-10-21",
           "previousScope": "Implementar sessão por cookie host-only, login/logout, endpoint de CSRF e filtro que bloqueia comandos JSON e upload sem token válido em `src/Justina.Api/Features/Access/AuthEndpoints.cs` e `src/Justina.Api/Infrastructure/Http/CsrfEndpointFilter.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar endpoints próprios de login/logout/session/csrf delegando a handlers Identity e validação de AuthSession/stamp/usuário/parceiro em toda requisição em `src/Justina.Api/Features/Access/AuthEndpoints.cs` e `src/Justina.Api/Infrastructure/Identity/SessionValidator.cs`; cookies __Host-Justina.Dashboard/Partner host-only, Secure/HttpOnly/Lax, ticket absoluto de 8 h sem sliding/lembrar-me, origem confiável e público separados; logout revoga sessão e vínculos push associados quando existentes. Bloquear comandos JSON/upload e pré-login sem CSRF antes de mutar em `src/Justina.Api/Infrastructure/Http/CsrfEndpointFilter.cs`; senha incorreta/conta invited/blocked geram falha genérica, 5 falhas bloqueiam por 5 min e 429 inclui Retry-After. Não publicar MapIdentityApi/register/bearer.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
       ],
       "issueId": "5950730360",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T009": {
       "number": 20,
@@ -380,12 +385,19 @@
       "dependencies": [
         "001-T012"
       ],
-      "scopeHash": "f42ab7674598c5eb800e035afda1b03dfcb21b0b6e89397d6752c152065038d9",
+      "scopeHash": "8c4721af0743a7c24d7bf219448d06ef61e5bed4d705df27aea69e4227e627dd",
       "syncStatus": "verified",
       "projectItemId": 277873511,
       "issueId": "5950731851",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes unitários xUnit de concessão limitada ao escopo do parceiro, revisão de autorização e concessões independentes por ação de IA (ata, pré-contrato e extração futura), criação de nova versão sem reescrever conteúdo/aplicabilidade aprovados, desativação que impede nova seleção e preservação dos vínculos anteriores em `tests/Justina.UnitTests/Access/AdministrationRulesTests.cs` e `tests/Justina.UnitTests/Access/TemplateRulesTests.cs`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T015": {
       "number": 26,
@@ -399,12 +411,19 @@
       "dependencies": [
         "001-T012"
       ],
-      "scopeHash": "b223239b68ac3f394eb0bc2afe0b7d74ef257d3a10517ede9954585ddd1d3aba",
+      "scopeHash": "3b3b5979d5425b83dac733b4c2343c7897bc470d848b0dc23e37c6a243ba2b9c",
       "syncStatus": "verified",
       "projectItemId": 277873516,
       "issueId": "5950732119",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes HTTP por rota/verbo de `contracts/access.md` e das rotas de modelos em `contracts/initial-api.md`, incluindo POST de novas versões e PATCH de metadados/desativação de contrato e parecer, 400/401/403/404/409, CSRF, concorrência, concessão separada por ação de IA, aprovação imutável e bloqueio após redução de escopo em `tests/Justina.Api.IntegrationTests/Features/Access/AccessEndpointsTests.cs` e `tests/Justina.Api.IntegrationTests/Features/Access/TemplateEndpointsTests.cs`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T016": {
       "number": 27,
@@ -437,7 +456,7 @@
       "dependencies": [
         "001-T014"
       ],
-      "scopeHash": "3c349c4a4a62f8ada302ceef796c54019602fe2c35d586eafd96bb3095062bbb",
+      "scopeHash": "ba14d3a28c58185ae88cc380a5a292659c8ca52bddf50755b9d6bf91f90d2a3c",
       "syncStatus": "verified",
       "projectItemId": 277873530,
       "scopeHistory": [
@@ -445,11 +464,16 @@
           "date": "2026-10-21",
           "previousScope": "Definir `User`, `PartnerScope`, `PermissionGrant` e interfaces de catálogo, política, identidade e armazenamento sem dependência Justina/EF em `src/Justina.AdminCore/Administration/`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Definir identidade administrativa opaca, públicos internal/partner, estados invited/active/blocked, User/PartnerScope/PermissionGrant e contratos neutros IdentityAdapter, catálogo, política e armazenamento em `src/Justina.AdminCore/Administration/`; sem tipos Identity, credenciais, EF, Supabase ou política específica Justina.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
       ],
       "issueId": "5950732562",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T018": {
       "number": 29,
@@ -463,12 +487,19 @@
       "dependencies": [
         "001-T017"
       ],
-      "scopeHash": "76dd90eb876f064708447328dfd1bcd011590b4eddcc38550046db991900d86c",
+      "scopeHash": "e75d7976f02699e14da8d394a959b68919445bbe69f7417f9bb4e326b6a4fff1",
       "syncStatus": "verified",
       "projectItemId": 277873538,
       "issueId": "5950732816",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar casos de uso de parceiro, usuário, concessão, bloqueio e incremento de revisão em `src/Justina.AdminCore/Administration/AdministrationService.cs`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T019": {
       "number": 30,
@@ -481,9 +512,10 @@
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T006",
-        "001-T017"
+        "001-T017",
+        "001-T098"
       ],
-      "scopeHash": "6513eb4b7989b9c075fc807dcd45d5897c6c652f9767cb0c749ec5986548d141",
+      "scopeHash": "d33b1ce7206cbf512ae0268384b8ca4d6d8821059bc899f4177cb1a36ebfb99d",
       "syncStatus": "verified",
       "projectItemId": 277873545,
       "scopeHistory": [
@@ -491,11 +523,16 @@
           "date": "2026-10-21",
           "previousScope": "Persistir parceiros, usuários, concessões e `AccessRevision` com concorrência em `src/Justina.Api/Features/Access/AccessEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Persistir parceiros, identidades administrativas, concessões e AccessRevision concorrente em `src/Justina.Api/Features/Access/AccessEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`; manter vínculo opaco com AppIdentityUser de T098, público e parceiro obrigatório para conta partner, sem duplicar hash de senha ou identidade de cliente final.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
       ],
       "issueId": "5950733018",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T020": {
       "number": 31,
@@ -510,7 +547,7 @@
         "001-T018",
         "001-T019"
       ],
-      "scopeHash": "5fb606f10852081bda3e4fa4f78d642f26a1582bef65821487449a2f62456f16",
+      "scopeHash": "cd2abca70b34b469f1202209f94324d0d838c381ffa69408e2e4c6951c45099d",
       "syncStatus": "verified",
       "projectItemId": 277873549,
       "scopeHistory": [
@@ -518,11 +555,16 @@
           "date": "2026-10-21",
           "previousScope": "Adaptar catálogo, políticas e armazenamento do Justina ao AdminCore, incluindo identificadores e concessões distintas das ações de IA de ata, pré-contrato e extração documental futura, em `src/Justina.Api/Features/Access/JustinaAdministrationAdapter.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Adaptar catálogo, políticas e armazenamento Justina ao AdminCore, com ações distintas de IA e concessões explícitas para criar lead, consultar/confirmar/reagendar reunião e registrar resposta externa à proposta, em `src/Justina.Api/Features/Access/JustinaAdministrationAdapter.cs`; integração de credenciais fica no IdentityAdapter de T100.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
       ],
       "issueId": "5950733350",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T021": {
       "number": 32,
@@ -538,7 +580,7 @@
         "001-T020",
         "001-T100"
       ],
-      "scopeHash": "f642454e2eb06ccea7adc4aa9eaa881aa00115b90b5b0575c6ef26821dab21d5",
+      "scopeHash": "4ebe0df8550e5ab665b223598bcd7d4b926037853fc31e23bf1bd5bab54fb3ef",
       "syncStatus": "verified",
       "projectItemId": 277873553,
       "scopeHistory": [
@@ -546,11 +588,16 @@
           "date": "2026-10-21",
           "previousScope": "Implementar rotas de parceiros, usuários, permissões e catálogo de `contracts/access.md` com autorização por ação/recurso em `src/Justina.Api/Features/Access/AdministrationEndpoints.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Mapear rotas administrativas de parceiros/usuários/permissões/catalog conforme `contracts/access.md` para handlers de aplicação em `src/Justina.Api/Features/Access/AdministrationEndpoints.cs`; criar usuário invited pelo fluxo de T100, preservar público/parceiro/autoria e revogar convites/sessões no bloqueio, sem senha padrão, token no retorno ou cadastro público.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
       ],
       "issueId": "5950734003",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T022": {
       "number": 33,
@@ -586,12 +633,19 @@
         "001-T021",
         "001-T022"
       ],
-      "scopeHash": "53f79b6a275bc02d6a516b3c08b5a4bd25e479fde8730d2c32b11442cb7cf2aa",
+      "scopeHash": "e1d1b11b260a50c35534614490f5746b383cd0f6019852f32075c8ee8392ba7a",
       "syncStatus": "verified",
       "projectItemId": 277873563,
       "issueId": "5950734499",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar componentes administrativos reutilizáveis sem regra de negócio em `src/Justina.Ui.Shared/Administration/`, consumindo contratos de interação e tokens/recursos visuais do hospedeiro sem chamar endpoints exclusivos do Justina, e integrá-los às telas de parceiros, usuários, permissões e modelos com criação de versões, aprovação/desativação, consulta de vínculos anteriores e estados acessíveis em `src/Justina.Dashboard.Client/Features/Administration/AdministrationPage.razor` e `src/Justina.Dashboard.Client/Features/Administration/TemplatePage.razor`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T024": {
       "number": 35,
@@ -606,7 +660,7 @@
         "001-T008",
         "001-T021"
       ],
-      "scopeHash": "d61c2917e7e9ad3bb81efd64d0b4efb4df988c2c4d42a43afd3344c58408ebab",
+      "scopeHash": "a62d0af50043c301d4a1b584443bb9f1a4381c27f63a50b5cb4a0ed5befa8a31",
       "syncStatus": "verified",
       "projectItemId": 277873567,
       "scopeHistory": [
@@ -614,11 +668,16 @@
           "date": "2026-10-21",
           "previousScope": "Integrar sessão, menus autorizados e bloqueio de navegação direta nas duas áreas em `src/Justina.Dashboard.Client/App.razor` e `src/Justina.Partner.Client/App.razor`, mantendo a API como autoridade.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Integrar sessão e menus autorizados nas duas áreas em `src/Justina.Dashboard.Client/App.razor` e `src/Justina.Partner.Client/App.razor`; impedir navegação direta sem autorização e coordenar logout/troca de conta com limpeza de dados locais. Formulários de conta ficam em T104 e cancelamento nativo/reconciliação push em T116/T117; API continua autoridade.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
       ],
       "issueId": "5950734856",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T025": {
       "number": 36,
@@ -635,7 +694,7 @@
         "001-T024",
         "001-T105"
       ],
-      "scopeHash": "1d37d671f503e8b9b3dc16b196e9dad5cd38499f1b5cb0f1851ee9ca8757d9b9",
+      "scopeHash": "fc65a309616e0a2fddae4ab64c6a18382d00c736a83889e8aaedaa702b3ad272",
       "syncStatus": "verified",
       "projectItemId": 277873572,
       "scopeHistory": [
@@ -643,11 +702,16 @@
           "date": "2026-10-21",
           "previousScope": "Validar a história com teste de acesso entre parceiros e navegação por teclado em `tests/Justina.Pwa.BrowserTests/Access/AccessJourneyTests.cs`; renderizar a UI administrativa no host de referência e verificar em navegador a aplicação de seus tokens, componentes e identidade visual sem cópia ou alteração do núcleo em `tests/Justina.Pwa.BrowserTests/Access/ReferenceHostVisualTests.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Validar a história com teste de acesso entre parceiros e navegação por teclado em `tests/Justina.Pwa.BrowserTests/Access/AccessJourneyTests.cs`; renderizar a UI administrativa no host de referência e verificar em navegador a aplicação de seus tokens, componentes e identidade visual sem cópia ou alteração do núcleo em `tests/Justina.Pwa.BrowserTests/Access/ReferenceHostVisualTests.cs`. Usar contas provisionadas e ativadas pelo Identity do host; aceite de US1 também requer T099–T105, sem simular autenticação para encerrar a história.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
       ],
       "issueId": "5950735223",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T026": {
       "number": 37,
@@ -2320,7 +2384,14 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/110",
       "issueId": "5961500130",
       "projectItemId": 278585261,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Configurar Identity/EF-Npgsql no hospedeiro e persistir AppIdentityUser, AccountInvitation, AuthSession, BootstrapState e IdentityMessageDelivery em `src/Justina.Api/Infrastructure/Identity/IdentityEntities.cs`, `src/Justina.Api/Infrastructure/Identity/IdentityConfiguration.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`; e-mail normalizado único, vínculo administrativo opaco, propósito/revisão/consumo único do convite, sessão revogável e envelope cifrado. Integrar key ring protegido/persistente com propósitos distintos e parametrizar 8 h/5 tentativas/5 min/24 h/1 h, sem Supabase Auth nem dependência do AdminCore com tipos do host.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T099": {
       "story": "US1",
@@ -2332,14 +2403,21 @@
       "dependencies": [
         "001-T012"
       ],
-      "scopeHash": "d71226d88cf62322dca1171d5f4e8c3c67a06e6783cfe55a03ce065e4ffafaaf",
+      "scopeHash": "45b41a3edbc4c2c273f5f523eb2af55e753eb90cff5e8ed627d92bc3a60b0843",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 111,
       "url": "https://github.com/ggbarcelos/Justina/issues/111",
       "issueId": "5961508373",
       "projectItemId": 278585809,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes xUnit de ativação/reemissão/consumo único e ciclo de credenciais em `tests/Justina.UnitTests/Access/AccountLifecycleRulesTests.cs`; cobrir por rota/verbo provisionamento, activation, activate, password-recovery/reset e auth/session em `tests/Justina.Api.IntegrationTests/Features/Access/IdentityEndpointsTests.cs`, incluindo CSRF pré-login, senha real correta/incorreta, invited/blocked, e-mail normalizado, público errado, token expirado/revogado/reutilizado, duas ativações concorrentes, lockout, enumeração e ausência de registro público. SMTP/reinício/replay são aprofundados em T105.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T100": {
       "story": "US1",
@@ -2356,14 +2434,21 @@
         "001-T020",
         "001-T098"
       ],
-      "scopeHash": "cbc682afe7e7383a3a8d57cb8ff1fb267d4b7939750dce2df0e9a6b154e580db",
+      "scopeHash": "7bbb886ba4df67326310fb66c03813efaf4e18b7e9768325cd89b2bd8593871d",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 112,
       "url": "https://github.com/ggbarcelos/Justina/issues/112",
       "issueId": "5961522004",
       "projectItemId": 278586653,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar adaptador neutro do AdminCore com UserManager/SignInManager em `src/Justina.Api/Infrastructure/Identity/HostIdentityAdapter.cs` e handlers de conta invited, emissão/reemissão e ativação em `src/Justina.Api/Features/Access/ProvisionUserHandler.cs` e `src/Justina.Api/Features/Access/ActivateAccountHandler.cs`; expor activation/activate em `src/Justina.Api/Features/Access/AccountEndpoints.cs`. Token RNG de 32 bytes, digest SHA-256, validade de 24 h, reemissão revoga anterior, GET não consome e POST atômico define senha/confirma e-mail/ativa uma vez sem sessão. Administrador cria conta preexistente ao convite; não retornar token/senha nem conceder atendimento pelo link.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T101": {
       "story": "US1",
@@ -2376,14 +2461,21 @@
         "001-T099",
         "001-T100"
       ],
-      "scopeHash": "bc1cfafbac5b09a46ef837baa72ea77a65dd3ef3e96200d9c2c8d5a23de7330a",
+      "scopeHash": "a7d9bc088c9cb022d81176f6dc787bf8b6c5af5e50d588030020a5ca1a07ce75",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 113,
       "url": "https://github.com/ggbarcelos/Justina/issues/113",
       "issueId": "5961524658",
       "projectItemId": 278586843,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar password-recovery/reset em `src/Justina.Api/Features/Access/PasswordRecoveryHandler.cs`, `src/Justina.Api/Features/Access/PasswordResetHandler.cs` e `src/Justina.Api/Features/Access/RecoveryEndpoints.cs`; usar token Identity com propósito/validade de 1 h, 202 neutro para e-mail inexistente/estado inelegível, CSRF/rate limit e falha genérica 400; consumo invalida stamp/sessões sem login automático ou criação de conta.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T102": {
       "story": "US1",
@@ -2397,14 +2489,21 @@
         "001-T098",
         "001-T011"
       ],
-      "scopeHash": "4bdee7cef6493ae82cabd3e2d9f157d80ef0557de8fa746e556c9ed21204a77a",
+      "scopeHash": "adfd54e088b980d4a3fc26cd132fb32f6e2f04fdcc6ec92f553b7d0cc90dab21",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 114,
       "url": "https://github.com/ggbarcelos/Justina/issues/114",
       "issueId": "5961534703",
       "projectItemId": 278587536,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar SMTP MailKit/TLS e outbox de identidade em `src/Justina.Api/Infrastructure/Identity/SmtpIdentityMessageSender.cs` e `src/Justina.Api/Features/Access/DeliverIdentityMessageHandler.cs`, registrando worker em `src/Justina.Worker/Program.cs`; outbox genérica guarda referência, convite/reset vivem só em envelope Data Protection cifrado para repetir mesma mensagem, eliminado após aceitação SMTP/expiração. Registrar falha consultável sem token/URL/credencial nos logs e sem afirmar entrega final; usar Mailpit dev/test, nunca produção.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T103": {
       "story": "US1",
@@ -2417,14 +2516,21 @@
         "001-T100",
         "001-T102"
       ],
-      "scopeHash": "1a21669ce91a98149cd286b84cd40e1f69521fd988399454d7e04252550fd2cb",
+      "scopeHash": "85e3ca7d1bf0d5583d30b7c38a4a3ab04e08a5633c30067fc2ced2a0fb2129a5",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 115,
       "url": "https://github.com/ggbarcelos/Justina/issues/115",
       "issueId": "5961536086",
       "projectItemId": 278587616,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar job explícito bootstrap-admin em `src/Justina.Api/Infrastructure/Identity/BootstrapAdminJob.cs` e `deploy/local/compose.yml`; após migrate, e-mail inicial secreto e marca única transacional impedem dois administradores sob concorrência. Sem rota/senha padrão/seed em startup; modo explícito de reenvio só rotaciona convite da mesma identidade invited da marca antes da primeira ativação, sem mudar e-mail/papel. Testar jobs concorrentes/reexecução/reenvio em `tests/Justina.Api.IntegrationTests/Features/Access/BootstrapAdminTests.cs`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T104": {
       "story": "US1",
@@ -2438,14 +2544,21 @@
         "001-T100",
         "001-T101"
       ],
-      "scopeHash": "9dc2d78b77da4811f58a85d9b89247f526a4cbb436474b43b82f9610e7fa9ee5",
+      "scopeHash": "66c4f090f0412fd5efd100c8e75a1fa3d102d44ddbac231f689676fe7d44052c",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 116,
       "url": "https://github.com/ggbarcelos/Justina/issues/116",
       "issueId": "5961537333",
       "projectItemId": 278587740,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar formulários online de login/ativação/recuperação/reset para contas provisionadas em `src/Justina.Dashboard.Client/Features/Access/` e `src/Justina.Partner.Client/Features/Access/`; obter/renovar CSRF, remover token da URL antes de telemetria e mantê-lo apenas em memória, sem sessão automática, cache ou cadastro público. Exibir mensagens neutras, erros acessíveis e origem/público corretos; coordenar logout/limpeza com T024.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T105": {
       "story": "US1",
@@ -2463,14 +2576,21 @@
         "001-T104",
         "001-T024"
       ],
-      "scopeHash": "791724ee7d0ed94cba83e1386faa73dca2ab207a4d412c7e15c4426c43b9fab4",
+      "scopeHash": "8d5237280eafd6c233f533ebe96dfb45b15261281bca35873da55ec8e48492d2",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 117,
       "url": "https://github.com/ggbarcelos/Justina/issues/117",
       "issueId": "5961538589",
       "projectItemId": 278587831,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Validar ciclo completo com Identity, PostgreSQL e Mailpit reais em `tests/Justina.Api.IntegrationTests/Features/Access/IdentityLifecycleTests.cs` e `tests/Justina.Pwa.BrowserTests/Access/AccountLifecycleTests.cs`: capturar convite, falhar SMTP/repetir envelope, ativar uma vez, recuperar senha, bloquear/reduzir escopo na chamada seguinte, replay após logout/reset, expirar ticket sem sliding e reiniciar API/worker mantendo key ring/sessões/envelopes válidos. Executar AdminCore/host de referência com adaptadores próprios e registrar evidências em `specs/001-gestao-atendimento-juridico/quickstart.md`; não marcar US1 Done sem esses gates.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T106": {
       "story": "US3",
@@ -2809,22 +2929,22 @@
     ],
     "existingSprintAssignmentsPreserved": true,
     "newTasksScheduled": false,
-    "sprintCapacity": "pending; identity prerequisites remain in backlog",
+    "sprintCapacity": "pendente; autenticação de parceiro por código e-mail (T099–T105) permanece no backlog até replanejar capacidade",
     "source": "tasks.md",
     "verification": {
       "checklist": "valid; checkbox/unique ID/story label/path",
-      "dependencyGraph": "acyclic; no canceled references; T092 precedes notification consumers",
-      "remoteReadback": "130 issues and project items fully paginated; bodies, titles, states, comments, labels, assignees, parent links and sprint verified",
+      "dependencyGraph": "acyclic; T019 depends on T098; no canceled references; T092 precedes notification consumers",
+    "remoteReadback": "US1 issue #3 and 19 affected task issues updated and read back via MCP; task/project statuses, parent links, comments, and existing iteration assignments preserved",
       "projectRepositoryLink": "verified; ggbarcelos/Justina via github-project-link MCP",
       "sprintCalendar": "iteration 9dffaa26; 2026-10-26 through 2026-11-08, unchanged",
       "hooks": "no extensions.yml; no hooks registered",
       "functionalValidation": "not executed; planning reconciliation only"
     },
-    "verifiedAt": "2026-10-21T13:47:09.276Z",
+    "verifiedAt": "2026-10-21T14:30:20Z",
     "existingIssuesReused": 108,
     "newIssuesCreated": 22,
     "projectItemCount": 130,
     "sprintItemCount": 26,
-    "history": "Original issue numbers, URLs, node identities, comments, labels, assignees, native parents and sprint assignments preserved; four issues canceled/not_planned without Done."
+    "history": "Original issue numbers, URLs, node identities, comments, labels, assignees, native parents and sprint assignments preserved. US1 and affected task descriptions/dependencies reconciled to partner contact access and email OTP; no implementation or validation evidence claimed."
   }
 }

@@ -36,7 +36,7 @@ Rastreio: US9, FR-044–FR-050, SC-011–SC-013; segregação FR-003–FR-006 e 
 
 ## Acesso e notificações
 
-As únicas jornadas autenticadas são dashboard da equipe interna e portal de parceiros comerciais. Formulários de login, ativação e recuperação são para contas previamente provisionadas do público correto, sempre online; não há cadastro público nem página de cliente final. Dados/horários/respostas desse cliente são registrados por usuário autorizado. Links de ativação de conta não autenticam nem concedem acesso a atendimentos.
+As únicas jornadas autenticadas são dashboard da equipe interna e portal de parceiros comerciais. A equipe interna usa formulário de login por senha e ativação/recuperação próprias. O contato de parceiro usa a página de acesso com e-mail previamente cadastrado, código de uso único enviado por e-mail (dez minutos) e entrada manual do código; o mesmo fluxo vale no primeiro e nos próximos acessos. A mensagem leva um link simples para a página, sem autenticar por clique nem carregar segredo na URL. Não há cadastro público nem página de cliente final. Dados/horários/respostas desse cliente são registrados por usuário autorizado. Convites internos não concedem acesso a atendimentos.
 
 Cada PWA implementa pedido de permissão por gesto, subscribe/getSubscription/unsubscribe, registro/reconciliação pela API com CSRF, push e notificationclick. Permissão negada/não suportada recebe orientação acessível sem impedir consultar pendências. Opt-in de push é distinto do opt-in de resumos offline; conceder um não concede o outro.
 
