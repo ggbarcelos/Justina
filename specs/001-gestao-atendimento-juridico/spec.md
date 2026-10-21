@@ -12,16 +12,21 @@
 ### Session 2026-10-20
 
 - Q: Como o Justina deve agir quando não houver autorização registrada para usar o conteúdo da reunião na geração da ata? → A: Exigir autorização registrada no Justina; sem ela, bloquear a ata automática e permitir ata manual.
-- Q: Como o cliente deve comprovar sua identidade para escolher horários e responder à proposta depois de registrar um lead? → A: Usar acesso temporário enviado ao e-mail validado do cliente para cada etapa.
+- Decisão sobre acesso temporário do cliente substituída pela sessão de 2026-10-21: o cliente final não acessa a Justina.
 - Q: Como a lista de documentos deve ser definida antes de ser enviada ao parceiro? → A: Usar lista aprovada por serviço, com ajustes registrados por usuário autorizado.
 - Q: Na entrega inicial, como o comercial responsável por um novo lead deve ser definido? → A: Começar com atribuição manual e permitir ao administrador ativar o rodízio automático entre comerciais ativos.
 - Q: A entrega inicial pode entrar em produção antes de o escritório definir os prazos de guarda e exclusão do conteúdo das reuniões, atas e documentos? → A: Sim; manter esses dados até o escritório definir a política de retenção.
+
+### Session 2026-10-21
+
+- Q: Além dos parceiros comerciais, a equipe interna do escritório — administrador, comercial e jurídico — continuará tendo acesso à Justina? → A: Sim. Equipe interna e parceiros comerciais terão acesso conforme suas permissões; o cliente final não terá login, cadastro autônomo nem acesso temporário à Justina.
+- Q: Todo atendimento deve estar vinculado a um parceiro comercial desde o cadastro, inclusive quando a equipe interna fizer o registro? → A: Sim. O parceiro comercial é obrigatório desde o cadastro; a equipe interna pode cadastrar em nome dele, preservando a autoria do usuário que registrou o atendimento.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### Contexto e limites
 
-O Justina acompanha o atendimento da entrada do lead à abertura do caso jurídico após a assinatura do contrato. O comercial conduz a oportunidade e a reunião; o jurídico decide sobre parecer e contrato; o parceiro fornece documentos e acompanha os atendimentos aos quais tem acesso; o cliente escolhe horário e responde à proposta; os signatários assinam a versão final; o administrador governa acessos e parâmetros. A entrega inicial oferece um dashboard web instalável como PWA no desktop para usuários internos e uma área PWA dedicada aos parceiros, adequada a dispositivos móveis. O administrador usa a experiência interna. O acesso temporário do cliente é uma jornada web própria e não ganha capacidade offline nesta entrega.
+O Justina acompanha o atendimento da entrada do lead à abertura do caso jurídico após a assinatura do contrato. Todo atendimento deve estar vinculado a um parceiro comercial desde o cadastro, inclusive quando a equipe interna o registra em nome desse parceiro. Seus usuários são integrantes autorizados da equipe interna do escritório — administrador, comercial e jurídico — e parceiros comerciais. O comercial conduz a oportunidade e a reunião; o jurídico decide sobre parecer e contrato; o parceiro fornece documentos e acompanha os atendimentos aos quais tem acesso; o administrador governa acessos e parâmetros. O cliente final é a pessoa referenciada no atendimento e não é usuário da Justina: não tem login, cadastro autônomo, portal ou acesso temporário. Informações e decisões obtidas com ele fora da Justina são registradas por usuários autenticados e autorizados, com autoria, momento e vínculo ao atendimento. Participar de reunião no Teams ou assinar na Clicksign não concede acesso à Justina. A entrega inicial oferece um dashboard web instalável como PWA no desktop para usuários internos e uma área PWA dedicada aos parceiros comerciais, adequada a dispositivos móveis. O administrador usa a experiência interna.
 
 As **quatro etapas do atendimento** descrevem a jornada de uma oportunidade. As **fases de entrega do produto** indicam quando cada capacidade será disponibilizada. Uma etapa não equivale a uma entrega. A etapa e o estado de cada atendimento devem aparecer em texto, com pendências e histórico; cores são apenas apoio visual.
 
@@ -62,23 +67,25 @@ Como administrador, quero cadastrar parceiros e usuários, limitar suas permiss�
 
 ### User Story 2 — Registrar e distribuir o lead (Prioridade: P1; entrega inicial)
 
-Como cliente ou parceiro, quero informar o motivo e os contatos do atendimento; como comercial, quero receber a oportunidade na fila, para iniciar o acompanhamento sem perder dados ou documentos já enviados.
+Como parceiro comercial autenticado ou usuário interno autorizado, quero registrar o motivo e os contatos do atendimento; como comercial, quero receber a oportunidade na fila, para iniciar o acompanhamento sem perder dados ou documentos já enviados.
 
 **Por que P1**: Cria a unidade de trabalho de todas as etapas.
 
-**Teste independente**: Registrar um lead, atribuir um comercial e localizar a solicitação com seu estado e arquivos iniciais.
+**Teste independente**: Registrar lead vinculado a parceiro comercial, inclusive por usuário interno em nome dele; recusar cadastro sem parceiro, atribuir um comercial e localizar a solicitação com autoria, vínculo, estado e arquivos iniciais.
 
 **Cenários de aceite**:
 
-1. **Dados** nome, contato, e-mail e motivo válidos, **quando** cliente ou parceiro registra o lead, **então** uma solicitação identificável é criada e aparece na fila comercial.
+1. **Dados** nome, contato, e-mail e motivo válidos e um parceiro comercial identificado, **quando** parceiro comercial autenticado ou usuário interno autorizado registra o lead, **então** uma solicitação identificável é criada, já vinculada ao parceiro, e aparece na fila comercial.
 2. **Dada** uma solicitação sem responsável no modo manual, **quando** entra na fila, **então** permanece pendente até atribuição por usuário interno autorizado; após a definição, o comercial responsável é avisado.
 3. **Dado** um arquivo enviado no início do atendimento, **quando** usuário autorizado consulta a solicitação, **então** o arquivo aparece vinculado a ela e pode ser classificado posteriormente.
-4. **Dado** um lead registrado, **quando** o cliente valida seu e-mail pelo acesso temporário enviado a ele, **então** pode realizar as ações daquela etapa somente no próprio atendimento.
+4. **Dado** um cliente final sem perfil de parceiro comercial ou integrante da equipe interna, **quando** tenta cadastrar um lead ou acessar um atendimento diretamente, **então** a Justina não oferece cadastro autônomo, login ou acesso temporário a ele; os dados são registrados por usuário autenticado e autorizado.
 5. **Dado** o rodízio automático ativado pelo administrador, **quando** um novo lead válido entra na fila, **então** recebe um comercial ativo pelo rodízio e esse responsável é avisado; sem comercial ativo, permanece pendente de atribuição.
+6. **Dado** um cadastro sem parceiro comercial identificado, **quando** alguém tenta registrar o lead, **então** a criação é recusada com indicação do vínculo obrigatório, sem solicitação parcial.
+7. **Dado** usuário interno autorizado cadastrando em nome de um parceiro comercial, **quando** conclui o registro, **então** o atendimento nasce vinculado a esse parceiro e mantém a autoria do usuário interno; um usuário de parceiro não pode usar esse fluxo para cadastrar em nome de outro parceiro fora de seu escopo.
 
 ### User Story 3 — Agendar e reagendar a reunião (Prioridade: P1; entrega inicial)
 
-Como cliente, quero escolher um horário disponível e receber o convite; como comercial, quero acompanhar as escolhas e sugerir alternativas, para realizar a reunião sem conflito de agenda.
+Como usuário autorizado da equipe interna ou de parceiro comercial, quero consultar horários disponíveis e registrar o horário combinado com o cliente fora da Justina; como comercial, quero acompanhar o agendamento e sugerir alternativas, para realizar a reunião sem conflito de agenda.
 
 **Por que P1**: Viabiliza a passagem da entrada para a reunião.
 
@@ -86,11 +93,11 @@ Como cliente, quero escolher um horário disponível e receber o convite; como c
 
 **Cenários de aceite**:
 
-1. **Dado** um comercial responsável, **quando** o cliente consulta opções, **então** vê horários da disponibilidade do Outlook desse comercial e pode escolher um ou pedir alternativas.
+1. **Dado** um comercial responsável, **quando** usuário autenticado e autorizado consulta opções, **então** vê horários da disponibilidade do Outlook desse comercial e pode registrar a escolha combinada com o cliente fora da Justina ou pedir alternativas.
 2. **Dado** um horário escolhido, **quando** ele deixa de estar disponível antes da confirmação, **então** a reunião não é confirmada e novas opções são oferecidas.
 3. **Dada** a confirmação, **quando** o evento da reunião por voz é criado no Teams, **então** o link consta no convite enviado a todos os participantes cadastrados e o atendimento mostra o horário confirmado.
 4. **Dado** um reagendamento, **quando** o novo horário é confirmado, **então** evento e convites são atualizados, inclusive o link quando mudar, e o histórico registra a alteração.
-5. **Dado** um cliente sem acesso temporário válido para agendamento, **quando** tenta escolher ou alterar um horário, **então** a ação é negada e nenhum dado de outro atendimento é exibido.
+5. **Dada** uma pessoa sem sessão válida de parceiro comercial ou equipe interna, ou sem permissão sobre o atendimento, **quando** tenta escolher ou alterar um horário na Justina, **então** a ação é negada e nenhum dado do atendimento é exibido; não há acesso temporário do cliente final.
 
 ### User Story 4 — Conferir a ata e gerar o pré-contrato (Prioridade: P1; entrega inicial)
 
@@ -115,7 +122,7 @@ Como comercial, quero conferir a ata da reunião por voz no Teams e obter um pr�
 
 ### User Story 5 — Solicitar e acompanhar documentos (Prioridade: P1; entrega inicial)
 
-Como parceiro, quero receber a lista de documentos necessários e enviar os arquivos solicitados; como comercial, quero ver o que chegou e o que falta, para preparar o atendimento para análise posterior.
+Como parceiro comercial vinculado ao atendimento desde o cadastro, quero receber a lista de documentos necessários e enviar os arquivos solicitados; como comercial, quero ver o que chegou e o que falta, para preparar o atendimento para análise posterior.
 
 **Por que P1**: Completa o núcleo operacional e preserva a entrada dos documentos.
 
@@ -167,7 +174,7 @@ Como jurídico, quero conferir os documentos recebidos e revisar um parecer de a
 
 ### User Story 7 — Responder à proposta e assinar (Prioridade: P2; evolução 2)
 
-Como cliente, quero avaliar o parecer e responder à proposta; como comercial e jurídico, queremos completar, aprovar e assinar o contrato final, para abrir o caso apenas após a contratação completa.
+Como usuário autorizado da equipe interna ou de parceiro comercial, quero registrar a resposta do cliente à proposta apresentada fora da Justina; como comercial e jurídico, queremos completar, aprovar e encaminhar o contrato final para assinatura, para abrir o caso apenas após a contratação completa.
 
 **Por que P2**: Exige aprovação jurídica prévia.
 
@@ -175,13 +182,13 @@ Como cliente, quero avaliar o parecer e responder à proposta; como comercial e 
 
 **Cenários de aceite**:
 
-1. **Dado** um parecer aprovado pelo jurídico, **quando** ele e as condições propostas são apresentados ao cliente, **então** sua resposta fica vinculada à versão mostrada.
+1. **Dado** um parecer aprovado pelo jurídico e liberado para apresentação, **quando** usuário autorizado registra a resposta obtida com o cliente fora da Justina, **então** o registro identifica a versão mostrada, a resposta do cliente, a autoria e o momento do registro; o cliente não acessa a Justina.
 2. **Dada** uma recusa, **quando** o motivo é registrado, **então** a oportunidade é encerrada sem envio para assinatura ou abertura de caso.
 3. **Dado** pedido de ajuste no parecer ou nas condições, **quando** surge nova versão, **então** ela retorna à revisão e aprovação jurídica; se o escopo mudar, o atendimento retorna antes à análise documental e jurídica.
 4. **Dada** a concordância do cliente com a proposta apresentada, **quando** o contrato é preparado, **então** o pré-contrato da reunião é complementado com dados documentais conferidos, serviço, escopo, valores e honorários acordados, condições e identificação das partes; lacunas permanecem visíveis.
 5. **Dado** um contrato completo, **quando** o jurídico revisa e aprova sua versão final, **então** a aprovação identifica versão e responsável; alteração posterior exige nova revisão e aprovação.
 6. **Dado** um contrato final completo e aprovado, **quando** ele é enviado à Clicksign, **então** cada assinatura exigida é acompanhada; o caso só é aberto após a confirmação de todas.
-7. **Dado** um cliente sem acesso temporário válido para a proposta apresentada, **quando** tenta responder, **então** a resposta não é registrada.
+7. **Dada** uma pessoa sem sessão válida de parceiro comercial ou equipe interna, ou sem permissão sobre o atendimento e a versão apresentada, **quando** tenta registrar uma resposta na Justina, **então** a ação é negada; o cliente final não recebe acesso temporário para responder.
 
 ### User Story 8 — Iniciar e acompanhar o serviço (Prioridade: P3; evolução 3)
 
@@ -199,7 +206,8 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 ### Edge Cases
 
 - Lead sem campo obrigatório: impedir criação e indicar o que corrigir, sem gerar solicitação parcial.
-- Acesso temporário do cliente ausente, expirado ou associado a outro atendimento: negar escolha de horário e resposta à proposta; oferecer novo acesso ao e-mail do cliente sem expor dados do atendimento.
+- Lead sem parceiro comercial identificado, inclusive no cadastro pela equipe interna: impedir criação e indicar o vínculo obrigatório; o usuário interno registra em nome do parceiro e conserva sua própria autoria. Um parceiro não pode indicar outro fora de seu escopo.
+- Cliente final tenta cadastrar lead, consultar atendimento, escolher horário ou responder à proposta diretamente na Justina: não oferecer jornada pública, login ou acesso temporário; exigir registro por parceiro comercial ou integrante da equipe interna autenticado e autorizado. Participação no Teams e assinatura na Clicksign são interações externas, sem login na Justina.
 - Comercial não atribuído ou sem horários livres: manter solicitação na fila e permitir atribuição ou alternativas, sem confirmar horário fictício.
 - Rodízio ativado sem comercial ativo disponível: manter o lead na fila sem responsável e exibir pendência para atribuição manual.
 - Horário ocupado entre consulta e confirmação: refazer disponibilidade. Falha ao criar ou atualizar evento: não mostrar reunião como confirmada ou reagendada até haver confirmação do evento e link.
@@ -231,7 +239,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 **Acesso, administração e rastreabilidade — entrega inicial**
 
-- **FR-001**: O administrador deve cadastrar parceiros e usuários individuais, atualizar seus dados e ativar ou bloquear seus acessos.
+- **FR-001**: O administrador deve cadastrar parceiros comerciais e usuários individuais da equipe interna ou desses parceiros, atualizar seus dados e ativar ou bloquear seus acessos. O cliente final não é usuário da Justina e não deve ter login, cadastro autônomo ou acesso temporário.
 - **FR-002**: O administrador deve definir, por parceiro, módulos, funcionalidades e itens de menu disponíveis; permissões de usuário do parceiro não podem exceder esse escopo.
 - **FR-003**: O Justina deve aplicar permissões à visualização e à execução de ações, inclusive por link direto e independentemente da visibilidade do menu.
 - **FR-004**: Cada parceiro deve consultar apenas atendimentos e documentos aos quais esteja vinculado; acesso interno deve respeitar responsabilidades e permissões.
@@ -242,11 +250,11 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 **Entrada e agendamento — etapa 1, entrega inicial**
 
-- **FR-009**: Cliente ou parceiro deve poder registrar lead com nome, contato, e-mail e motivo; o Justina deve validar esses dados antes de criar solicitação. O cliente deve comprovar o controle do e-mail por acesso temporário enviado a esse endereço antes de atuar no atendimento.
-- **FR-010**: Cada lead válido deve originar solicitação identificável na fila comercial, com estado, pendências, origem e documentos já recebidos.
+- **FR-009**: Parceiro comercial autenticado ou integrante autorizado da equipe interna deve poder registrar lead com nome, contato, e-mail e motivo do cliente final e vínculo obrigatório com um parceiro comercial desde o cadastro. A equipe interna pode cadastrar em nome desse parceiro, mantendo identificada a autoria do usuário que efetuou o registro; usuários de parceiro só podem cadastrar dentro do próprio escopo autorizado. O Justina deve validar os dados e o vínculo antes de criar solicitação; sem parceiro identificado, deve recusar a criação e indicar o campo a corrigir, sem solicitação parcial. A validação dos dados de contato não concede acesso ao cliente final nem exige emissão ou resgate de acesso temporário para ele.
+- **FR-010**: Cada lead válido deve originar solicitação identificável na fila comercial, obrigatoriamente vinculada ao parceiro comercial desde o cadastro, com autoria do registro, estado, pendências, origem e documentos já recebidos.
 - **FR-011**: Na entrega inicial, o modo padrão deve ser atribuição manual por usuário interno autorizado. O administrador deve poder ativar o rodízio automático entre comerciais ativos para novos leads; sem comercial ativo disponível, a solicitação deve permanecer pendente de atribuição manual. Em qualquer modo, após a definição do responsável, o Justina deve avisá-lo.
-- **FR-012**: O Justina deve oferecer ao cliente opções da disponibilidade do Outlook do comercial responsável; o comercial deve poder sugerir alternativas.
-- **FR-013**: O cliente com acesso temporário válido para o próprio atendimento deve poder escolher opção ou pedir outras datas; antes de confirmar, o Justina deve verificar novamente a disponibilidade e, em conflito, oferecer novas opções.
+- **FR-012**: O Justina deve oferecer a usuários autenticados e autorizados da equipe interna ou de parceiros comerciais opções da disponibilidade do Outlook do comercial responsável, para combinar o horário com o cliente fora da Justina; o comercial deve poder sugerir alternativas.
+- **FR-013**: Usuário autenticado e autorizado sobre o atendimento deve poder registrar a opção combinada com o cliente ou pedir outras datas; antes de confirmar, o Justina deve verificar novamente a disponibilidade e, em conflito, oferecer novas opções. O registro deve identificar seu autor; não há confirmação por acesso temporário do cliente final.
 - **FR-014**: Após confirmação válida, o Justina deve criar evento de reunião por voz no Teams, obter link e enviar convite com horário e link a todos os participantes cadastrados.
 - **FR-015**: Ao reagendar, o Justina deve atualizar evento e avisar participantes sobre novo horário e link quando mudar, preservando histórico.
 - **FR-016**: Ausência de resposta deve permanecer visível e pode originar lembretes conforme parâmetros operacionais; a data marcada, sozinha, não deve concluir a reunião.
@@ -260,7 +268,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - **FR-021**: O Justina não deve apresentar conteúdo proposto por inteligência artificial como fato confirmado, condição acordada, cláusula aprovada ou decisão jurídica sem confirmação humana correspondente.
 - **FR-022**: A confirmação da ata deve disparar automaticamente a geração do pré-contrato quando houver avanço para possível proposta, com andamento e pendências visíveis. A geração exige serviço e tipo de contrato confirmados, permissão própria da ação de IA e modelo contratual ativo, aprovado e compatível, proposto por inteligência artificial e selecionado automaticamente com a versão utilizada registrada. A seleção deve seguir uma matriz de compatibilidade aprovada pelo negócio, que identifique os dados usados na escolha e o resultado quando nenhum ou vários modelos forem compatíveis. Se houver mais de um modelo plausível, a escolha exige confirmação de usuário autorizado; sem modelo compatível ou informação suficiente para escolhê-lo, deve impedir geração e indicar pendência. Falta de dados, modelo, escolha ou permissão mantém a geração pendente sem desfazer a confirmação válida da ata e sem processamento não autorizado. Repetir a confirmação ou retomar a mesma geração não deve duplicar a operação nem a minuta. Sem avanço para proposta, deve preservar a ata sem solicitar geração de pré-contrato.
 - **FR-023**: O pré-contrato deve aproveitar apenas dados confirmados da ata, identificar termos indefinidos e ter estado **gerado**; esse estado não significa **revisado**, **aprovado**, **completo** ou **assinado**, nem autoriza apresentação final ou assinatura.
-- **FR-024**: Com base no serviço e nas informações coletadas, o Justina deve gerar uma lista documental em rascunho interno a partir de uma versão aprovada para esse serviço e vinculá-la ao atendimento. Usuário interno autorizado pode ajustar itens antes do envio, com autoria, motivo e histórico. O envio explícito publica a revisão ao parceiro vinculado, registra autoria e momento e solicita aviso sem conteúdo sensível. O parceiro consulta somente a revisão enviada; documentos iniciais continuam sujeitos ao vínculo autorizado do atendimento. Sem lista aprovada, o envio deve ficar pendente. Repetir o envio não deve duplicar publicação ou intenção de aviso; falha do aviso não desfaz a publicação.
+- **FR-024**: Com base no serviço e nas informações coletadas, o Justina deve gerar uma lista documental em rascunho interno a partir de uma versão aprovada para esse serviço e vinculá-la ao atendimento e ao seu parceiro comercial identificado desde o cadastro. Usuário interno autorizado pode ajustar itens antes do envio, com autoria, motivo e histórico. O envio explícito publica a revisão ao parceiro vinculado, registra autoria e momento e solicita aviso sem conteúdo sensível. O parceiro consulta somente a revisão enviada; documentos iniciais continuam sujeitos ao vínculo autorizado do atendimento. Sem lista aprovada, o envio deve ficar pendente. Repetir o envio não deve duplicar publicação ou intenção de aviso; falha do aviso não desfaz a publicação.
 - **FR-025**: O parceiro autorizado deve poder enviar PDFs para itens da lista, incluindo extratos e contratos bancários quando solicitados; cada arquivo deve manter vínculo com atendimento, item, remetente e data. Arquivos anteriores à lista devem permanecer vinculados até classificação autorizada.
 - **FR-026**: Comercial e parceiro autorizado devem ver itens com arquivo recebido e itens pendentes; na primeira entrega, esse estado não equivale a suficiência documental.
 - **FR-027**: A área comercial deve exibir em texto etapa, estado e pendências; mudanças devem decorrer de respostas ou eventos confirmados e conservar histórico.
@@ -280,7 +288,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 **Contratação — evolução 2**
 
-- **FR-035**: Após aprovação jurídica do parecer, o Justina deve apresentar ao cliente o parecer e as condições propostas e registrar sua resposta vinculada à versão apresentada somente mediante acesso temporário válido para esse cliente e atendimento.
+- **FR-035**: Após aprovação jurídica do parecer, o Justina deve disponibilizar a versão aprovada e as condições propostas a usuário autenticado e autorizado para apresentação ao cliente fora da Justina. A resposta obtida deve ser registrada por usuário autorizado, vinculada ao atendimento e à versão apresentada, com autoria e momento; não há portal ou acesso temporário do cliente final.
 - **FR-036**: Em recusa, a oportunidade deve ser encerrada com motivo; em pedido de ajuste, a nova versão do parecer retorna à aprovação jurídica; mudança de escopo retorna antes à análise documental e jurídica.
 - **FR-037**: Após concordância do cliente com a proposta, o Justina deve complementar o pré-contrato com informações documentais conferidas e termos acordados, preservando a origem e as versões. O jurídico deve revisar e aprovar a versão final completa; qualquer alteração posterior invalida sua aprovação para assinatura.
 - **FR-038**: Somente contrato final completo e aprovado pelo jurídico pode ser enviado à Clicksign para assinatura digital de todas as partes exigidas.
@@ -310,9 +318,9 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 - **Parceiro e usuário**: identificação, estado de acesso, vínculo e credenciais individuais.
 - **Perfil e permissão**: escopo por módulo, função, ação e conteúdo, inclusive inteligência artificial; permissão individual do parceiro limitada pelo escopo dele.
-- **Lead e atendimento**: dados iniciais, origem, parceiro, comercial responsável, etapa, estado, pendências e histórico; agrega reunião, ata, documentos e versões.
+- **Lead e atendimento**: dados iniciais, origem, parceiro comercial obrigatório desde o cadastro, usuário autor do registro, comercial responsável, etapa, estado, pendências e histórico; agrega reunião, ata, documentos e versões. Cadastro pela equipe interna em nome de parceiro preserva o vínculo e a autoria distintos; não há atendimento sem parceiro.
 - **Configuração de distribuição**: modo manual ou rodízio automático, estado da configuração e comerciais ativos elegíveis; alterações preservam autoria e momento.
-- **Acesso temporário do cliente**: e-mail validado, atendimento e etapa autorizados, prazo de validade e estado de uso; não concede acesso a outros atendimentos.
+- **Cliente final referenciado**: nome, contato, e-mail e demais informações necessárias ao atendimento, registrados por usuário autorizado; não possui conta, credenciais ou acesso temporário à Justina. Seu cadastro como pessoa atendida não equivale a usuário de parceiro comercial.
 - **Participante e reunião**: convidados, horário, histórico de reagendamentos, ocorrência confirmada, evento e link da reunião por voz no Teams.
 - **Conteúdo da reunião, ata e dado conferido**: registro associado à reunião; relato do cliente, acordos, serviço, escopo, valores e honorários; campo proposto, confirmado, corrigido ou pendente, com origem, autoria e histórico.
 - **Modelo e minuta contratual**: serviço e tipo aplicáveis, aprovação e versão do modelo; pré-contrato da reunião, versões complementadas, estado, pendências e aprovação jurídica da versão final.
@@ -328,15 +336,15 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 Os critérios **SC-001 a SC-006** e **SC-010 a SC-013** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
 
-- **SC-001**: Em pelo menos 90% das sessões de teste com uma dupla cliente ou parceiro e comercial, o primeiro registra um lead válido e o segundo localiza o atendimento na fila sem ajuda; o fluxo completo termina em até 3 minutos.
+- **SC-001**: Em pelo menos 90% das sessões de teste com uma dupla parceiro comercial e comercial interno, o primeiro registra um lead válido e o segundo localiza o atendimento na fila sem ajuda; o fluxo completo termina em até 3 minutos.
 - **SC-002**: Em 100% dos testes de agendamento e reagendamento no tenant de homologação, o horário confirmado corresponde a evento existente, cada participante cadastrado consta no evento e o convite ou atualização com horário e link válido é encontrado na caixa de teste de cada destinatário em até 5 minutos após a confirmação. Falha de entrega permanece identificável sem apresentar convite não recebido como sucesso.
-- **SC-003**: Em 100% dos testes de conflito, horário ocupado não é confirmado e o cliente recebe novas opções.
+- **SC-003**: Em 100% dos testes de conflito, horário ocupado não é confirmado e o usuário autorizado que opera o atendimento recebe novas opções para combinar com o cliente fora da Justina.
 - **SC-004**: Em 100% das reuniões por voz com conteúdo disponível e autorização registrada usadas na homologação, a ata apresenta relato do cliente, acordos e condições comerciais identificáveis; dados ausentes ou incertos permanecem pendentes. Sem autorização registrada, a geração automática é bloqueada e a ata pode ser registrada manualmente. Em 100% dos pré-contratos gerados, a versão do modelo é identificável e o estado não indica aprovação jurídica. Confirmar uma ata elegível dispara a geração do pré-contrato; repetição da confirmação ou da retomada não duplica a minuta, e bloqueios da geração preservam a ata confirmada.
-- **SC-005**: Em 100% dos testes de acesso entre parceiros ou por acesso temporário do cliente, por navegação ou link direto, atendimentos, documentos e atas sem vínculo autorizado não são exibidos nem modificáveis.
+- **SC-005**: Em 100% dos testes de acesso entre parceiros, por usuário interno sem permissão ou por pessoa sem sessão válida, por navegação ou link direto, atendimentos, documentos e atas sem vínculo autorizado não são exibidos nem modificáveis. Nenhuma jornada concede acesso à Justina ao cliente final, inclusive por link temporário.
 - **SC-006**: Pelo menos 90% dos usuários comerciais e parceiros do piloto identificam a etapa do atendimento e os documentos pendentes sem orientação externa.
 - **SC-007** *(evolução 1)*: Em 100% dos testes com PDFs de texto e de páginas em imagem, o jurídico consegue localizar a origem dos dados propostos e validar ou rejeitar informações incertas antes de aprovar o parecer; nenhum parecer não aprovado é apresentado ao cliente.
 - **SC-008** *(evolução 2)*: Em 100% dos testes de contratação, o contrato só é enviado para assinatura após concordância do cliente, complementação dos dados e aprovação jurídica da versão final; o caso permanece fechado até confirmação de todas as assinaturas exigidas.
-- **SC-009** *(evolução 1)*: Em sessão supervisionada de homologação com cópia de teste de um parecer aprovado, sem liberar apresentação ao cliente no produto antes da evolução 2, pelo menos 90% dos clientes participantes do piloto conseguem localizar o problema analisado, o serviço proposto e as condições comerciais em até 3 minutos, sem orientação externa.
+- **SC-009** *(evolução 1)*: Em sessão supervisionada de homologação com cópia de teste de um parecer aprovado, fora da Justina e sem conceder acesso ao cliente final, pelo menos 90% dos clientes participantes do piloto conseguem localizar o problema analisado, o serviço proposto e as condições comerciais em até 3 minutos, sem orientação externa.
 - **SC-010** *(entrega inicial)*: Em 100% dos testes sem política de retenção definida, conteúdo de reuniões, atas e documentos permanecem disponíveis a usuários autorizados e não são excluídos automaticamente por prazo.
 - **SC-011** *(entrega inicial)*: Em ambas as áreas, testes em navegador desktop e móvel compatível demonstram instalação, abertura da interface sem rede, indicação da falta de conexão e atualização controlada; nenhuma operação dependente do servidor é apresentada como concluída offline.
 - **SC-012** *(entrega inicial)*: Em 100% dos testes de opção local, somente campos de FR-047 ficam disponíveis offline após desbloqueio; logout, revogação local e expiração em 24 horas removem os resumos; perda de permissão detectada online os remove antes de nova exibição; nenhum documento, dado pessoal ou credencial aparece no armazenamento da PWA.
@@ -344,6 +352,7 @@ Os critérios **SC-001 a SC-006** e **SC-010 a SC-013** avaliam a entrega inicia
 
 ## Assumptions
 
+- O acesso à Justina é restrito à equipe interna e aos parceiros comerciais autenticados e autorizados. Contato com o cliente final, combinação de horário e apresentação da proposta ocorrem fora da Justina; o sistema registra informações e respostas por seus usuários autorizados. Convites do Teams e assinatura na Clicksign permanecem externos e não constituem login na Justina. Todo atendimento exige parceiro comercial desde o cadastro; registros feitos pela equipe interna em nome dele preservam a autoria do usuário interno.
 - A entrega inicial começa com atribuição manual; o administrador pode ativar rodízio automático entre comerciais ativos para novos leads. A configuração não altera automaticamente responsáveis já definidos.
 - O negócio definirá participantes dos convites, signatários exigidos por tipo de contrato e a relação integral de dados que compõem contrato completo; a primeira entrega registra os insumos explicitamente informados e mantém outras lacunas visíveis. A evolução 2 só pode fechar seus contratos HTTP e testes de contratação após a aprovação da matriz de campos obrigatórios e signatários pelo negócio.
 - O negócio aprovará e manterá modelos contratuais, modelos de parecer, a matriz de compatibilidade de modelos e listas documentais por serviço. Os critérios concretos dessa matriz devem ser aprovados antes dos testes de seleção e da geração automática do pré-contrato. O Justina não inventa cláusulas nem documentos obrigatórios.
