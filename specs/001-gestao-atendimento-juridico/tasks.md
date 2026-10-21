@@ -81,15 +81,15 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 ### Phase 6: User Story 4 — Conferir a ata e gerar o pré-contrato (P1, entrega inicial)
 
-**Goal**: registrar ocorrência/autorização, produzir ou escrever ata, conferir campos e gerar minuta apenas `generated`. **Independent Test**: transcrição real autorizada versus ausente, ata manual, dado ambíguo, modelo único/ambíguo/inexistente e reunião sem avanço.
+**Goal**: registrar ocorrência/autorização, produzir ou escrever ata, conferir campos e gerar minuta apenas `generated`. **Independent Test**: transcrição real autorizada versus ausente, ata manual, dado ambíguo, modelo único/ambíguo/inexistente e reunião sem avanço. **Pré-requisito de T044 e T049**: matriz de compatibilidade de modelos aprovada pelo negócio, sem inventar critérios de seleção.
 
 - [ ] T043 [P] [US4] Escrever testes unitários xUnit para autorização de uso, origem, confirmação humana, versões e campos pendentes em `tests/Justina.UnitTests/Minutes/MinuteRulesTests.cs`; escrever testes HTTP por rota/verbo de ocorrência, conteúdo e ata manual/automática em `tests/Justina.Api.IntegrationTests/Features/Minutes/MinutesTests.cs`.
-- [ ] T044 [P] [US4] Escrever testes unitários xUnit para seleção de modelo, ausência/ambiguidade, lacunas e estado apenas `generated` em `tests/Justina.UnitTests/PreContracts/PreContractRulesTests.cs`; cobrir cada rota/verbo de pré-contrato em `tests/Justina.Api.IntegrationTests/Features/PreContracts/PreContractTests.cs`.
+- [ ] T044 [P] [US4] Escrever testes unitários xUnit para seleção conforme a matriz de compatibilidade aprovada, ausência/ambiguidade de modelo ou dado de escolha, lacunas e estado apenas `generated` em `tests/Justina.UnitTests/PreContracts/PreContractRulesTests.cs`; cobrir cada rota/verbo de pré-contrato em `tests/Justina.Api.IntegrationTests/Features/PreContracts/PreContractTests.cs`.
 - [ ] T045 [US4] Persistir ocorrência, autorização, conteúdo, `MinuteVersion`/`MinuteField` e `PreContractVersion` com proveniência em `src/Justina.Api/Features/Minutes/MinutesEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T046 [US4] Implementar coleta Graph de transcrição efetivamente produzida e registro de origem, com pendência quando indisponível em `src/Justina.Api/Infrastructure/Microsoft365/GraphTranscriptAdapter.cs`.
 - [ ] T047 [US4] Implementar proposta de ata via IA somente com autorização/fonte válida, sem confirmar campos automaticamente em `src/Justina.Api/Features/Minutes/GenerateMinutesHandler.cs` e `src/Justina.Api/Infrastructure/Ai/MinutesAiAdapter.cs`.
 - [ ] T048 [US4] Implementar rotas de ocorrência, autorização, conteúdo, ata manual, correção e confirmação versionada em `src/Justina.Api/Features/Meetings/MeetingOccurrenceEndpoints.cs` e `src/Justina.Api/Features/Minutes/MinutesEndpoints.cs`.
-- [ ] T049 [US4] Implementar seleção de modelo aprovado, escolha humana se ambígua e geração da minuta só com dados confirmados em `src/Justina.Api/Features/PreContracts/GeneratePreContractHandler.cs`.
+- [ ] T049 [US4] Implementar seleção de modelo aprovado conforme matriz de compatibilidade aprovada, escolha humana se ambígua e geração da minuta só com dados confirmados em `src/Justina.Api/Features/PreContracts/GeneratePreContractHandler.cs`.
 - [ ] T050 [US4] Criar editor de ata com fonte/estado por campo e geração de minuta com lacunas visíveis em `src/Justina.Dashboard.Client/Features/Minutes/MinutesReview.razor` e `src/Justina.Dashboard.Client/Features/PreContracts/PreContractPage.razor`.
 - [ ] T051 [US4] Validar Graph/Teams no tenant de teste e manter ata manual quando não houver artefato/autorização em `tests/Justina.Api.IntegrationTests/External/GraphTranscriptTests.cs`.
 
@@ -124,7 +124,7 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: jurídico confere suficiência e extração, cruza dados e aprova versão apresentável. **Independent Test**: PDF texto/imagem, complemento, divergência da ata e bloqueio de parecer não aprovado.
 
-- [ ] T069 [P] [US6] Escrever testes unitários xUnit para suficiência, liberação prévia do PDF, confirmação/rejeição de dados e invalidação de aprovação após nova versão em `tests/Justina.UnitTests/LegalReview/LegalReviewRulesTests.cs`; cobrir cada rota/verbo de conferência, extração e parecer no pipeline real em `tests/Justina.Api.IntegrationTests/Features/LegalReview/LegalReviewTests.cs`.
+- [ ] T069 [US6] Escrever testes unitários xUnit para suficiência, liberação prévia do PDF, confirmação/rejeição de dados e invalidação de aprovação após nova versão em `tests/Justina.UnitTests/LegalReview/LegalReviewRulesTests.cs`; após T070, cobrir cada rota/verbo de conferência, extração e parecer no pipeline real em `tests/Justina.Api.IntegrationTests/Features/LegalReview/LegalReviewTests.cs`.
 - [ ] T070 [US6] Definir contratos HTTP desta evolução antes de rotas, com erros e pré-condições de `contracts/future-boundaries.md`, em `specs/001-gestao-atendimento-juridico/contracts/legal-review-api.md`.
 - [ ] T071 [US6] Persistir `DocumentReview`, `ExtractedFact`, `OpinionVersion` e `LegalApproval` com migração própria em `src/Justina.Api/Features/LegalReview/LegalReviewEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T072 [US6] Implementar conferência/suficiência, pedido de complemento e liberação de documento em `src/Justina.Api/Features/LegalReview/DocumentReviewEndpoints.cs`.
@@ -136,13 +136,13 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: resposta vinculada à versão, contrato final aprovado, Clicksign e caso só após todas as assinaturas. **Independent Test**: recusa, ajuste, mudança de escopo, acesso temporário inválido, contrato incompleto, nova versão e assinatura faltante.
 
-- [ ] T076 [P] [US7] Escrever testes unitários xUnit para resposta vinculada à versão, retorno por mudança de escopo, completude/aprovação do contrato e bloqueio do caso sem todas as assinaturas em `tests/Justina.UnitTests/Contracting/ContractingRulesTests.cs`; cobrir cada rota/verbo de resposta, negociação, contrato final e assinatura no pipeline real em `tests/Justina.Api.IntegrationTests/Features/Contracting/ContractingTests.cs`.
-- [ ] T077 [US7] Definir contratos HTTP, eventos Clicksign e matriz de pré-condições em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`.
+- [ ] T076 [US7] Escrever testes unitários xUnit para resposta vinculada à versão, retorno por mudança de escopo, completude/aprovação do contrato, lembrete a signatário pendente e bloqueio do caso sem todas as assinaturas em `tests/Justina.UnitTests/Contracting/ContractingRulesTests.cs`; após T077, cobrir cada rota/verbo de resposta, negociação, contrato final, assinatura e lembrete, incluindo destinatário, repetição e falha de envio, no pipeline real em `tests/Justina.Api.IntegrationTests/Features/Contracting/ContractingTests.cs`.
+- [ ] T077 [US7] Após aprovação pelo negócio da matriz de campos obrigatórios e signatários por tipo de contrato, definir contratos HTTP, eventos Clicksign, matriz de pré-condições e mecanismo de solicitação de lembrete com política de frequência aprovada em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`.
 - [ ] T078 [US7] Persistir apresentação, resposta, contrato final, aprovação, signatários, eventos e caso com migração própria em `src/Justina.Api/Features/Contracting/ContractingEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T079 [US7] Implementar apresentação de parecer aprovado e resposta do cliente sob acesso temporário da etapa em `src/Justina.Api/Features/Contracting/ProposalResponseEndpoints.cs`.
 - [ ] T080 [US7] Implementar recusa/ajuste e retorno à revisão jurídica ou documental conforme mudança de escopo em `src/Justina.Api/Features/Contracting/NegotiationHandler.cs`.
 - [ ] T081 [US7] Implementar complementação rastreável do pré-contrato, completude e aprovação jurídica versionada em `src/Justina.Api/Features/Contracting/FinalContractEndpoints.cs`.
-- [ ] T082 [US7] Implementar envio idempotente à Clicksign, webhook validado, acompanhamento de cada assinatura e bloqueio de caso incompleto em `src/Justina.Api/Infrastructure/Signing/ClicksignAdapter.cs` e `src/Justina.Api/Features/Contracting/SignatureEndpoints.cs`.
+- [ ] T082 [US7] Implementar envio idempotente à Clicksign, webhook validado, acompanhamento de cada assinatura, solicitação e rastreio de lembretes aos signatários pendentes conforme contrato e política aprovada, e bloqueio de caso incompleto em `src/Justina.Api/Infrastructure/Signing/ClicksignAdapter.cs` e `src/Justina.Api/Features/Contracting/SignatureEndpoints.cs`.
 - [ ] T083 [US7] Abrir caso e arquivar contrato assinado somente após todas as confirmações em `src/Justina.Api/Features/Contracting/OpenLegalCaseHandler.cs`.
 - [ ] T084 [US7] Criar jornada online de resposta do cliente e painel interno de contrato/assinaturas em `src/Justina.Api/Features/ClientAccess/ProposalPage.cs` e `src/Justina.Dashboard.Client/Features/Contracting/ContractingPage.razor`.
 
@@ -150,7 +150,7 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: executar tarefas humanas após caso aberto e comunicar áreas internas com indicadores derivados. **Independent Test**: caso aberto cria tarefas/avisos; atualização de pendência aparece no histórico e indicadores sem simular prestação jurídica.
 
-- [ ] T085 [P] [US8] Escrever testes unitários xUnit para pré-condição de caso aberto, criação de tarefas, transições e indicadores derivados de eventos em `tests/Justina.UnitTests/Execution/ExecutionRulesTests.cs`; cobrir cada rota/verbo de tarefas, avisos e indicadores no pipeline real em `tests/Justina.Api.IntegrationTests/Features/Execution/ExecutionTests.cs`.
+- [ ] T085 [US8] Escrever testes unitários xUnit para pré-condição de caso aberto, criação de tarefas, transições e indicadores derivados de eventos em `tests/Justina.UnitTests/Execution/ExecutionRulesTests.cs`; após T086, cobrir cada rota/verbo de tarefas, avisos e indicadores no pipeline real em `tests/Justina.Api.IntegrationTests/Features/Execution/ExecutionTests.cs`.
 - [ ] T086 [US8] Definir contratos HTTP da execução e indicadores a partir de eventos reais em `specs/001-gestao-atendimento-juridico/contracts/execution-api.md`.
 - [ ] T087 [US8] Persistir `ExecutionTask`, `DepartmentNotice` e eventos de execução com migração própria em `src/Justina.Api/Features/Execution/ExecutionEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T088 [US8] Implementar criação/atualização de tarefas, avisos a financeiro/controladoria e consultas de indicadores em `src/Justina.Api/Features/Execution/ExecutionEndpoints.cs`.
@@ -162,14 +162,15 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 - [ ] T091 Validar retenção provisória sem expurgo automático e autorização contínua de reunião/ata/PDF em `tests/Justina.Api.IntegrationTests/Infrastructure/RetentionTests.cs`.
 - [ ] T092 Escrever primeiro testes unitários xUnit de preferência, idempotência e repetição em `tests/Justina.UnitTests/Notifications/NotificationRulesTests.cs`, testes HTTP por rota/verbo de `GET/PUT /notifications/preferences` em `tests/Justina.Api.IntegrationTests/Features/Notifications/NotificationEndpointsTests.cs` e teste integrado de reinício do worker com intenção pendente sem envio duplicado em `tests/Justina.Api.IntegrationTests/Infrastructure/WorkerRecoveryTests.cs`; depois completar notificações genéricas push/Teams, preferências, tentativas e falhas rastreáveis em `src/Justina.Api/Features/Notifications/NotificationEndpoints.cs`, `src/Justina.Api/Infrastructure/Messaging/NotificationDispatcher.cs` e `src/Justina.Worker/Program.cs`.
 - [ ] T093 Configurar imagens imutáveis de API e worker, Compose remoto com ambos os processos e procedimentos de migração/rollback por ambiente em `deploy/remote/compose.yml` e `deploy/remote/README.md`.
-- [ ] T094 Executar e registrar cenários de `quickstart.md` por entrega, inclusive acessibilidade, gates externos e protocolos de piloto de SC-001, SC-006 e SC-009 com participantes, tempos e evidência individual de sucesso/falha, em `specs/001-gestao-atendimento-juridico/quickstart.md`.
+- [ ] T094 Executar e registrar cenários de `quickstart.md` por entrega, inclusive acessibilidade, gates externos e protocolos de piloto de SC-001, SC-006 e SC-009 com participantes, tempos e evidência individual de sucesso/falha; na entrega inicial, medir e registrar latência dos fluxos principais, tamanho do download inicial de cada PWA e tempo de instalação, com ambiente, dispositivo, navegador e método de medição, sem antecipar SLOs numéricos, em `specs/001-gestao-atendimento-juridico/quickstart.md`.
 
 ## Dependencies & Execution Order
 
 - Setup T001–T005 precede Foundational T006–T013. A fundação bloqueia todas as histórias.
 - US1 precede US2 por cadastro/escopo e US9 por revisão de autorização. US2 precede US3 e US5; US3 precede US4. US5 e US4 alimentam US6. US6 precede US7, que precede US8. US9 pode avançar após US1 e endpoints de resumo, usando atendimentos de teste; deve estar pronta na entrega inicial.
 - T092 é cross-cutting da entrega inicial e deve ser concluída antes do aceite integrado de US2–US5; seus avisos específicos permanecem nas histórias. O teste de reinício verifica o worker real do Compose de T004. T091 e T093 são gates da entrega inicial; T094 se repete por entrega, sem antecipar evoluções.
-- Em cada história, testes precedem modelos/handlers/rotas/UI; arquivos `Migrations/` são serializados entre histórias para evitar conflitos. Testes externos Graph/IA/Clicksign usam sandbox e adaptadores determinísticos na suíte padrão.
+- T044 e T049 dependem da matriz de compatibilidade de modelos aprovada. Na evolução 2, T077 depende da matriz de campos obrigatórios e signatários aprovada pelo negócio.
+- T070 precede a parte HTTP de T069; T077 precede a parte HTTP de T076; T086 precede a parte HTTP de T085. Os testes unitários dessas tarefas podem começar em paralelo à definição do contrato. Em cada história, testes precedem modelos/handlers/rotas/UI; arquivos `Migrations/` são serializados entre histórias para evitar conflitos. Testes externos Graph/IA/Clicksign usam sandbox e adaptadores determinísticos na suíte padrão.
 
 ## Parallel Execution Examples
 
@@ -179,9 +180,9 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 - **US4**: T043 e T044 são independentes; T046 depende do tenant/autorização e T047–T050 dependem da persistência T045.
 - **US5**: T052 e T053 cobrem contratos HTTP e Storage em paralelo; T054–T056 antecedem telas T057–T058.
 - **US9**: T060 e T061 podem começar em paralelo; T063 e T064 alteram origens diferentes; T062 e T065–T068 completam a integração.
-- **US6**: T069 pode começar com T070 em arquivos distintos; T071–T074 precedem T075.
-- **US7**: T076 pode começar com T077 em arquivos distintos; T078–T083 precedem T084.
-- **US8**: T085 pode começar com T086 em arquivos distintos; T087–T088 precedem T089.
+- **US6**: a parte unitária de T069 pode começar com T070 em arquivos distintos; a parte HTTP de T069 depende de T070; T071–T074 precedem T075.
+- **US7**: a parte unitária de T076 pode começar com T077 em arquivos distintos após aprovação da matriz do negócio; a parte HTTP de T076 depende de T077; T078–T083 precedem T084.
+- **US8**: a parte unitária de T085 pode começar com T086 em arquivos distintos; a parte HTTP de T085 depende de T086; T087–T088 precedem T089.
 
 ## Implementation Strategy
 
