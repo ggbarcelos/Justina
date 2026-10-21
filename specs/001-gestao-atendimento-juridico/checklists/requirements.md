@@ -33,5 +33,6 @@
 
 - Revisão de 2026-10-21: parceiro comercial agora é cadastrado como pessoa física ou jurídica, com identificação e endereço adequados ao tipo; uma pessoa jurídica pode ter vários contatos com acesso individual.
 - Para contatos de parceiros, o primeiro acesso e os acessos seguintes usam código de e-mail válido por dez minutos, sem senha administrada pela equipe interna. O cliente final continua sem conta ou acesso.
+- Cada contato recebe um nível de acesso individual; recursos, ações e menus podem ser ajustados dentro do escopo do parceiro, com configuração resumida no mesmo fluxo de cadastro e critério de usabilidade em SC-015.
 - A geração automática da ata continua bloqueada até o escritório aprovar os papéis autorizadores e o tratamento dos artefatos derivados após revogação, conforme FR-018; esse gate está explícito e não impede o planejamento das demais jornadas.
 - Os artefatos de planejamento e tasks existentes ainda refletem a autenticação anterior por senha e ativação; devem ser reconciliados em `$speckit-plan` e `$speckit-tasks` antes da implementação.
