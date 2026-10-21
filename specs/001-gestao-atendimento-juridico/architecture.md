@@ -11,10 +11,10 @@ Browser dashboard (Blazor WASM)      Browser parceiros (Blazor WASM)
        | /api mesma origem                   | /api mesma origem
        +------------- proxy HTTPS ----------+
                          |
-                Justina.Api / Minimal API
-                 endpoint -> handler direto
-                         |
-             domínio + EF Core + adaptadores
+                Justina.Api / Minimal API       Justina.Worker
+                 endpoint -> handler direto    intenções/retries
+                         \                     /
+                         domínio + EF Core + adaptadores
             /        |         |         \
        PostgreSQL  Storage   Graph/Teams    IA
        Supabase    Supabase   Outlook       servidor
@@ -41,6 +41,8 @@ O cliente só conhece DTOs e endpoints. Componentes Blazor não contêm invarian
 
 Cada fatia concentra DTO, validação e handler; consultas EF específicas permanecem na fatia ou em sua persistência interna. Entidades agregadas podem ser compartilhadas como domínio estável, sem chamada de handler de outra fatia. `DbContext` é injetado no handler ou adaptador; nunca em endpoint ou componente. Transações locais abrangem mudanças do banco; efeitos Graph/Storage/push usam intenção persistida, idempotência e reconciliação, pois transação distribuída não está disponível.
 
+`Justina.Worker` executa intenções externas persistidas e tentativas de notificação usando os casos de uso e adaptadores do hospedeiro, sem expor HTTP nem duplicar regra de negócio. O projeto worker referencia o assembly `Justina.Api` para reutilizar essas fatias e sua configuração de infraestrutura sem iniciar o host HTTP; a API não referencia o worker. Seleção de trabalho, marcação de tentativa, idempotência, repetição com limite e registro de falha precisam sobreviver ao reinício do processo. API e worker compartilham a persistência do hospedeiro; o Compose local e remoto iniciam ambos e o teste de integração reinicia o worker com trabalho pendente para verificar processamento sem duplicação.
+
 O adaptador Graph da agenda usa permissão de aplicação aprovada para o calendário do organizador. Revalida disponibilidade imediatamente antes de criar o `event` com `isOnlineMeeting=true` e `onlineMeetingProvider=teamsForBusiness`; guarda `event.id` e `event.onlineMeeting.joinUrl`. A chave idempotente interna corresponde ao `event.transactionId` e a reconciliação consulta o evento quando a resposta do Graph é incerta. Ler transcrições é uma capacidade separada: confirmar a autorização registrada para coleta/uso, localizar o `onlineMeeting` pelo link, comprovar permissão de transcrição e política de acesso ao organizador, verificar que o artefato existe e registrar sua origem. Se qualquer etapa falhar, manter pendência e oferecer ata manual. O contrato de Graph é validado em tenant de teste antes de habilitar a geração automática em produção. [Graph calendário e Teams](https://learn.microsoft.com/graph/outlook-calendar-online-meetings) · [Transcrições](https://learn.microsoft.com/graph/api/onlinemeeting-list-transcripts?view=graph-rest-1.0).
 
 ## Núcleo reutilizável de administração
@@ -57,7 +59,7 @@ O acesso da API ao Storage usa secret key de servidor e bucket privado por ambie
 
 Origens, manifestos e service workers separados isolam os dois públicos. Ambos seguem navegação sem dependência de cor: textos para etapa/estado, estados carregando/erro/sucesso, foco visível, semântica de formulário, alvo de toque adequado e comportamento responsivo Bootstrap. O dashboard prioriza fila, filtros, pendências e detalhes em desktop; a área parceira prioriza atendimentos, itens pendentes e ação de envio em uma coluna móvel. Não renderizar conteúdo jurídico em notificação push.
 
-O service worker publicado usa allowlist de shell estático com hash e uma tela offline genérica, com bypass explícito de API, auth e downloads, inclusive navegações que não podem cair no fallback `index.html`. `GET /api` não é cacheado. Cada publicação inspeciona o manifesto de assets gerado e registra o worker com `updateViaCache: 'none'`. Dados opcionais usam IndexedDB criptografado por usuário/origem/dispositivo, opt-in desativado inicialmente, segredo local não persistido, expiração absoluta de 24 h e exclusão em revogação local/logout/troca de conta. Após reconexão, `GetAuthorized` fornece versão de autorização e lista atual; travar exibição até limpar dados atingidos. Um dispositivo sem rede não recebe revogação remota: expira localmente. Nenhuma mutação offline é enfileirada. Falha de storage ou segredo local perdido resulta em limpeza e nova sincronização online. Segredos de login e tokens nunca são mantidos nessa base. A API anuncia versão mínima de cliente para bloquear comandos de bundles antigos após atualização incompatível.
+O service worker publicado usa allowlist de shell estático com hash e uma tela offline genérica, com bypass explícito de API, auth e downloads, inclusive navegações que não podem cair no fallback `index.html`. `GET /api` não é cacheado. Cada publicação inspeciona o manifesto de assets gerado e registra o worker com `updateViaCache: 'none'`. Dados opcionais usam IndexedDB criptografado por usuário/origem/dispositivo, opt-in desativado inicialmente, segredo local não persistido, expiração absoluta de 24 h e exclusão em revogação local/logout/troca de conta. Após reconexão, `GetAuthorized` fornece versão de autorização e lista de aliases locais estáveis; o servidor resolve cada alias para o atendimento autorizado, e a PWA trava a exibição até limpar dados atingidos. Nenhum ID ou referência do atendimento no servidor é persistido offline. Um dispositivo sem rede não recebe revogação remota: expira localmente. Nenhuma mutação offline é enfileirada. Falha de storage ou segredo local perdido resulta em limpeza e nova sincronização online. Segredos de login e tokens nunca são mantidos nessa base. A API anuncia versão mínima de cliente para bloquear comandos de bundles antigos após atualização incompatível.
 
 ## Falhas, repetição e observabilidade
 

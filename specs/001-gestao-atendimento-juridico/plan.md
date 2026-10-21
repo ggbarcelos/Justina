@@ -54,6 +54,7 @@ src/
   Justina.Api/                 # host HTTP, DI, auth, endpoints por fatia
     Features/{Access,Leads,Scheduling,Meetings,Minutes,PreContracts,Documents,Notifications}/
     Infrastructure/{Persistence,Storage,Microsoft365,Ai,Messaging}/
+  Justina.Worker/              # processo servidor de intenções externas e repetição de avisos
   Justina.AdminCore/           # administração portátil: contratos, regras, casos de uso
   Justina.Dashboard.Client/    # PWA interna Blazor WASM e Bootstrap
   Justina.Partner.Client/      # PWA parceira Blazor WASM e Bootstrap
@@ -68,7 +69,7 @@ deploy/
   remote/                      # Compose, proxy, variáveis e procedimentos do host
 ```
 
-**Decisão estrutural**: projetos distintos para as duas origens PWA separam cache, instalação e dados por público. `Justina.Api` contém fatias de negócio e adaptadores do hospedeiro; o núcleo portátil não referencia Justina, EF, Supabase ou Bootstrap. Não criar projetos vazios apenas para espelhar camadas. Consultar [architecture.md](architecture.md) para propriedade de dados e fluxos.
+**Decisão estrutural**: projetos distintos para as duas origens PWA separam cache, instalação e dados por público. `Justina.Api` contém fatias de negócio e adaptadores do hospedeiro; `Justina.Worker` executa intenções externas persistidas e repetição de avisos, chamando casos de uso compartilhados sem passar por endpoints HTTP. O processo separado permite reinício e escala próprios dos trabalhos assíncronos, sem criar uma camada de negócio duplicada. O núcleo portátil não referencia Justina, EF, Supabase ou Bootstrap. Não criar projetos vazios apenas para espelhar camadas. Consultar [architecture.md](architecture.md) para propriedade de dados e fluxos.
 
 ## Pesquisa e desenho
 

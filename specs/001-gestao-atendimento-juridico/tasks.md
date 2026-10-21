@@ -17,9 +17,9 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 ### Phase 1: Setup (Shared Infrastructure)
 
 - [ ] T001 Fixar SDK .NET 11 e versões compatíveis de ASP.NET Core, EF Core, Npgsql e xUnit em `global.json` e `Directory.Packages.props`, com gate documentado para release estável antes de produção.
-- [ ] T002 Criar solução XML `Justina.slnx` e projetos `src/Justina.Api/Justina.Api.csproj`, `src/Justina.AdminCore/Justina.AdminCore.csproj`, `src/Justina.Dashboard.Client/Justina.Dashboard.Client.csproj`, `src/Justina.Partner.Client/Justina.Partner.Client.csproj` e projetos de `tests/` definidos em `plan.md`.
+- [ ] T002 Criar solução XML `Justina.slnx` e projetos `src/Justina.Api/Justina.Api.csproj`, `src/Justina.Worker/Justina.Worker.csproj`, `src/Justina.AdminCore/Justina.AdminCore.csproj`, `src/Justina.Dashboard.Client/Justina.Dashboard.Client.csproj`, `src/Justina.Partner.Client/Justina.Partner.Client.csproj` e projetos de `tests/` definidos em `plan.md`.
 - [ ] T003 [P] Configurar formatação, analisadores e ignores de build/segredos em `.editorconfig`, `Directory.Build.props` e `.gitignore`.
-- [ ] T004 [P] Criar Compose local isolável para dev/test, Supabase self-hosted versionado, jobs `migrate`/`provision-storage` e healthchecks em `deploy/local/compose.yml` e `deploy/local/.env.example`.
+- [ ] T004 [P] Criar Compose local isolável para dev/test com `api` e `worker` separados, Supabase self-hosted versionado, jobs `migrate`/`provision-storage` e healthchecks em `deploy/local/compose.yml` e `deploy/local/.env.example`.
 - [ ] T005 Criar runner Docker de testes com banco/buckets isolados, código de saída fiel e limpeza determinística em `deploy/local/test.sh`.
 
 ### Phase 2: Foundational (Blocking Prerequisites)
@@ -37,8 +37,8 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: administrador gerencia parceiros, usuários, permissões e modelos versionados; acesso direto também é negado. **Independent Test**: cadastrar parceiro/usuário, reduzir escopo, bloquear usuário, testar menu, URL direta e versão de modelo; executar AdminCore em host de referência sem dependência do Justina.
 
-- [ ] T014 [P] [US1] Escrever testes unitários de concessão limitada ao escopo do parceiro e revisão de autorização em `tests/Justina.UnitTests/Access/AdministrationRulesTests.cs`.
-- [ ] T015 [P] [US1] Escrever testes HTTP por rota/verbo de `contracts/access.md`, incluindo 401/403/404, CSRF e bloqueio após redução de escopo em `tests/Justina.Api.IntegrationTests/Features/Access/AccessEndpointsTests.cs`.
+- [ ] T014 [P] [US1] Escrever testes unitários xUnit de concessão limitada ao escopo do parceiro, revisão de autorização, imutabilidade de versão e aprovação/desativação de modelos em `tests/Justina.UnitTests/Access/AdministrationRulesTests.cs` e `tests/Justina.UnitTests/Access/TemplateRulesTests.cs`.
+- [ ] T015 [P] [US1] Escrever testes HTTP por rota/verbo de `contracts/access.md` e das rotas administrativas de modelos em `contracts/initial-api.md`, incluindo 401/403/404, CSRF, aprovação/versionamento de modelo e bloqueio após redução de escopo em `tests/Justina.Api.IntegrationTests/Features/Access/AccessEndpointsTests.cs` e `tests/Justina.Api.IntegrationTests/Features/Access/TemplateEndpointsTests.cs`.
 - [ ] T016 [P] [US1] Escrever teste de host de referência com catálogo, persistência e tema próprios em `tests/Justina.AdminCore.ReferenceHostTests/AdministrationPortabilityTests.cs`.
 - [ ] T017 [US1] Definir `User`, `PartnerScope`, `PermissionGrant` e interfaces de catálogo, política, identidade e armazenamento sem dependência Justina/EF em `src/Justina.AdminCore/Administration/`.
 - [ ] T018 [US1] Implementar casos de uso de parceiro, usuário, concessão, bloqueio e incremento de revisão em `src/Justina.AdminCore/Administration/AdministrationService.cs`.
@@ -56,8 +56,8 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: registrar lead, abrir atendimento e atribuir comercial manualmente ou por rodízio configurado. **Independent Test**: lead válido/inválido, arquivo inicial, atribuição manual, rodízio com/sem comercial elegível e acesso temporário restrito à etapa.
 
-- [ ] T026 [P] [US2] Escrever testes de validação, fila, atribuição manual/rodízio e concorrência em `tests/Justina.Api.IntegrationTests/Features/Leads/LeadFlowTests.cs`.
-- [ ] T027 [P] [US2] Escrever testes de token temporário com e-mail validado, expiração, uso único e isolamento por atendimento/etapa em `tests/Justina.Api.IntegrationTests/Features/ClientAccess/ClientAccessTests.cs`.
+- [ ] T026 [P] [US2] Escrever testes unitários xUnit para validação e invariantes da atribuição manual/rodízio, inclusive ausência de comercial elegível e concorrência, em `tests/Justina.UnitTests/Leads/AssignmentRulesTests.cs`; escrever testes HTTP por rota/verbo de lead, fila e atribuição em `tests/Justina.Api.IntegrationTests/Features/Leads/LeadFlowTests.cs`.
+- [ ] T027 [P] [US2] Escrever testes unitários xUnit de expiração, uso único e isolamento do acesso temporário por atendimento/etapa em `tests/Justina.UnitTests/ClientAccess/ClientAccessGrantRulesTests.cs`; escrever testes HTTP por rota/verbo de emissão/resgate com e-mail validado e recusas em `tests/Justina.Api.IntegrationTests/Features/ClientAccess/ClientAccessTests.cs`.
 - [ ] T028 [US2] Persistir `Lead`, `Attendance`, `AssignmentPolicy`, `AssignmentEvent` e `ClientAccessGrant` com migração em `src/Justina.Api/Features/Leads/LeadEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T029 [US2] Implementar registro, fila, detalhe, histórico, atribuição manual e rodízio transacional em `src/Justina.Api/Features/Leads/LeadEndpoints.cs` e `src/Justina.Api/Features/Leads/AssignmentHandlers.cs`.
 - [ ] T030 [US2] Implementar emissão por e-mail, hash, resgate e sessão limitada do acesso temporário em `src/Justina.Api/Features/ClientAccess/ClientAccessEndpoints.cs`.
@@ -70,8 +70,8 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: consultar disponibilidade real, confirmar evento Outlook com link Teams e reagendar com histórico. **Independent Test**: opção válida/conflitante, idempotência sob timeout, convite a todos os participantes e bloqueio de acesso temporário inválido.
 
-- [ ] T035 [P] [US3] Escrever testes de contrato, conflito 409, retry idempotente e falha Graph sem confirmação em `tests/Justina.Api.IntegrationTests/Features/Scheduling/SchedulingTests.cs`.
-- [ ] T036 [P] [US3] Escrever teste de Graph em tenant de teste para `getSchedule`, evento Teams, convites e reagendamento em `tests/Justina.Api.IntegrationTests/External/GraphCalendarTests.cs`.
+- [ ] T035 [P] [US3] Escrever testes unitários xUnit para revalidação do horário, estado de confirmação e idempotência em `tests/Justina.UnitTests/Scheduling/SchedulingRulesTests.cs`; escrever testes HTTP por rota/verbo de agenda, conflito 409, retry idempotente e falha Graph sem confirmação em `tests/Justina.Api.IntegrationTests/Features/Scheduling/SchedulingTests.cs`.
+- [ ] T036 [P] [US3] Escrever teste de Graph em tenant de homologação para `getSchedule`, evento Teams e reagendamento; verificar evento, participantes e convite/atualização com horário e link válido nas caixas de teste de cada destinatário em até 5 minutos, registrando falhas de entrega, em `tests/Justina.Api.IntegrationTests/External/GraphCalendarTests.cs`.
 - [ ] T037 [US3] Persistir `Meeting`, `MeetingRevision` e `Participant` com IDs Graph e UTC/timezone em `src/Justina.Api/Features/Scheduling/MeetingEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T038 [US3] Implementar adaptador Graph de `getSchedule`, evento `isOnlineMeeting`, `transactionId`, reconciliação e atualização em `src/Justina.Api/Infrastructure/Microsoft365/GraphCalendarAdapter.cs`.
 - [ ] T039 [US3] Implementar opções, confirmação, reagendamento e alteração de participantes com revalidação e histórico em `src/Justina.Api/Features/Scheduling/SchedulingEndpoints.cs`.
@@ -83,8 +83,8 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: registrar ocorrência/autorização, produzir ou escrever ata, conferir campos e gerar minuta apenas `generated`. **Independent Test**: transcrição real autorizada versus ausente, ata manual, dado ambíguo, modelo único/ambíguo/inexistente e reunião sem avanço.
 
-- [ ] T043 [P] [US4] Escrever testes de consentimento, fonte, ata manual, revisão humana e campos pendentes em `tests/Justina.Api.IntegrationTests/Features/Minutes/MinutesTests.cs`.
-- [ ] T044 [P] [US4] Escrever testes de seleção de modelo, ausência/ambiguidade, lacunas e estado apenas `generated` em `tests/Justina.Api.IntegrationTests/Features/PreContracts/PreContractTests.cs`.
+- [ ] T043 [P] [US4] Escrever testes unitários xUnit para autorização de uso, origem, confirmação humana, versões e campos pendentes em `tests/Justina.UnitTests/Minutes/MinuteRulesTests.cs`; escrever testes HTTP por rota/verbo de ocorrência, conteúdo e ata manual/automática em `tests/Justina.Api.IntegrationTests/Features/Minutes/MinutesTests.cs`.
+- [ ] T044 [P] [US4] Escrever testes unitários xUnit para seleção de modelo, ausência/ambiguidade, lacunas e estado apenas `generated` em `tests/Justina.UnitTests/PreContracts/PreContractRulesTests.cs`; cobrir cada rota/verbo de pré-contrato em `tests/Justina.Api.IntegrationTests/Features/PreContracts/PreContractTests.cs`.
 - [ ] T045 [US4] Persistir ocorrência, autorização, conteúdo, `MinuteVersion`/`MinuteField` e `PreContractVersion` com proveniência em `src/Justina.Api/Features/Minutes/MinutesEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T046 [US4] Implementar coleta Graph de transcrição efetivamente produzida e registro de origem, com pendência quando indisponível em `src/Justina.Api/Infrastructure/Microsoft365/GraphTranscriptAdapter.cs`.
 - [ ] T047 [US4] Implementar proposta de ata via IA somente com autorização/fonte válida, sem confirmar campos automaticamente em `src/Justina.Api/Features/Minutes/GenerateMinutesHandler.cs` e `src/Justina.Api/Infrastructure/Ai/MinutesAiAdapter.cs`.
@@ -97,7 +97,7 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: lista aprovada e ajustável, upload PDF privado e estado recebido/pendente sem suficiência. **Independent Test**: lista aprovada/ausente, ajuste auditado, PDF válido/inválido, arquivo anterior à lista, download autorizado e parceiro estranho.
 
-- [ ] T052 [P] [US5] Escrever testes por rota/verbo de lista, ajuste, upload, classificação e download entre parceiros em `tests/Justina.Api.IntegrationTests/Features/Documents/DocumentsTests.cs`.
+- [ ] T052 [P] [US5] Escrever testes unitários xUnit para lista aprovada, ajuste autorizado, classificação e distinção entre recebimento e suficiência em `tests/Justina.UnitTests/Documents/ChecklistRulesTests.cs`; cobrir cada rota/verbo de modelos de lista, ajuste, upload, classificação e download entre parceiros em `tests/Justina.Api.IntegrationTests/Features/Documents/DocumentsTests.cs`.
 - [ ] T053 [P] [US5] Escrever contrato de upload/download privado no Supabase local e falha parcial em `tests/Justina.Api.IntegrationTests/External/PrivateStorageTests.cs`.
 - [ ] T054 [US5] Persistir versões aprovadas de lista, itens, ajustes, documento e revisões com migração em `src/Justina.Api/Features/Documents/DocumentEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T055 [US5] Implementar administração da lista por serviço, aprovação de versão e geração/ajuste auditado antes de envio em `src/Justina.Api/Features/Documents/ChecklistEndpoints.cs`.
@@ -111,8 +111,8 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 **Goal**: ambas as PWAs instalam, abrem shell offline e guardam somente resumos mínimos criptografados mediante opt-in. **Independent Test**: publicar/instalar as duas origens, inspecionar caches, testar opt-in, 24 h, logout, troca de conta, revogação offline/online, atualização interrompida e acessibilidade.
 
 - [ ] T060 [P] [US9] Escrever testes de navegador para instalação, cache, fallback, atualização e versão antiga nas duas origens em `tests/Justina.Pwa.BrowserTests/Installation/PwaLifecycleTests.cs`.
-- [ ] T061 [P] [US9] Escrever testes de navegador para opt-in, ciphertext, TTL, segredo, revogação, logout, troca de conta e falha IndexedDB em `tests/Justina.Pwa.BrowserTests/Offline/OfflineSummaryTests.cs`.
-- [ ] T062 [US9] Implementar `GET /offline-summaries` mínimo, revisão de autorização e `GET /client-policy`/426 em `src/Justina.Api/Features/OfflineSummaries/OfflineSummaryEndpoints.cs` e `src/Justina.Api/Infrastructure/Http/ClientVersionFilter.cs`.
+- [ ] T061 [P] [US9] Escrever testes unitários xUnit para elegibilidade de campos, expiração de 24 h e revisão de autorização em `tests/Justina.UnitTests/OfflineSummaries/OfflineSummaryPolicyTests.cs`; escrever testes de navegador para opt-in, ciphertext sem referência do servidor persistida, TTL, segredo, revogação, logout, troca de conta e falha IndexedDB em `tests/Justina.Pwa.BrowserTests/Offline/OfflineSummaryTests.cs`.
+- [ ] T062 [US9] Escrever primeiro testes HTTP por rota/verbo de `GET /offline-summaries`, `GET /client-policy` e comandos com cliente abaixo da versão mínima (426) em `tests/Justina.Api.IntegrationTests/Features/OfflineSummaries/OfflineSummaryEndpointsTests.cs`; depois implementar payload mínimo com alias estável, revisão de autorização e filtro de versão em `src/Justina.Api/Features/OfflineSummaries/OfflineSummaryEndpoints.cs` e `src/Justina.Api/Infrastructure/Http/ClientVersionFilter.cs`.
 - [ ] T063 [P] [US9] Configurar manifesto, ícones, registro e worker publicado com allowlist de shell e bypass de API/auth/arquivos no dashboard em `src/Justina.Dashboard.Client/wwwroot/manifest.webmanifest` e `src/Justina.Dashboard.Client/wwwroot/service-worker.published.js`.
 - [ ] T064 [P] [US9] Configurar manifesto, ícones, registro e worker publicado isolado com as mesmas restrições no parceiro em `src/Justina.Partner.Client/wwwroot/manifest.webmanifest` e `src/Justina.Partner.Client/wwwroot/service-worker.published.js`.
 - [ ] T065 [US9] Implementar Web Crypto AES-GCM/IndexedDB com segredo só em memória e envelope versionado em `src/Justina.Dashboard.Client/wwwroot/js/offline-summary-store.js` e `src/Justina.Partner.Client/wwwroot/js/offline-summary-store.js`.
@@ -124,7 +124,7 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: jurídico confere suficiência e extração, cruza dados e aprova versão apresentável. **Independent Test**: PDF texto/imagem, complemento, divergência da ata e bloqueio de parecer não aprovado.
 
-- [ ] T069 [P] [US6] Escrever testes de suficiência, liberação de PDF, conferência de dados e versionamento/aprovação de parecer em `tests/Justina.Api.IntegrationTests/Features/LegalReview/LegalReviewTests.cs`.
+- [ ] T069 [P] [US6] Escrever testes unitários xUnit para suficiência, liberação prévia do PDF, confirmação/rejeição de dados e invalidação de aprovação após nova versão em `tests/Justina.UnitTests/LegalReview/LegalReviewRulesTests.cs`; cobrir cada rota/verbo de conferência, extração e parecer no pipeline real em `tests/Justina.Api.IntegrationTests/Features/LegalReview/LegalReviewTests.cs`.
 - [ ] T070 [US6] Definir contratos HTTP desta evolução antes de rotas, com erros e pré-condições de `contracts/future-boundaries.md`, em `specs/001-gestao-atendimento-juridico/contracts/legal-review-api.md`.
 - [ ] T071 [US6] Persistir `DocumentReview`, `ExtractedFact`, `OpinionVersion` e `LegalApproval` com migração própria em `src/Justina.Api/Features/LegalReview/LegalReviewEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T072 [US6] Implementar conferência/suficiência, pedido de complemento e liberação de documento em `src/Justina.Api/Features/LegalReview/DocumentReviewEndpoints.cs`.
@@ -136,7 +136,7 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: resposta vinculada à versão, contrato final aprovado, Clicksign e caso só após todas as assinaturas. **Independent Test**: recusa, ajuste, mudança de escopo, acesso temporário inválido, contrato incompleto, nova versão e assinatura faltante.
 
-- [ ] T076 [P] [US7] Escrever testes de resposta, negociação, contrato final, Clicksign e guarda de abertura do caso em `tests/Justina.Api.IntegrationTests/Features/Contracting/ContractingTests.cs`.
+- [ ] T076 [P] [US7] Escrever testes unitários xUnit para resposta vinculada à versão, retorno por mudança de escopo, completude/aprovação do contrato e bloqueio do caso sem todas as assinaturas em `tests/Justina.UnitTests/Contracting/ContractingRulesTests.cs`; cobrir cada rota/verbo de resposta, negociação, contrato final e assinatura no pipeline real em `tests/Justina.Api.IntegrationTests/Features/Contracting/ContractingTests.cs`.
 - [ ] T077 [US7] Definir contratos HTTP, eventos Clicksign e matriz de pré-condições em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`.
 - [ ] T078 [US7] Persistir apresentação, resposta, contrato final, aprovação, signatários, eventos e caso com migração própria em `src/Justina.Api/Features/Contracting/ContractingEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T079 [US7] Implementar apresentação de parecer aprovado e resposta do cliente sob acesso temporário da etapa em `src/Justina.Api/Features/Contracting/ProposalResponseEndpoints.cs`.
@@ -150,7 +150,7 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 **Goal**: executar tarefas humanas após caso aberto e comunicar áreas internas com indicadores derivados. **Independent Test**: caso aberto cria tarefas/avisos; atualização de pendência aparece no histórico e indicadores sem simular prestação jurídica.
 
-- [ ] T085 [P] [US8] Escrever testes de caso aberto, tarefas, avisos e métricas derivadas em `tests/Justina.Api.IntegrationTests/Features/Execution/ExecutionTests.cs`.
+- [ ] T085 [P] [US8] Escrever testes unitários xUnit para pré-condição de caso aberto, criação de tarefas, transições e indicadores derivados de eventos em `tests/Justina.UnitTests/Execution/ExecutionRulesTests.cs`; cobrir cada rota/verbo de tarefas, avisos e indicadores no pipeline real em `tests/Justina.Api.IntegrationTests/Features/Execution/ExecutionTests.cs`.
 - [ ] T086 [US8] Definir contratos HTTP da execução e indicadores a partir de eventos reais em `specs/001-gestao-atendimento-juridico/contracts/execution-api.md`.
 - [ ] T087 [US8] Persistir `ExecutionTask`, `DepartmentNotice` e eventos de execução com migração própria em `src/Justina.Api/Features/Execution/ExecutionEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.
 - [ ] T088 [US8] Implementar criação/atualização de tarefas, avisos a financeiro/controladoria e consultas de indicadores em `src/Justina.Api/Features/Execution/ExecutionEndpoints.cs`.
@@ -160,15 +160,15 @@ description: "Tarefas executáveis da feature 001 — gestão do atendimento com
 
 - [ ] T090 Revisar permissões, `no-store`, segredos, logs e falhas de integrações em `src/Justina.Api/Infrastructure/Security/ResourceAuthorization.cs` e `src/Justina.Api/Program.cs`.
 - [ ] T091 Validar retenção provisória sem expurgo automático e autorização contínua de reunião/ata/PDF em `tests/Justina.Api.IntegrationTests/Infrastructure/RetentionTests.cs`.
-- [ ] T092 Completar notificações genéricas push/Teams, preferências, tentativas e falhas rastreáveis em `src/Justina.Api/Features/Notifications/NotificationEndpoints.cs` e `src/Justina.Api/Infrastructure/Messaging/NotificationDispatcher.cs`.
-- [ ] T093 Configurar imagens imutáveis, Compose remoto e procedimentos de migração/rollback por ambiente em `deploy/remote/compose.yml` e `deploy/remote/README.md`.
-- [ ] T094 Executar e registrar cenários de `quickstart.md` por entrega, inclusive acessibilidade e gates externos, em `specs/001-gestao-atendimento-juridico/quickstart.md`.
+- [ ] T092 Escrever primeiro testes unitários xUnit de preferência, idempotência e repetição em `tests/Justina.UnitTests/Notifications/NotificationRulesTests.cs`, testes HTTP por rota/verbo de `GET/PUT /notifications/preferences` em `tests/Justina.Api.IntegrationTests/Features/Notifications/NotificationEndpointsTests.cs` e teste integrado de reinício do worker com intenção pendente sem envio duplicado em `tests/Justina.Api.IntegrationTests/Infrastructure/WorkerRecoveryTests.cs`; depois completar notificações genéricas push/Teams, preferências, tentativas e falhas rastreáveis em `src/Justina.Api/Features/Notifications/NotificationEndpoints.cs`, `src/Justina.Api/Infrastructure/Messaging/NotificationDispatcher.cs` e `src/Justina.Worker/Program.cs`.
+- [ ] T093 Configurar imagens imutáveis de API e worker, Compose remoto com ambos os processos e procedimentos de migração/rollback por ambiente em `deploy/remote/compose.yml` e `deploy/remote/README.md`.
+- [ ] T094 Executar e registrar cenários de `quickstart.md` por entrega, inclusive acessibilidade, gates externos e protocolos de piloto de SC-001, SC-006 e SC-009 com participantes, tempos e evidência individual de sucesso/falha, em `specs/001-gestao-atendimento-juridico/quickstart.md`.
 
 ## Dependencies & Execution Order
 
 - Setup T001–T005 precede Foundational T006–T013. A fundação bloqueia todas as histórias.
 - US1 precede US2 por cadastro/escopo e US9 por revisão de autorização. US2 precede US3 e US5; US3 precede US4. US5 e US4 alimentam US6. US6 precede US7, que precede US8. US9 pode avançar após US1 e endpoints de resumo, usando atendimentos de teste; deve estar pronta na entrega inicial.
-- T092 é cross-cutting da entrega inicial e deve ser concluída antes do aceite integrado de US2–US5; seus avisos específicos permanecem nas histórias. T091 e T093 são gates da entrega inicial; T094 se repete por entrega, sem antecipar evoluções.
+- T092 é cross-cutting da entrega inicial e deve ser concluída antes do aceite integrado de US2–US5; seus avisos específicos permanecem nas histórias. O teste de reinício verifica o worker real do Compose de T004. T091 e T093 são gates da entrega inicial; T094 se repete por entrega, sem antecipar evoluções.
 - Em cada história, testes precedem modelos/handlers/rotas/UI; arquivos `Migrations/` são serializados entre histórias para evitar conflitos. Testes externos Graph/IA/Clicksign usam sandbox e adaptadores determinísticos na suíte padrão.
 
 ## Parallel Execution Examples
