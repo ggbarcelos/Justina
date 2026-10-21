@@ -5,7 +5,7 @@
 **Created**: 2026-10-20
 
 **Status**: Rascunho atualizado para validação e planejamento
-**Input**: Descrição funcional do Justina e refinamento da reunião, ata, parecer e contratação fornecidos pelo usuário.
+**Input**: Descrição funcional do Justina e refinamentos de 2026-10-21 sobre parceiros comerciais, contatos de acesso e autenticação por código temporário de e-mail, além de reunião, ata, parecer e contratação.
 
 ## Clarifications
 
@@ -21,12 +21,14 @@
 
 - Q: Além dos parceiros comerciais, a equipe interna do escritório — administrador, comercial e jurídico — continuará tendo acesso à Justina? → A: Sim. Equipe interna e parceiros comerciais terão acesso conforme suas permissões; o cliente final não terá login, cadastro autônomo nem acesso temporário à Justina.
 - Q: Todo atendimento deve estar vinculado a um parceiro comercial desde o cadastro, inclusive quando a equipe interna fizer o registro? → A: Sim. O parceiro comercial é obrigatório desde o cadastro; a equipe interna pode cadastrar em nome dele, preservando a autoria do usuário que registrou o atendimento.
+- Q: Como representar parceiros comerciais pessoas físicas e jurídicas e as pessoas que acessam em nome deles? → A: Manter um cadastro de parceiro com tipo pessoa física ou jurídica e os dados de identificação correspondentes; cadastrar um ou mais contatos nominados, cada um com e-mail e acesso individual. Para pessoa física, usar nome completo e CPF; para pessoa jurídica, razão social e CNPJ.
+- Q: Como os contatos de parceiros devem autenticar-se sem que a equipe interna administre senhas? → A: Usar autenticação por código enviado ao e-mail já cadastrado, válido por dez minutos e sem senha. O e-mail inclui um link para a página de acesso; a pessoa informa o código nessa página para iniciar a sessão.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### Contexto e limites
 
-O Justina acompanha o atendimento da entrada do lead à abertura do caso jurídico após a assinatura do contrato. Todo atendimento deve estar vinculado a um parceiro comercial desde o cadastro, inclusive quando a equipe interna o registra em nome desse parceiro. Seus usuários são integrantes autorizados da equipe interna do escritório — administrador, comercial e jurídico — e parceiros comerciais. O comercial conduz a oportunidade e a reunião; o jurídico decide sobre parecer e contrato; o parceiro fornece documentos e acompanha os atendimentos aos quais tem acesso; o administrador governa acessos e parâmetros. O cliente final é a pessoa referenciada no atendimento e não é usuário da Justina: não tem login, cadastro autônomo, portal ou acesso temporário. Informações e decisões obtidas com ele fora da Justina são registradas por usuários autenticados e autorizados, com autoria, momento e vínculo ao atendimento. Participar de reunião no Teams ou assinar na Clicksign não concede acesso à Justina. A entrega inicial oferece um dashboard web instalável como PWA no desktop para usuários internos e uma área PWA dedicada aos parceiros comerciais, adequada a dispositivos móveis. O administrador usa a experiência interna.
+O Justina acompanha o atendimento da entrada do lead à abertura do caso jurídico após a assinatura do contrato. Todo atendimento deve estar vinculado a um parceiro comercial desde o cadastro, inclusive quando a equipe interna o registra em nome desse parceiro. O parceiro pode ser pessoa física ou jurídica e mantém um ou mais contatos de acesso identificados individualmente por nome e e-mail; no caso de pessoa física, o próprio parceiro pode ser seu contato. A equipe interna cadastra e administra esses parceiros e contatos; cada contato de parceiro autentica-se pelo e-mail previamente cadastrado e por código temporário, sem senha administrada pela equipe interna. Seus demais usuários são integrantes autorizados da equipe interna do escritório — administrador, comercial e jurídico — e parceiros comerciais. O comercial conduz a oportunidade e a reunião; o jurídico decide sobre parecer e contrato; o parceiro fornece documentos e acompanha os atendimentos aos quais tem acesso; o administrador governa acessos e parâmetros. O cliente final é a pessoa referenciada no atendimento e não é usuário da Justina: não tem login, cadastro autônomo, portal ou acesso temporário. Informações e decisões obtidas com ele fora da Justina são registradas por usuários autenticados e autorizados, com autoria, momento e vínculo ao atendimento. Participar de reunião no Teams ou assinar na Clicksign não concede acesso à Justina. A entrega inicial oferece uma experiência web instalável para usuários internos em computadores e uma área web dos parceiros adequada a dispositivos móveis, também instalável. O administrador usa a experiência interna.
 
 As **quatro etapas do atendimento** descrevem a jornada de uma oportunidade. As **fases de entrega do produto** indicam quando cada capacidade será disponibilizada. Uma etapa não equivale a uma entrega. A etapa e o estado de cada atendimento devem aparecer em texto, com pendências e histórico; cores são apenas apoio visual.
 
@@ -45,25 +47,30 @@ As **quatro etapas do atendimento** descrevem a jornada de uma oportunidade. As 
 
 **Evolução 3 — execução.** Acrescenta tarefas do serviço jurídico, comunicação a financeiro e controladoria, gestão de pendências da execução e indicadores. A prestação jurídica continua sob responsabilidade da equipe da Goulart.
 
-**Experiências PWA na entrega inicial.** As duas experiências devem informar como instalar e atualizar o aplicativo, mostrar quando estiverem sem conexão e permitir reabrir a interface instalada. Operações que dependem de confirmação do servidor, Microsoft 365, IA ou envio de documentos exigem conexão. Cada usuário pode optar explicitamente por manter no dispositivo somente resumos mínimos de atendimentos autorizados; a opção pode ser revogada e não abrange conteúdo jurídico nem arquivos. As regras verificáveis estão em FR-044 a FR-050.
+**Experiências instaláveis na entrega inicial.** As duas experiências devem informar como instalar e atualizar o aplicativo, mostrar quando estiverem sem conexão e permitir reabrir a interface instalada. Operações que dependem de confirmação do servidor, Microsoft 365, IA ou envio de documentos exigem conexão. Cada usuário pode optar explicitamente por manter no dispositivo somente resumos mínimos de atendimentos autorizados; a opção pode ser revogada e não abrange conteúdo jurídico nem arquivos. As regras verificáveis estão em FR-044 a FR-050.
 
-### User Story 1 — Administrar parceiros e acessos (Prioridade: P1; entrega inicial)
+### User Story 1 — Administrar parceiros, contatos e acessos (Prioridade: P1; entrega inicial)
 
-Como administrador, quero cadastrar parceiros e usuários, limitar suas permissões e gerir modelos de contrato, para que cada pessoa acesse apenas as informações e ações necessárias.
+Como administrador, quero cadastrar parceiros como pessoas físicas ou jurídicas e associar contatos de acesso individuais, limitar suas permissões e gerir modelos de contrato, para que cada pessoa acesse apenas as informações e ações necessárias sem a equipe interna precisar administrar senhas dos parceiros.
 
 **Por que P1**: Os demais fluxos dependem de acesso controlado e de modelos aprovados.
 
-**Teste independente**: Cadastrar parceiro e usuário, configurar menus e ações, bloquear o usuário, testar navegação normal e link direto, criar nova versão de modelo aprovado e desativar o modelo preservando documentos anteriores.
+**Teste independente**: Cadastrar parceiro pessoa física ou jurídica, adicionar mais de um contato com e-mails próprios, autenticar um contato com código temporário, configurar permissões, bloquear um contato, testar acesso normal e por link direto, criar nova versão de modelo aprovado e desativar o modelo preservando documentos anteriores.
 
 **Cenários de aceite**:
 
-1. **Dado** um parceiro ativo, **quando** o administrador cadastra um usuário e concede permissões dentro do escopo do parceiro, **então** esse usuário vê apenas os módulos autorizados e executa apenas as ações concedidas.
-2. **Dado** um usuário do parceiro, **quando** tenta acessar por link direto um módulo, ação, atendimento ou documento não autorizado, **então** o acesso é negado e nenhum conteúdo sensível é exibido.
-3. **Dado** um usuário bloqueado ou um parceiro com escopo reduzido, **quando** tenta continuar a operação, **então** o bloqueio ou a redução de escopo se aplica ao acesso aos dados e às ações.
-4. **Dado** um modelo de contrato ou de parecer aprovado, **quando** o administrador altera seu conteúdo ou aplicabilidade, **então** uma nova versão é criada sem modificar a versão aprovada; os documentos anteriores continuam vinculados à versão exata que utilizaram.
-5. **Dada** uma ação de inteligência artificial cadastrada, **quando** o administrador altera os perfis autorizados, **então** a concessão fica limitada ao escopo aplicável e a chamada direta à ação por perfil não autorizado é recusada sem executar a integração.
-6. **Dado** um host de referência com catálogo, persistência e identidade visual próprios, **quando** a administração reutilizável é integrada, **então** a mesma interface administrativa usa os tokens e componentes desse host sem alterar o núcleo ou copiar a interface.
-7. **Dado** um modelo utilizado em documentos anteriores, **quando** o administrador o desativa, **então** ele deixa de ser elegível para novas seleções e os documentos e versões anteriores permanecem identificáveis e consultáveis por usuários autorizados.
+1. **Dado** um parceiro pessoa física, **quando** o administrador o cadastra, **então** pode registrar nome completo, CPF, endereço e cidade sem exigir CNPJ, e pode associar o próprio parceiro como contato de acesso.
+2. **Dado** um parceiro pessoa jurídica, **quando** o administrador o cadastra, **então** pode registrar razão social, CNPJ, endereço e cidade e associar vários contatos, cada um identificado por nome e e-mail próprios.
+3. **Dado** um contato ativo e previamente cadastrado, **quando** ele informa seu e-mail para iniciar o primeiro acesso ou uma nova sessão, **então** recebe uma mensagem de acesso com link para a página de autenticação e código válido por dez minutos; ao informar o código válido, inicia sessão sem criar ou administrar senha.
+4. **Dado** um código expirado, já utilizado ou substituído por um novo pedido, **quando** o contato tenta autenticar-se, **então** o código é recusado e não é iniciada uma sessão.
+5. **Dado** um e-mail não cadastrado, um contato bloqueado ou um parceiro inativo, **quando** há uma tentativa de acesso, **então** nenhum código utilizável ou sessão é concedido e a resposta não revela se o e-mail está cadastrado.
+6. **Dado** um parceiro ativo, **quando** o administrador concede permissões a um de seus contatos, **então** esse contato vê apenas os módulos autorizados e executa apenas as ações concedidas dentro do escopo do parceiro.
+7. **Dado** um usuário do parceiro, **quando** tenta acessar por link direto um módulo, ação, atendimento ou documento não autorizado, **então** o acesso é negado e nenhum conteúdo sensível é exibido.
+8. **Dado** um usuário bloqueado ou um parceiro com escopo reduzido, **quando** tenta continuar a operação, **então** o bloqueio ou a redução de escopo se aplica ao acesso aos dados e às ações.
+9. **Dado** um modelo de contrato ou de parecer aprovado, **quando** o administrador altera seu conteúdo ou aplicabilidade, **então** uma nova versão é criada sem modificar a versão aprovada; os documentos anteriores continuam vinculados à versão exata que utilizaram.
+10. **Dada** uma ação de inteligência artificial cadastrada, **quando** o administrador altera os perfis autorizados, **então** a concessão fica limitada ao escopo aplicável e a chamada direta à ação por perfil não autorizado é recusada sem executar a integração.
+11. **Dado** um host de referência com catálogo, persistência e identidade visual próprios, **quando** a administração reutilizável é integrada, **então** a mesma interface administrativa usa os tokens e componentes desse host sem alterar o núcleo ou copiar a interface.
+12. **Dado** um modelo utilizado em documentos anteriores, **quando** o administrador o desativa, **então** ele deixa de ser elegível para novas seleções e os documentos e versões anteriores permanecem identificáveis e consultáveis por usuários autorizados.
 
 ### User Story 2 — Registrar e distribuir o lead (Prioridade: P1; entrega inicial)
 
@@ -138,7 +145,7 @@ Como parceiro comercial vinculado ao atendimento desde o cadastro, quero receber
 6. **Dada** uma lista já enviada, **quando** a mesma solicitação de envio é repetida, **então** a revisão publicada e a intenção de aviso permanecem únicas; uma edição ou envio concorrente com revisão desatualizada é recusado.
 7. **Dada** uma lista publicada, **quando** o aviso ao parceiro falha, **então** a lista continua disponível na interface e a falha fica identificável para acompanhamento e nova tentativa.
 
-### User Story 9 — Consultar resumos na PWA instalada (Prioridade: P1; entrega inicial)
+### User Story 9 — Consultar resumos no aplicativo instalado (Prioridade: P1; entrega inicial)
 
 Como usuário interno ou parceiro autorizado, quero instalar minha área e escolher se guardo resumos mínimos no meu dispositivo, para reconhecer o estado dos atendimentos durante uma falha de conexão sem expor documentos ou informações jurídicas.
 
@@ -149,11 +156,11 @@ Como usuário interno ou parceiro autorizado, quero instalar minha área e escol
 **Cenários de aceite**:
 
 1. **Dada** uma das áreas em navegador compatível e conexão segura, **quando** o usuário segue as instruções de instalação, **então** consegue abri-la como aplicativo e recebe aviso compreensível quando uma versão nova estiver pronta.
-2. **Dado** que o usuário não optou por manter dados locais, **quando** a conexão cai, **então** apenas a interface e orientação sobre reconexão ficam disponíveis; dados de atendimentos não aparecem por cache involuntário.
+2. **Dado** que o usuário não optou por manter dados locais, **quando** a conexão cai, **então** apenas a interface e orientação sobre reconexão ficam disponíveis; dados de atendimentos não aparecem por armazenamento local involuntário.
 3. **Dada** a opção explícita, **quando** a conexão cai dentro do prazo local, **então** a área pode mostrar somente identificador local não nominativo, etapa, estado resumido, quantidade de pendências e momento da última sincronização dos atendimentos antes autorizados, sinalizados como potencialmente desatualizados; nenhuma ação de negócio é confirmada offline.
 4. **Dado** que o usuário revoga a opção, sai da conta, troca de conta ou o prazo local termina, **quando** a área é aberta, **então** os resumos locais não são apresentados e são apagados do dispositivo; a redução ou perda de permissão apaga os resumos afetados na próxima comunicação com o servidor.
 5. **Dado** um dispositivo offline quando um acesso é revogado remotamente, **quando** a área permanece sem conexão, **então** o resumo expira no prazo local e a interface avisa que a autorização não pôde ser revalidada; ao reconectar, o conteúdo afetado é removido antes de nova exibição.
-6. **Dado** um documento, ata, conteúdo de reunião, dado pessoal, minuta ou credencial, **quando** a PWA opera ou atualiza, **então** esse conteúdo não é incluído no armazenamento local opcional nem no cache de navegação da PWA.
+6. **Dado** um documento, ata, conteúdo de reunião, dado pessoal, minuta ou credencial, **quando** o aplicativo instalado opera ou atualiza, **então** esse conteúdo não é incluído no armazenamento local opcional nem fica disponível offline por armazenamento automático.
 7. **Dada** qualquer uma das duas áreas, **quando** uma pessoa percorre seus fluxos essenciais por teclado e leitor de tela, **então** consegue identificar controles, erros, etapa e pendências e concluir as ações disponíveis ao seu perfil sem bloqueio de acessibilidade.
 
 ### User Story 6 — Analisar documentos e aprovar parecer (Prioridade: P2; evolução 1)
@@ -207,6 +214,12 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 - Lead sem campo obrigatório: impedir criação e indicar o que corrigir, sem gerar solicitação parcial.
 - Lead sem parceiro comercial identificado, inclusive no cadastro pela equipe interna: impedir criação e indicar o vínculo obrigatório; o usuário interno registra em nome do parceiro e conserva sua própria autoria. Um parceiro não pode indicar outro fora de seu escopo.
+- Cadastro de parceiro pessoa física: registrar nome completo e CPF, permitir endereço e associar a própria pessoa como contato; não exigir razão social ou CNPJ.
+- Cadastro de parceiro pessoa jurídica: registrar razão social e CNPJ e permitir vários contatos com nome e e-mail separados; bloquear ou remover um contato não desativa os demais contatos nem o parceiro.
+- Tentativa de autenticação com e-mail não cadastrado ou pertencente a parceiro/contato inativo: não emitir código utilizável, não conceder sessão e não revelar a existência do cadastro.
+- Código de acesso inválido, expirado após dez minutos, já consumido ou substituído por novo pedido: negar a autenticação e permitir solicitar outro código.
+- Falha ou atraso na entrega do e-mail de acesso: não iniciar sessão sem código válido; permitir que o contato solicite novo código sem a equipe interna definir ou recuperar uma senha.
+- Endereço de e-mail de contato do parceiro e e-mail do cliente final: manter seus papéis distintos; registrar e-mail do cliente no atendimento não cria conta ou acesso à Justina.
 - Cliente final tenta cadastrar lead, consultar atendimento, escolher horário ou responder à proposta diretamente na Justina: não oferecer jornada pública, login ou acesso temporário; exigir registro por parceiro comercial ou integrante da equipe interna autenticado e autorizado. Participação no Teams e assinatura na Clicksign são interações externas, sem login na Justina.
 - Comercial não atribuído ou sem horários livres: manter solicitação na fila e permitir atribuição ou alternativas, sem confirmar horário fictício.
 - Rodízio ativado sem comercial ativo disponível: manter o lead na fila sem responsável e exibir pendência para atribuição manual.
@@ -228,7 +241,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - Parecer ou contrato alterado depois da aprovação: registrar nova versão e exigir nova aprovação antes de apresentação ou assinatura, conforme o documento afetado.
 - Falha de push ou mensagem privada: manter tarefa ou pendência na interface e registrar falha de entrega.
 - Política de retenção ainda não definida: manter conteúdo de reuniões, atas e documentos sob os controles de acesso existentes, sem exclusão automática baseada em prazo, até o escritório definir a política.
-- PWA sem conexão, atualização interrompida ou armazenamento indisponível: conservar a interface utilizável para orientação, indicar ausência de atualização e impedir confirmação fictícia de ações; dados locais opcionais podem desaparecer por limpeza do navegador.
+- Aplicativo instalado sem conexão, atualização interrompida ou armazenamento indisponível: conservar a interface utilizável para orientação, indicar ausência de atualização e impedir confirmação fictícia de ações; dados locais opcionais podem desaparecer quando o dispositivo liberar espaço.
 - Logout, troca de conta, revogação de opção local ou permissão: limpar resumos locais conforme FR-048; sem reconexão, a revogação remota só pode ser aplicada após a janela local expirar ou a conexão voltar.
 - Parceiro desvinculado, usuário bloqueado ou acesso por link direto: negar visualização e ações sobre conteúdo sem permissão.
 - Nas evoluções: documento contraditório, mudança de escopo, versão substituída, recusa ou assinatura faltante preservam os bloqueios e retornos das respectivas jornadas.
@@ -275,7 +288,7 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 **Notificações e falhas — entrega inicial**
 
-- **FR-028**: Usuários internos devem poder receber, conforme evento e preferência, push no navegador/PWA e mensagem privada no Teams; parceiros devem poder receber push no navegador/PWA para suas ações.
+- **FR-028**: Usuários internos devem poder receber, conforme evento e preferência, notificações no navegador ou aplicativo instalado e mensagens privadas no Teams; parceiros devem poder receber notificações no navegador ou aplicativo instalado para suas ações.
 - **FR-029**: Convites e alterações de reunião devem ser comunicados pelo evento de calendário; avisos operacionais devem indicar ação e levar usuário autorizado ao atendimento, sem conteúdo sensível no aviso.
 - **FR-030**: Falha de entrega de aviso não deve remover tarefa ou pendência do Justina; a falha deve ficar identificável para acompanhamento.
 
@@ -304,19 +317,27 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 
 - **FR-043**: Enquanto o escritório não definir a política de retenção, o Justina deve manter conteúdo de reuniões, atas e documentos sob os controles de acesso aplicáveis, sem exclusão automática baseada em prazo. A ausência dessa política não impede a entrada em produção da entrega inicial.
 
-**Instalação e dados locais das duas PWAs — entrega inicial**
+**Instalação e dados locais dos aplicativos — entrega inicial**
 
-- **FR-044**: O dashboard interno para desktop e a área dedicada dos parceiros para dispositivos móveis devem ser distribuídos como PWAs Blazor instaláveis, com identidade, navegação e instruções de instalação próprias. Em ambas as áreas, os fluxos essenciais disponíveis ao perfil devem funcionar por teclado sem armadilhas, manter foco visível, identificar controles e mensagens de erro por texto e expor etapa, estado e pendências sem depender de cor. Os fluxos devem ser verificáveis com leitor de tela em navegador desktop e móvel compatível; layouts devem responder aos tamanhos desses dispositivos.
-- **FR-045**: Cada PWA deve informar estado de conexão, última sincronização e disponibilidade de versão nova; a atualização dos recursos da interface deve preservar a versão anterior se o download falhar e oferecer ao usuário a ativação da nova versão quando estiver pronta.
-- **FR-046**: Sem conexão, a interface instalada pode abrir e explicar o que está indisponível. Envio de lead ou PDF, alteração de permissões, agendamento, reagendamento, ata, pré-contrato e demais ações que exigem confirmação do servidor não podem ser apresentadas como concluídas nem enfileiradas para envio automático nesta entrega.
+- **FR-044**: O dashboard interno para computadores e a área dedicada dos parceiros para dispositivos móveis devem permitir instalação como aplicativos web, cada um com identidade, navegação e instruções de instalação próprias. Em ambas as áreas, os fluxos essenciais disponíveis ao perfil devem funcionar por teclado sem armadilhas, manter foco visível, identificar controles e mensagens de erro por texto e expor etapa, estado e pendências sem depender de cor. Os fluxos devem ser verificáveis com leitor de tela em dispositivos compatíveis; os layouts devem responder aos tamanhos desses dispositivos.
+- **FR-045**: Cada aplicativo instalado deve informar estado de conexão, última sincronização e disponibilidade de versão nova; a atualização da interface deve preservar a versão anterior se o download falhar e oferecer ao usuário a ativação da nova versão quando estiver pronta.
+- **FR-046**: Sem conexão, a interface instalada pode abrir e explicar o que está indisponível. Envio de lead ou PDF, alteração de permissões, agendamento, reagendamento, ata, pré-contrato e demais ações que exigem confirmação do servidor não podem ser apresentadas como concluídas nem guardadas para envio automático nesta entrega.
 - **FR-047**: Manter resumos de atendimentos no dispositivo exige opção explícita, separada por usuário e dispositivo, inicialmente desativada. Somente identificador local não nominativo, etapa, estado resumido, contagem de pendências e momento da última sincronização são elegíveis; nomes, contatos, motivo, texto de pendências, detalhes da reunião, ata, documentos, dados extraídos, modelos, minutas, pareceres, contratos, tokens e credenciais não são elegíveis.
 - **FR-048**: O usuário pode revogar a opção e apagar os resumos locais a qualquer momento. Os resumos expiram após 24 horas da última sincronização autorizada, não são renovados offline e são apagados no logout, troca de conta ou detecção online de perda de permissão. A revogação remota durante falta de conexão não pode apagar imediatamente o dispositivo; a interface deve sinalizar esse limite e não mostrar resumos após o prazo.
-- **FR-049**: Resumos opcionais devem ficar separados por área, usuário e dispositivo, protegidos por criptografia local com segredo fornecido pelo usuário e não armazenado pelo aplicativo. Após reabrir a PWA offline, a leitura exige esse segredo; perda do segredo implica apagar e sincronizar novamente quando houver conexão.
-- **FR-050**: Recursos estáticos necessários à abertura da interface podem ser armazenados pelo service worker; respostas autenticadas da API, HTML com dados, notificações com conteúdo sensível e arquivos jurídicos não podem ser guardados pelo cache da PWA. Uma falha ou indisponibilidade de armazenamento deve ser comunicada sem simular persistência local.
+- **FR-049**: Resumos opcionais devem ficar separados por área, usuário e dispositivo, protegidos por criptografia local com segredo fornecido pelo usuário e não armazenado pelo aplicativo. Após reabrir o aplicativo sem conexão, a leitura exige esse segredo; perda do segredo implica apagar e sincronizar novamente quando houver conexão.
+- **FR-050**: Dados autenticados, avisos com conteúdo sensível e arquivos jurídicos não podem ficar disponíveis sem conexão nem ser guardados automaticamente no dispositivo. Se os dados locais opcionais não puderem ser guardados, o aplicativo deve comunicar a falha sem simular persistência.
+
+**Cadastro de parceiros e acesso dos contatos — entrega inicial**
+
+- **FR-051**: O cadastro de parceiro comercial deve permitir classificar o parceiro como pessoa física ou jurídica e registrar seus dados de identificação, endereço e cidade. Para pessoa física, deve usar nome completo e CPF; para pessoa jurídica, razão social e CNPJ. O sistema não deve exigir CNPJ de pessoa física.
+- **FR-052**: A equipe interna autorizada deve poder cadastrar e manter um ou mais contatos para cada parceiro. Cada contato deve ter nome e e-mail próprios, usuário e permissões individuais vinculados ao escopo do parceiro; a pessoa física parceira pode ser cadastrada como seu próprio contato. Não deve haver cadastro autônomo de contatos nem criação de conta para o cliente final.
+- **FR-053**: Para iniciar o primeiro acesso ou uma nova sessão de um contato de parceiro ativo, o Justina deve aceitar apenas e-mail previamente cadastrado e enviar uma mensagem clara, alinhada à identidade visual do produto, com link para a página de autenticação, código de acesso e indicação de validade de dez minutos. A apresentação do código válido na página deve iniciar a sessão sem exigir criação ou administração de senha pela equipe interna.
+- **FR-054**: O código de acesso deve ser de uso único, ser recusado após dez minutos e ser invalidado após uso ou substituição por novo pedido. E-mails não cadastrados e contatos ou parceiros inativos não devem receber código utilizável nem obter sessão; a resposta ao pedido não deve revelar se o e-mail está cadastrado. Contatos bloqueados e parceiros inativos não devem manter acesso aos dados ou às ações do sistema.
 
 ### Key Entities *(include if feature involves data)*
 
-- **Parceiro e usuário**: identificação, estado de acesso, vínculo e credenciais individuais.
+- **Parceiro comercial**: tipo de pessoa física ou jurídica, nome completo e CPF ou razão social e CNPJ conforme o tipo, endereço, cidade e estado cadastral. Um parceiro pode ter vários contatos de acesso.
+- **Contato de parceiro e usuário**: nome e e-mail de cada contato, parceiro associado, estado individual de acesso e permissões; cada pessoa autenticada representa sua própria conta e compartilha apenas o escopo concedido ao parceiro.
 - **Perfil e permissão**: escopo por módulo, função, ação e conteúdo, inclusive inteligência artificial; permissão individual do parceiro limitada pelo escopo dele.
 - **Lead e atendimento**: dados iniciais, origem, parceiro comercial obrigatório desde o cadastro, usuário autor do registro, comercial responsável, etapa, estado, pendências e histórico; agrega reunião, ata, documentos e versões. Cadastro pela equipe interna em nome de parceiro preserva o vínculo e a autoria distintos; não há atendimento sem parceiro.
 - **Configuração de distribuição**: modo manual ou rodízio automático, estado da configuração e comerciais ativos elegíveis; alterações preservam autoria e momento.
@@ -328,16 +349,16 @@ Como equipe da Goulart, quero iniciar tarefas do serviço e comunicar financeiro
 - **Parecer de apresentação comercial**: modelo, contexto do caso, constatações, proposta, condições e versões propostas, revisadas e aprovadas pelo jurídico, a partir da evolução 1.
 - **Resposta, assinatura e caso**: resposta vinculada às versões apresentadas; signatários e confirmações; caso e contrato assinado, a partir da evolução 2.
 - **Notificação e evento de histórico**: destinatário, ação, entrega ou falha, autoria e momento da mudança, sem conteúdo sensível no aviso.
-- **Preferência local da PWA**: consentimento por usuário e dispositivo, instante de última sincronização, versão de autorização e prazo dos resumos mínimos; o conteúdo opcional é exclusivamente local e não altera o histórico jurídico retido no servidor.
+- **Preferência local do aplicativo**: consentimento por usuário e dispositivo, instante de última sincronização, versão de autorização e prazo dos resumos mínimos; o conteúdo opcional é exclusivamente local e não altera o histórico jurídico retido no servidor.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-Os critérios **SC-001 a SC-006** e **SC-010 a SC-013** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
+Os critérios **SC-001 a SC-006** e **SC-010 a SC-014** avaliam a entrega inicial em homologação com usuários representativos. **SC-007 a SC-009** aplicam-se apenas às evoluções indicadas.
 
 - **SC-001**: Em pelo menos 90% das sessões de teste com uma dupla parceiro comercial e comercial interno, o primeiro registra um lead válido e o segundo localiza o atendimento na fila sem ajuda; o fluxo completo termina em até 3 minutos.
-- **SC-002**: Em 100% dos testes de agendamento e reagendamento no tenant de homologação, o horário confirmado corresponde a evento existente, cada participante cadastrado consta no evento e o convite ou atualização com horário e link válido é encontrado na caixa de teste de cada destinatário em até 5 minutos após a confirmação. Falha de entrega permanece identificável sem apresentar convite não recebido como sucesso.
+- **SC-002**: Em 100% dos testes de agendamento e reagendamento no ambiente de homologação, o horário confirmado corresponde a evento existente, cada participante cadastrado consta no evento e o convite ou atualização com horário e link válido é encontrado na caixa de teste de cada destinatário em até 5 minutos após a confirmação. Falha de entrega permanece identificável sem apresentar convite não recebido como sucesso.
 - **SC-003**: Em 100% dos testes de conflito, horário ocupado não é confirmado e o usuário autorizado que opera o atendimento recebe novas opções para combinar com o cliente fora da Justina.
 - **SC-004**: Em 100% das reuniões por voz com conteúdo disponível e autorização registrada usadas na homologação, a ata apresenta relato do cliente, acordos e condições comerciais identificáveis; dados ausentes ou incertos permanecem pendentes. Sem autorização registrada, a geração automática é bloqueada e a ata pode ser registrada manualmente. Em 100% dos pré-contratos gerados, a versão do modelo é identificável e o estado não indica aprovação jurídica. Confirmar uma ata elegível dispara a geração do pré-contrato; repetição da confirmação ou da retomada não duplica a minuta, e bloqueios da geração preservam a ata confirmada.
 - **SC-005**: Em 100% dos testes de acesso entre parceiros, por usuário interno sem permissão ou por pessoa sem sessão válida, por navegação ou link direto, atendimentos, documentos e atas sem vínculo autorizado não são exibidos nem modificáveis. Nenhuma jornada concede acesso à Justina ao cliente final, inclusive por link temporário.
@@ -347,14 +368,17 @@ Os critérios **SC-001 a SC-006** e **SC-010 a SC-013** avaliam a entrega inicia
 - **SC-009** *(evolução 1)*: Em sessão supervisionada de homologação com cópia de teste de um parecer aprovado, fora da Justina e sem conceder acesso ao cliente final, pelo menos 90% dos clientes participantes do piloto conseguem localizar o problema analisado, o serviço proposto e as condições comerciais em até 3 minutos, sem orientação externa.
 - **SC-010** *(entrega inicial)*: Em 100% dos testes sem política de retenção definida, conteúdo de reuniões, atas e documentos permanecem disponíveis a usuários autorizados e não são excluídos automaticamente por prazo.
 - **SC-011** *(entrega inicial)*: Em ambas as áreas, testes em navegador desktop e móvel compatível demonstram instalação, abertura da interface sem rede, indicação da falta de conexão e atualização controlada; nenhuma operação dependente do servidor é apresentada como concluída offline.
-- **SC-012** *(entrega inicial)*: Em 100% dos testes de opção local, somente campos de FR-047 ficam disponíveis offline após desbloqueio; logout, revogação local e expiração em 24 horas removem os resumos; perda de permissão detectada online os remove antes de nova exibição; nenhum documento, dado pessoal ou credencial aparece no armazenamento da PWA.
-- **SC-013** *(entrega inicial)*: Em 100% dos roteiros de homologação dos fluxos essenciais das duas PWAs — administração e fila no dashboard; consulta de atendimento e envio de PDF na área parceira; instalação, estado de conexão e leitura offline autorizada em ambas — teclado e leitor de tela permitem identificar controles, erros, etapa e pendências e concluir as ações disponíveis ao perfil sem bloqueio. Registrar por roteiro o público, dispositivo, navegador, tecnologia assistiva, resultado e impedimentos.
+- **SC-012** *(entrega inicial)*: Em 100% dos testes de opção local, somente campos de FR-047 ficam disponíveis offline após desbloqueio; logout, revogação local e expiração em 24 horas removem os resumos; perda de permissão detectada online os remove antes de nova exibição; nenhum documento, dado pessoal ou credencial fica guardado no dispositivo pelo aplicativo.
+- **SC-013** *(entrega inicial)*: Em 100% dos roteiros de homologação dos fluxos essenciais das duas áreas — administração e fila no dashboard; consulta de atendimento e envio de PDF na área parceira; instalação, estado de conexão e leitura offline autorizada em ambas — teclado e leitor de tela permitem identificar controles, erros, etapa e pendências e concluir as ações disponíveis ao perfil sem bloqueio. Registrar por roteiro o público, dispositivo, navegador, tecnologia assistiva, resultado e impedimentos.
+- **SC-014** *(entrega inicial)*: Em pelo menos 90% das sessões de homologação, um administrador cadastra um parceiro pessoa jurídica e dois contatos em até cinco minutos; em 100% dos testes, um contato ativo autentica-se com código enviado ao e-mail cadastrado, um código expirado, consumido ou substituído não concede sessão, e contatos de parceiros distintos não acessam dados fora do próprio escopo.
 
 ## Assumptions
 
 - O acesso à Justina é restrito à equipe interna e aos parceiros comerciais autenticados e autorizados. Contato com o cliente final, combinação de horário e apresentação da proposta ocorrem fora da Justina; o sistema registra informações e respostas por seus usuários autorizados. Convites do Teams e assinatura na Clicksign permanecem externos e não constituem login na Justina. Todo atendimento exige parceiro comercial desde o cadastro; registros feitos pela equipe interna em nome dele preservam a autoria do usuário interno.
+- Parceiros comerciais podem ser pessoas físicas ou jurídicas e seguem o mesmo fluxo de administração, com campos de identificação adequados ao tipo; no parceiro pessoa física, o próprio parceiro pode ser seu contato de acesso, enquanto uma pessoa jurídica pode ter múltiplos contatos.
+- A autenticação sem senha por código de e-mail aplica-se aos contatos de parceiros comerciais no primeiro acesso e nas autenticações seguintes. O código é individual, de uso único e válido por dez minutos; a equipe interna cadastra e bloqueia contatos, mas não define nem recupera senhas para eles. As credenciais e a autenticação da equipe interna continuam sob a política de acesso interna do produto.
 - A entrega inicial começa com atribuição manual; o administrador pode ativar rodízio automático entre comerciais ativos para novos leads. A configuração não altera automaticamente responsáveis já definidos.
-- O negócio definirá participantes dos convites, signatários exigidos por tipo de contrato e a relação integral de dados que compõem contrato completo; a primeira entrega registra os insumos explicitamente informados e mantém outras lacunas visíveis. A evolução 2 só pode fechar seus contratos HTTP e testes de contratação após a aprovação da matriz de campos obrigatórios e signatários pelo negócio.
+- O negócio definirá participantes dos convites, signatários exigidos por tipo de contrato e a relação integral de dados que compõem contrato completo; a primeira entrega registra os insumos explicitamente informados e mantém outras lacunas visíveis. A evolução 2 só pode fechar seus contratos funcionais e testes de contratação após a aprovação da matriz de campos obrigatórios e signatários pelo negócio.
 - O negócio aprovará e manterá modelos contratuais, modelos de parecer, a matriz de compatibilidade de modelos e listas documentais por serviço. Os critérios concretos dessa matriz devem ser aprovados antes dos testes de seleção e da geração automática do pré-contrato. O Justina não inventa cláusulas nem documentos obrigatórios.
 - O negócio definirá eventos que geram lembretes, frequência e preferências de canal. Falha de aviso não altera o estado do atendimento.
 - Disponibilidade, eventos e conteúdo registrado da reunião dependem de acesso autorizado aos serviços Microsoft 365. A assinatura digital dos contratos depende da disponibilidade da Clicksign. Indisponibilidades deixam pendência visível, sem simular conclusão.
