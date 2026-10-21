@@ -7,9 +7,10 @@
   "projectId": "PVT_kwHOAQiwN84Bn-ss",
   "projectUrl": "https://github.com/users/ggbarcelos/projects/5",
   "repositoryLink": {
-    "status": "pending",
+    "status": "verified",
     "targetRepository": "ggbarcelos/Justina",
-    "reason": "The configured GitHub MCP does not expose a Project V2 repository-link operation or a link verification read. Adding repository issues to the Project does not establish the repository link."
+    "repositoryId": "R_kgDOVQ99pQ",
+    "verifiedAt": "2026-10-21T02:16:38Z"
   },
   "sprintField": "Sprint",
   "sprintCadenceDays": 14
