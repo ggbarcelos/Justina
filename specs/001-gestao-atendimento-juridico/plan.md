@@ -18,7 +18,7 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 | Testes | xUnit unitário, integração HTTP por rota/verbo com PostgreSQL real, contrato/storage contra Supabase local isolado, testes de interação PWA em navegador desktop/móvel e verificação da UI administrativa no host de referência, OTP de parceiro por SMTP/Mailpit, ativação/senha apenas para equipe interna, sessões revogáveis, duas instâncias concorrentes de agenda e push nas duas origens com gate móvel físico |
 | Plataforma | Contêineres Linux em host Docker; navegador moderno com HTTPS em implantação remota e `localhost` no desenvolvimento |
 | Tipo | Aplicação web com duas PWAs cliente, API, processo servidor de integrações/trabalhos e infraestrutura por ambiente |
-| Metas | Homologar os SCs da spec; aferir latência, tamanho de download WASM e tempo de instalação antes de fixar SLOs numéricos |
+| Metas | Homologar os SCs da spec; registrar latência dos fluxos principais, tamanho do download WASM e tempo de instalação como baselines diagnósticos. Limites numéricos de aprovação devem ser aprovados e registrados antes da produção em T093; a coleta de T094, por si só, não define aprovação |
 | Restrições | Nenhum segredo no cliente; API autenticada sempre online; sem fila de mutações offline; cache apenas de shell estático; resumos locais opcionais e expirados em 24 h |
 | Escala | Dimensionamento de usuários, PDFs, storage e host pendentes de medição; não bloqueiam o desenho inicial |
 
@@ -77,7 +77,7 @@ deploy/
 
 - Fase 0 revisada com fontes primárias Microsoft, PostgreSQL, Web Push e repositórios dos adaptadores em [research.md](research.md): identidade, coordenação de agenda e notificações, além das decisões preservadas de PWA e Supabase.
 - Fase 1 concluída em [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md) e [architecture.md](architecture.md).
-- Fase 2 reconciliada por `$speckit-tasks`: [tasks.md](tasks.md) contém 116 tarefas ativas, quatro cancelamentos históricos e 23 novos IDs T098–T120. A Sprint 01 mantém a mesma iteração e agora contém T001–T004, T006–T007, T010–T011, T013 e T016. US1 (#3) e 15 tarefas bloqueadas foram movidas ao Product Backlog; nenhuma tarefa foi atribuída a uma sprint futura sem estimativa de capacidade. A rastreabilidade está em [work-items.json](work-items.json).
+- Fase 2 reconciliada em [tasks.md](tasks.md). A composição da Sprint 01 e o histórico da decomposição estão detalhados em “Reconciliação aplicada à decomposição”.
 
 ## Riscos, dependências e esclarecimentos necessários
 
