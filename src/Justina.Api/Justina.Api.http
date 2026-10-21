@@ -1,0 +1,6 @@
+@Justina.Api_HostAddress = http://localhost:0
+
+GET {{Justina.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

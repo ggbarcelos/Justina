@@ -1,0 +1,397 @@
+# Local development and test stack. Project-scoped networks and volumes keep
+# dev and test separate when their respective environment files are used.
+name: ${COMPOSE_PROJECT_NAME:?Run prepare-env.sh dev or test first}
+
+services:
+  api:
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      target: api
+      args:
+        PROJECT_PATH: src/Justina.Api/Justina.Api.csproj
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ASPNETCORE_URLS: http://+:8080
+      TrustedProxy__DashboardOrigin: https://dashboard.localhost:${PROXY_HTTPS_PORT}
+      TrustedProxy__PartnerOrigin: https://partner.localhost:${PROXY_HTTPS_PORT}
+      TrustedProxy__KnownProxies__0: ${TRUSTED_PROXY_IP:?Add the proxy IP from the environment template}
+      ConnectionStrings__Justina: Host=app-db;Port=5432;Database=justina;Username=justina;Password=${APP_DB_PASSWORD}
+      Storage__BaseUrl: http://storage:5000
+      Storage__ServiceKey: ${STORAGE_SERVICE_KEY}
+      Storage__DocumentsBucket: ${PRIVATE_STORAGE_BUCKET}
+      Mail__Host: mailpit
+      Mail__Port: 1025
+      Mail__UseSsl: "false"
+      Mail__From: ${MAIL_FROM}
+      DataProtection__KeyRingPath: /var/lib/justina/keyring
+      DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
+      DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
+    secrets:
+      - source: data-protection-certificate
+        target: dataprotection.pfx
+    volumes:
+      - data-protection-keys:/var/lib/justina/keyring
+    depends_on:
+      app-db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      provision-storage:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    networks:
+      - proxy-api
+      - application
+      - storage
+      - mail
+      - outbound
+    expose:
+      - "8080"
+    restart: unless-stopped
+    profiles:
+      - application
+
+  worker:
+    image: justina/local-worker:${COMPOSE_PROJECT_NAME}-net11-rc2
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      target: worker
+      args:
+        PROJECT_PATH: src/Justina.Worker/Justina.Worker.csproj
+    environment:
+      DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ConnectionStrings__Justina: Host=app-db;Port=5432;Database=justina;Username=justina;Password=${APP_DB_PASSWORD}
+      Storage__BaseUrl: http://storage:5000
+      Storage__ServiceKey: ${STORAGE_SERVICE_KEY}
+      Storage__DocumentsBucket: ${PRIVATE_STORAGE_BUCKET}
+      Mail__Host: mailpit
+      Mail__Port: 1025
+      Mail__UseSsl: "false"
+      Mail__From: ${MAIL_FROM}
+      DataProtection__KeyRingPath: /var/lib/justina/keyring
+      DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
+      DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
+    secrets:
+      - source: data-protection-certificate
+        target: dataprotection.pfx
+    volumes:
+      - data-protection-keys:/var/lib/justina/keyring
+    depends_on:
+      app-db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      provision-storage:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    networks:
+      - application
+      - storage
+      - mail
+      - outbound
+    restart: unless-stopped
+    profiles:
+      - application
+
+  dashboard:
+    image: justina/local-dashboard:${COMPOSE_PROJECT_NAME}-net11-rc2
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      target: pwa
+      args:
+        PROJECT_PATH: src/Justina.Dashboard.Client/Justina.Dashboard.Client.csproj
+    networks:
+      - edge
+    expose:
+      - "80"
+    restart: unless-stopped
+    profiles:
+      - application
+
+  partner:
+    image: justina/local-partner:${COMPOSE_PROJECT_NAME}-net11-rc2
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      target: pwa
+      args:
+        PROJECT_PATH: src/Justina.Partner.Client/Justina.Partner.Client.csproj
+    networks:
+      - edge
+    expose:
+      - "80"
+    restart: unless-stopped
+    profiles:
+      - application
+
+  proxy:
+    image: nginx:1.27.5-alpine3.21
+    environment:
+      NGINX_ENVSUBST_FILTER: '^(JUSTINA_DASHBOARD_HOST|JUSTINA_PARTNER_HOST|JUSTINA_PUBLIC_HTTPS_PORT)$$'
+      JUSTINA_DASHBOARD_HOST: dashboard.localhost
+      JUSTINA_PARTNER_HOST: partner.localhost
+      JUSTINA_PUBLIC_HTTPS_PORT: ${PROXY_HTTPS_PORT}
+    depends_on:
+      - api
+      - dashboard
+      - partner
+    ports:
+      - "127.0.0.1:${PROXY_HTTPS_PORT}:443"
+    volumes:
+      - ./proxy.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./${TLS_CERT_FILE}:/etc/nginx/tls/tls.crt:ro
+      - ./${TLS_KEY_FILE}:/etc/nginx/tls/tls.key:ro
+    networks:
+      edge: {}
+      proxy-api:
+        ipv4_address: ${TRUSTED_PROXY_IP:?Add the proxy IP from the environment template}
+    restart: unless-stopped
+    profiles:
+      - application
+
+  app-db:
+    image: postgres:17.6-bookworm
+    environment:
+      POSTGRES_DB: justina
+      POSTGRES_USER: justina
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${APP_DB_HOST_PORT}:5432"
+    volumes:
+      - app-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U justina -d justina"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - application
+    restart: unless-stopped
+
+  migrate:
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      target: api
+      args:
+        PROJECT_PATH: src/Justina.Api/Justina.Api.csproj
+    entrypoint: ["dotnet", "Justina.Api.dll"]
+    command: ["--migrate"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ConnectionStrings__Justina: Host=app-db;Port=5432;Database=justina;Username=justina;Password=${APP_DB_PASSWORD}
+    depends_on:
+      app-db:
+        condition: service_healthy
+    networks:
+      - application
+    restart: "no"
+    profiles:
+      - setup
+      - application
+
+  bootstrap-admin:
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      target: api
+      args:
+        PROJECT_PATH: src/Justina.Api/Justina.Api.csproj
+    entrypoint: ["dotnet", "Justina.Api.dll"]
+    command: ["--bootstrap-admin"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ConnectionStrings__Justina: Host=app-db;Port=5432;Database=justina;Username=justina;Password=${APP_DB_PASSWORD}
+      BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL}
+      BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD}
+      Mail__Host: mailpit
+      Mail__Port: 1025
+      Mail__UseSsl: "false"
+      Mail__From: ${MAIL_FROM}
+    depends_on:
+      app-db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    networks:
+      - application
+      - mail
+    profiles:
+      - setup
+    restart: "no"
+
+  storage-db:
+    # Supabase self-hosted v0.8.3 PostgreSQL image. SQL init mounts below are
+    # the matching upstream scripts vendored under supabase/volumes/db/.
+    image: supabase/postgres:17.6.1.136
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: supabase_admin
+      PGPASSWORD: ${STORAGE_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${STORAGE_DB_PASSWORD}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: 3600
+    ports:
+      - "127.0.0.1:${STORAGE_DB_HOST_PORT}:5432"
+    volumes:
+      - ./supabase/volumes/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - ./supabase/volumes/db/webhooks.sql:/docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql:ro
+      - ./supabase/volumes/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./supabase/volumes/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - ./supabase/volumes/db/_supabase.sql:/docker-entrypoint-initdb.d/migrations/97-_supabase.sql:ro
+      - storage-db-data:/var/lib/postgresql/data
+      - storage-db-config:/etc/postgresql-custom
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supabase_admin -d postgres -h localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - storage
+    restart: unless-stopped
+
+  rest:
+    image: postgrest/postgrest:v14.18
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${STORAGE_DB_PASSWORD}@storage-db:5432/postgres
+      PGRST_DB_SCHEMAS: public,storage,graphql_public
+      PGRST_DB_EXTRA_SEARCH_PATH: public
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${STORAGE_JWT_SECRET}
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+      PGRST_APP_SETTINGS_JWT_EXP: 3600
+    depends_on:
+      storage-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "postgrest", "--ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - storage
+    restart: unless-stopped
+
+  storage:
+    image: supabase/storage-api:v1.81.0
+    environment:
+      ANON_KEY: ${STORAGE_ANON_KEY}
+      SERVICE_KEY: ${STORAGE_SERVICE_KEY}
+      POSTGREST_URL: http://rest:3000
+      AUTH_JWT_SECRET: ${STORAGE_JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${STORAGE_DB_PASSWORD}@storage-db:5432/postgres
+      STORAGE_PUBLIC_URL: https://dashboard.localhost:${PROXY_HTTPS_PORT}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+      FILE_SIZE_LIMIT: 52428800
+      STORAGE_BACKEND: file
+      GLOBAL_S3_BUCKET: ${STORAGE_FILE_NAMESPACE}
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: ${STACK_ENV}
+      REGION: local
+      ENABLE_IMAGE_TRANSFORMATION: "true"
+      IMGPROXY_URL: http://imgproxy:5001
+    depends_on:
+      storage-db:
+        condition: service_healthy
+      rest:
+        condition: service_started
+      imgproxy:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5000/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    volumes:
+      - storage-files:/var/lib/storage
+    networks:
+      - storage
+    restart: unless-stopped
+
+  imgproxy:
+    image: darthsim/imgproxy:v3.31.4
+    environment:
+      IMGPROXY_BIND: ":5001"
+      IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
+      IMGPROXY_USE_ETAG: "true"
+      IMGPROXY_AUTO_WEBP: "false"
+      IMGPROXY_MAX_SRC_RESOLUTION: 16.8
+    volumes:
+      - storage-files:/var/lib/storage:ro
+    healthcheck:
+      test: ["CMD", "imgproxy", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - storage
+    restart: unless-stopped
+
+  provision-storage:
+    image: curlimages/curl:8.14.1
+    entrypoint: ["/bin/sh", "/usr/local/bin/provision-storage.sh"]
+    environment:
+      STORAGE_SERVICE_KEY: ${STORAGE_SERVICE_KEY}
+      PRIVATE_STORAGE_BUCKET: ${PRIVATE_STORAGE_BUCKET}
+      STORAGE_BASE_URL: http://storage:5000
+    volumes:
+      - ./provision-storage.sh:/usr/local/bin/provision-storage.sh:ro
+    depends_on:
+      storage:
+        condition: service_healthy
+    networks:
+      - storage
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:v1.31.5
+    ports:
+      - "127.0.0.1:${MAILPIT_WEB_PORT}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT}:1025"
+    networks:
+      - mail
+    restart: unless-stopped
+
+secrets:
+  data-protection-certificate:
+    file: ${DATA_PROTECTION_CERT_FILE:?Run prepare-env.sh to generate local secrets}
+
+volumes:
+  app-db-data:
+  storage-db-data:
+  storage-db-config:
+  storage-files:
+  data-protection-keys:
+
+networks:
+  edge:
+    internal: true
+  proxy-api:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_SUBNET:?Add the proxy subnet from the environment template}
+  application:
+    internal: true
+  mail:
+    internal: true
+  storage:
+    internal: true
+  outbound:

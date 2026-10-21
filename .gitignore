@@ -3,3 +3,32 @@
 !.agents/skills/
 !.agents/skills/speckit-*/
 !.agents/skills/speckit-*/SKILL.md
+
+# .NET build and test output
+**/bin/
+**/obj/
+**/TestResults/
+artifacts/
+*.user
+*.suo
+*.cache
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+secrets/
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+.vs/
+.idea/
+.vscode/
+*.tmp
+*.swp
