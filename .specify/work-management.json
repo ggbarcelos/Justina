@@ -6,6 +6,12 @@
   "projectNumber": 5,
   "projectId": "PVT_kwHOAQiwN84Bn-ss",
   "projectUrl": "https://github.com/users/ggbarcelos/projects/5",
+  "repositoryLink": {
+    "status": "verified",
+    "targetRepository": "ggbarcelos/Justina",
+    "repositoryId": "R_kgDOVQ99pQ",
+    "verifiedAt": "2026-10-21T02:16:38Z"
+  },
   "sprintField": "Sprint",
   "sprintCadenceDays": 14
 }

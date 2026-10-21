@@ -19,7 +19,8 @@
   "userStories": {
     "US1": {
       "number": 3,
-      "url": "https://github.com/ggbarcelos/Justina/issues/3"
+      "url": "https://github.com/ggbarcelos/Justina/issues/3",
+      "sprintIterationId": null
     },
     "US2": {
       "number": 4,
@@ -57,379 +58,2941 @@
   "tasks": {
     "001-T001": {
       "number": 12,
-      "url": "https://github.com/ggbarcelos/Justina/issues/12"
+      "url": "https://github.com/ggbarcelos/Justina/issues/12",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [],
+      "scopeHash": "ea2279b8e42b37c7114fa2f70c91afe7cb0227702f21c34a18b630bbc09740b2",
+      "syncStatus": "verified",
+      "projectItemId": 277873519,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Fixar SDK .NET 11 e versões compatíveis de ASP.NET Core, EF Core, Npgsql e xUnit em `global.json` e `Directory.Packages.props`, com gate documentado para release estável antes de produção.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950728700",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T002": {
       "number": 13,
-      "url": "https://github.com/ggbarcelos/Justina/issues/13"
+      "url": "https://github.com/ggbarcelos/Justina/issues/13",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [
+        "001-T001"
+      ],
+      "scopeHash": "10adbdfb747c116b3d02bd8196cb46c1c266d3a17eb732b0760a882b6dbe8a64",
+      "syncStatus": "verified",
+      "projectItemId": 277873525,
+      "issueId": "5950729024",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T003": {
       "number": 14,
-      "url": "https://github.com/ggbarcelos/Justina/issues/14"
+      "url": "https://github.com/ggbarcelos/Justina/issues/14",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [],
+      "scopeHash": "dedd4955d9fc74eb8ad687c89367c956fbd489f01a088614546cfa77cec8c9ae",
+      "syncStatus": "verified",
+      "projectItemId": 277873535,
+      "issueId": "5950729265",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T004": {
       "number": 15,
-      "url": "https://github.com/ggbarcelos/Justina/issues/15"
+      "url": "https://github.com/ggbarcelos/Justina/issues/15",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [
+        "001-T002"
+      ],
+      "scopeHash": "920f5f0ae4239718c8a8bd26c55a511be0a16eb6ea6ec3feff4deb1e1b5d50e7",
+      "syncStatus": "verified",
+      "projectItemId": 277873542,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar Compose local isolável para dev/test com `api` e `worker` separados, Supabase self-hosted versionado, jobs `migrate`/`provision-storage` e healthchecks em `deploy/local/compose.yml` e `deploy/local/.env.example`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950729543",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T005": {
       "number": 16,
-      "url": "https://github.com/ggbarcelos/Justina/issues/16"
+      "url": "https://github.com/ggbarcelos/Justina/issues/16",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T004",
+        "001-T012"
+      ],
+      "scopeHash": "34213ee15949e5bb807924096e36748eb8ab9c6f5482bf2872d477305b942466",
+      "syncStatus": "verified",
+      "projectItemId": 277873547,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar runner Docker de testes com banco/buckets isolados, código de saída fiel e limpeza determinística em `deploy/local/test.sh`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950729736",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T006": {
       "number": 17,
-      "url": "https://github.com/ggbarcelos/Justina/issues/17"
+      "url": "https://github.com/ggbarcelos/Justina/issues/17",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [
+        "001-T002",
+        "001-T004"
+      ],
+      "scopeHash": "444b3efeae09e03a3699271ff7e82056e38906c44dfc24ee931f272953c5e942",
+      "syncStatus": "verified",
+      "projectItemId": 277873551,
+      "issueId": "5950729938",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T007": {
       "number": 18,
-      "url": "https://github.com/ggbarcelos/Justina/issues/18"
+      "url": "https://github.com/ggbarcelos/Justina/issues/18",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [
+        "001-T002"
+      ],
+      "scopeHash": "4dbf8b490fdbd64e39a34daee02e48850e46a73c60a498a735144f844b2a313a",
+      "syncStatus": "verified",
+      "projectItemId": 277873557,
+      "issueId": "5950730126",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T008": {
       "number": 19,
-      "url": "https://github.com/ggbarcelos/Justina/issues/19"
+      "url": "https://github.com/ggbarcelos/Justina/issues/19",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T098",
+        "001-T013"
+      ],
+      "scopeHash": "16892c9dd4661ef1898d132d990bc1eb16b8ed03be7f03e7f4fb8910adf120e2",
+      "syncStatus": "verified",
+      "projectItemId": 277873560,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar sessão por cookie host-only, login/logout, endpoint de CSRF e filtro que bloqueia comandos JSON e upload sem token válido em `src/Justina.Api/Features/Access/AuthEndpoints.cs` e `src/Justina.Api/Infrastructure/Http/CsrfEndpointFilter.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar endpoints próprios de login/logout/session/csrf delegando a handlers Identity e validação de AuthSession/stamp/usuário/parceiro em toda requisição em `src/Justina.Api/Features/Access/AuthEndpoints.cs` e `src/Justina.Api/Infrastructure/Identity/SessionValidator.cs`; cookies __Host-Justina.Dashboard/Partner host-only, Secure/HttpOnly/Lax, ticket absoluto de 8 h sem sliding/lembrar-me, origem confiável e público separados; logout revoga sessão e vínculos push associados quando existentes. Bloquear comandos JSON/upload e pré-login sem CSRF antes de mutar em `src/Justina.Api/Infrastructure/Http/CsrfEndpointFilter.cs`; senha incorreta/conta invited/blocked geram falha genérica, 5 falhas bloqueiam por 5 min e 429 inclui Retry-After. Não publicar MapIdentityApi/register/bearer.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ],
+      "issueId": "5950730360",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T009": {
       "number": 20,
-      "url": "https://github.com/ggbarcelos/Justina/issues/20"
+      "url": "https://github.com/ggbarcelos/Justina/issues/20",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T008"
+      ],
+      "scopeHash": "f34a6f8c0e338d62f6c15e05894bbf1bda2e0d447e62ee2cc6051eb87ed91a85",
+      "syncStatus": "verified",
+      "projectItemId": 277873565,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar autenticação de recurso e política de decisão por ação, parceiro, atendimento e usuário bloqueado em `src/Justina.Api/Infrastructure/Security/ResourceAuthorization.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950730614",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T010": {
       "number": 21,
-      "url": "https://github.com/ggbarcelos/Justina/issues/21"
+      "url": "https://github.com/ggbarcelos/Justina/issues/21",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [
+        "001-T006"
+      ],
+      "scopeHash": "39ad76657ce76c6c5f0241536ce8152dcfea4a29a91065ce412c39c9e16aaeb5",
+      "syncStatus": "verified",
+      "projectItemId": 277873929,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar cliente servidor de Storage privado, proxy de bytes e provisionamento default-deny em `src/Justina.Api/Infrastructure/Storage/PrivateStorageClient.cs` e `deploy/local/provision-storage.sh`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950730819",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T011": {
       "number": 22,
-      "url": "https://github.com/ggbarcelos/Justina/issues/22"
+      "url": "https://github.com/ggbarcelos/Justina/issues/22",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [
+        "001-T006"
+      ],
+      "scopeHash": "45d414c5490f64f6bfc0b7d2e976f611de38281136ee3ad192b74a0514ac0b5a",
+      "syncStatus": "verified",
+      "projectItemId": 277873842,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar registro de eventos append-only, versão de concorrência e intenções externas idempotentes com referências a ator solicitante, ação e recurso para reautorização antes do efeito externo, sem conteúdo jurídico no payload, em `src/Justina.Api/Infrastructure/Persistence/AttendanceEvent.cs` e `src/Justina.Api/Infrastructure/Persistence/ExternalOperation.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950731043",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T012": {
       "number": 23,
-      "url": "https://github.com/ggbarcelos/Justina/issues/23"
+      "url": "https://github.com/ggbarcelos/Justina/issues/23",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T007",
+        "001-T008",
+        "001-T009",
+        "001-T010",
+        "001-T011"
+      ],
+      "scopeHash": "8f819bf3361af15f8c033ea753f9d9b242ff34747a7f32e06c7bdb15aa2b28ad",
+      "syncStatus": "verified",
+      "projectItemId": 277873881,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar fixture HTTP/PostgreSQL/Supabase Storage local e testar isolamento, CSRF em POST/PUT/PATCH/DELETE e respostas de erro em `tests/Justina.Api.IntegrationTests/Infrastructure/JustinaWebApplicationFactory.cs` e `tests/Justina.Api.IntegrationTests/Infrastructure/SecurityPipelineTests.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950731351",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T013": {
       "number": 24,
-      "url": "https://github.com/ggbarcelos/Justina/issues/24"
+      "url": "https://github.com/ggbarcelos/Justina/issues/24",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [
+        "001-T004"
+      ],
+      "scopeHash": "0565f8fe39d24f17df8c9dc3cdd59927706135b62079ccff5a42680da0882c99",
+      "syncStatus": "verified",
+      "projectItemId": 277873899,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Configurar proxy de mesma origem para `/api`, hosts separados e HTTPS local/remoto em `deploy/local/proxy.conf` e `deploy/remote/proxy.conf`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950731616",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T014": {
       "number": 25,
-      "url": "https://github.com/ggbarcelos/Justina/issues/25"
+      "url": "https://github.com/ggbarcelos/Justina/issues/25",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "8c4721af0743a7c24d7bf219448d06ef61e5bed4d705df27aea69e4227e627dd",
+      "syncStatus": "verified",
+      "projectItemId": 277873511,
+      "issueId": "5950731851",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes unitários xUnit de concessão limitada ao escopo do parceiro, revisão de autorização e concessões independentes por ação de IA (ata, pré-contrato e extração futura), criação de nova versão sem reescrever conteúdo/aplicabilidade aprovados, desativação que impede nova seleção e preservação dos vínculos anteriores em `tests/Justina.UnitTests/Access/AdministrationRulesTests.cs` e `tests/Justina.UnitTests/Access/TemplateRulesTests.cs`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T015": {
       "number": 26,
-      "url": "https://github.com/ggbarcelos/Justina/issues/26"
+      "url": "https://github.com/ggbarcelos/Justina/issues/26",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "3b3b5979d5425b83dac733b4c2343c7897bc470d848b0dc23e37c6a243ba2b9c",
+      "syncStatus": "verified",
+      "projectItemId": 277873516,
+      "issueId": "5950732119",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes HTTP por rota/verbo de `contracts/access.md` e das rotas de modelos em `contracts/initial-api.md`, incluindo POST de novas versões e PATCH de metadados/desativação de contrato e parecer, 400/401/403/404/409, CSRF, concorrência, concessão separada por ação de IA, aprovação imutável e bloqueio após redução de escopo em `tests/Justina.Api.IntegrationTests/Features/Access/AccessEndpointsTests.cs` e `tests/Justina.Api.IntegrationTests/Features/Access/TemplateEndpointsTests.cs`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T016": {
       "number": 27,
-      "url": "https://github.com/ggbarcelos/Justina/issues/27"
+      "url": "https://github.com/ggbarcelos/Justina/issues/27",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": "9dffaa26",
+      "dependencies": [
+        "001-T002"
+      ],
+      "scopeHash": "6d7071e11467f06119e5b1027fdf952945490ff3c9333b920ae3c7940b4c4d48",
+      "syncStatus": "verified",
+      "projectItemId": 277873521,
+      "issueId": "5950732358",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T017": {
       "number": 28,
-      "url": "https://github.com/ggbarcelos/Justina/issues/28"
+      "url": "https://github.com/ggbarcelos/Justina/issues/28",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T014"
+      ],
+      "scopeHash": "ba14d3a28c58185ae88cc380a5a292659c8ca52bddf50755b9d6bf91f90d2a3c",
+      "syncStatus": "verified",
+      "projectItemId": 277873530,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Definir `User`, `PartnerScope`, `PermissionGrant` e interfaces de catálogo, política, identidade e armazenamento sem dependência Justina/EF em `src/Justina.AdminCore/Administration/`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Definir identidade administrativa opaca, públicos internal/partner, estados invited/active/blocked, User/PartnerScope/PermissionGrant e contratos neutros IdentityAdapter, catálogo, política e armazenamento em `src/Justina.AdminCore/Administration/`; sem tipos Identity, credenciais, EF, Supabase ou política específica Justina.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ],
+      "issueId": "5950732562",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T018": {
       "number": 29,
-      "url": "https://github.com/ggbarcelos/Justina/issues/29"
+      "url": "https://github.com/ggbarcelos/Justina/issues/29",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T017"
+      ],
+      "scopeHash": "e75d7976f02699e14da8d394a959b68919445bbe69f7417f9bb4e326b6a4fff1",
+      "syncStatus": "verified",
+      "projectItemId": 277873538,
+      "issueId": "5950732816",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar casos de uso de parceiro, usuário, concessão, bloqueio e incremento de revisão em `src/Justina.AdminCore/Administration/AdministrationService.cs`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T019": {
       "number": 30,
-      "url": "https://github.com/ggbarcelos/Justina/issues/30"
+      "url": "https://github.com/ggbarcelos/Justina/issues/30",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T006",
+        "001-T017",
+        "001-T098"
+      ],
+      "scopeHash": "d33b1ce7206cbf512ae0268384b8ca4d6d8821059bc899f4177cb1a36ebfb99d",
+      "syncStatus": "verified",
+      "projectItemId": 277873545,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Persistir parceiros, usuários, concessões e `AccessRevision` com concorrência em `src/Justina.Api/Features/Access/AccessEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Persistir parceiros, identidades administrativas, concessões e AccessRevision concorrente em `src/Justina.Api/Features/Access/AccessEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`; manter vínculo opaco com AppIdentityUser de T098, público e parceiro obrigatório para conta partner, sem duplicar hash de senha ou identidade de cliente final.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ],
+      "issueId": "5950733018",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T020": {
       "number": 31,
-      "url": "https://github.com/ggbarcelos/Justina/issues/31"
+      "url": "https://github.com/ggbarcelos/Justina/issues/31",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T018",
+        "001-T019"
+      ],
+      "scopeHash": "cd2abca70b34b469f1202209f94324d0d838c381ffa69408e2e4c6951c45099d",
+      "syncStatus": "verified",
+      "projectItemId": 277873549,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Adaptar catálogo, políticas e armazenamento do Justina ao AdminCore, incluindo identificadores e concessões distintas das ações de IA de ata, pré-contrato e extração documental futura, em `src/Justina.Api/Features/Access/JustinaAdministrationAdapter.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Adaptar catálogo, políticas e armazenamento Justina ao AdminCore, com ações distintas de IA e concessões explícitas para criar lead, consultar/confirmar/reagendar reunião e registrar resposta externa à proposta, em `src/Justina.Api/Features/Access/JustinaAdministrationAdapter.cs`; integração de credenciais fica no IdentityAdapter de T100.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ],
+      "issueId": "5950733350",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T021": {
       "number": 32,
-      "url": "https://github.com/ggbarcelos/Justina/issues/32"
+      "url": "https://github.com/ggbarcelos/Justina/issues/32",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T015",
+        "001-T020",
+        "001-T100"
+      ],
+      "scopeHash": "4ebe0df8550e5ab665b223598bcd7d4b926037853fc31e23bf1bd5bab54fb3ef",
+      "syncStatus": "verified",
+      "projectItemId": 277873553,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar rotas de parceiros, usuários, permissões e catálogo de `contracts/access.md` com autorização por ação/recurso em `src/Justina.Api/Features/Access/AdministrationEndpoints.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Mapear rotas administrativas de parceiros/usuários/permissões/catalog conforme `contracts/access.md` para handlers de aplicação em `src/Justina.Api/Features/Access/AdministrationEndpoints.cs`; criar usuário invited pelo fluxo de T100, preservar público/parceiro/autoria e revogar convites/sessões no bloqueio, sem senha padrão, token no retorno ou cadastro público.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ],
+      "issueId": "5950734003",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T022": {
       "number": 33,
-      "url": "https://github.com/ggbarcelos/Justina/issues/33"
+      "url": "https://github.com/ggbarcelos/Justina/issues/33",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T014",
+        "001-T015",
+        "001-T019"
+      ],
+      "scopeHash": "18a66e4b99156730d915eb354bf4d68fd304173b9628de179be53ddababb4de1",
+      "syncStatus": "verified",
+      "projectItemId": 277873558,
+      "issueId": "5950734254",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T023": {
       "number": 34,
-      "url": "https://github.com/ggbarcelos/Justina/issues/34"
+      "url": "https://github.com/ggbarcelos/Justina/issues/34",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T021",
+        "001-T022"
+      ],
+      "scopeHash": "e1d1b11b260a50c35534614490f5746b383cd0f6019852f32075c8ee8392ba7a",
+      "syncStatus": "verified",
+      "projectItemId": 277873563,
+      "issueId": "5950734499",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar componentes administrativos reutilizáveis sem regra de negócio em `src/Justina.Ui.Shared/Administration/`, consumindo contratos de interação e tokens/recursos visuais do hospedeiro sem chamar endpoints exclusivos do Justina, e integrá-los às telas de parceiros, usuários, permissões e modelos com criação de versões, aprovação/desativação, consulta de vínculos anteriores e estados acessíveis em `src/Justina.Dashboard.Client/Features/Administration/AdministrationPage.razor` e `src/Justina.Dashboard.Client/Features/Administration/TemplatePage.razor`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
     },
     "001-T024": {
       "number": 35,
-      "url": "https://github.com/ggbarcelos/Justina/issues/35"
+      "url": "https://github.com/ggbarcelos/Justina/issues/35",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T008",
+        "001-T021"
+      ],
+      "scopeHash": "a62d0af50043c301d4a1b584443bb9f1a4381c27f63a50b5cb4a0ed5befa8a31",
+      "syncStatus": "verified",
+      "projectItemId": 277873567,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Integrar sessão, menus autorizados e bloqueio de navegação direta nas duas áreas em `src/Justina.Dashboard.Client/App.razor` e `src/Justina.Partner.Client/App.razor`, mantendo a API como autoridade.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Integrar sessão e menus autorizados nas duas áreas em `src/Justina.Dashboard.Client/App.razor` e `src/Justina.Partner.Client/App.razor`; impedir navegação direta sem autorização e coordenar logout/troca de conta com limpeza de dados locais. Formulários de conta ficam em T104 e cancelamento nativo/reconciliação push em T116/T117; API continua autoridade.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ],
+      "issueId": "5950734856",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T025": {
       "number": 36,
-      "url": "https://github.com/ggbarcelos/Justina/issues/36"
+      "url": "https://github.com/ggbarcelos/Justina/issues/36",
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T016",
+        "001-T023",
+        "001-T024",
+        "001-T105"
+      ],
+      "scopeHash": "fc65a309616e0a2fddae4ab64c6a18382d00c736a83889e8aaedaa702b3ad272",
+      "syncStatus": "verified",
+      "projectItemId": 277873572,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Validar a história com teste de acesso entre parceiros e navegação por teclado em `tests/Justina.Pwa.BrowserTests/Access/AccessJourneyTests.cs`; renderizar a UI administrativa no host de referência e verificar em navegador a aplicação de seus tokens, componentes e identidade visual sem cópia ou alteração do núcleo em `tests/Justina.Pwa.BrowserTests/Access/ReferenceHostVisualTests.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Validar a história com teste de acesso entre parceiros e navegação por teclado em `tests/Justina.Pwa.BrowserTests/Access/AccessJourneyTests.cs`; renderizar a UI administrativa no host de referência e verificar em navegador a aplicação de seus tokens, componentes e identidade visual sem cópia ou alteração do núcleo em `tests/Justina.Pwa.BrowserTests/Access/ReferenceHostVisualTests.cs`. Usar contas provisionadas e ativadas pelo Identity do host; aceite de US1 também requer T099–T105, sem simular autenticação para encerrar a história.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ],
+      "issueId": "5950735223",
+      "parentIssueNumber": 3,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z"
     },
     "001-T026": {
       "number": 37,
-      "url": "https://github.com/ggbarcelos/Justina/issues/37"
+      "url": "https://github.com/ggbarcelos/Justina/issues/37",
+      "story": "US2",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "0b7e45b482137b566c5c923875fd10c8da8a713a0dbc37273dfdd8b1e26be12f",
+      "syncStatus": "verified",
+      "projectItemId": 277873792,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes unitários xUnit para validação e invariantes da atribuição manual/rodízio, inclusive ausência de comercial elegível e concorrência, em `tests/Justina.UnitTests/Leads/AssignmentRulesTests.cs`; escrever testes HTTP por rota/verbo de lead, fila, atribuição e envio/consulta autorizada de PDF inicial sem item de lista, incluindo validação de assinatura/MIME/tamanho, vínculo ao atendimento, Storage privado e falha parcial, em `tests/Justina.Api.IntegrationTests/Features/Leads/LeadFlowTests.cs` e `tests/Justina.Api.IntegrationTests/Features/Documents/InitialDocumentTests.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950736454",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T027": {
       "number": 38,
-      "url": "https://github.com/ggbarcelos/Justina/issues/38"
+      "url": "https://github.com/ggbarcelos/Justina/issues/38",
+      "story": "US2",
+      "semanticState": "canceled",
+      "issueState": "closed",
+      "stateReason": "not_planned",
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [],
+      "scopeHash": "0692929956f4b7e94b09750aa10fda4172aec9d63df6a585fc980cc1a97ac040",
+      "syncStatus": "verified",
+      "projectItemId": 277873800,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes unitários xUnit de expiração, uso único e isolamento do acesso temporário por atendimento/etapa em `tests/Justina.UnitTests/ClientAccess/ClientAccessGrantRulesTests.cs`; escrever testes HTTP por rota/verbo de emissão/resgate com e-mail validado e recusas em `tests/Justina.Api.IntegrationTests/Features/ClientAccess/ClientAccessTests.cs`.",
+          "reason": "Testes de concessão temporária de cliente final — escopo retirado; recusas são cobertas por T026/SC-005."
+        }
+      ],
+      "cancellationReason": "Testes de concessão temporária de cliente final — escopo retirado; recusas são cobertas por T026/SC-005.",
+      "issueId": "5950737062",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T028": {
       "number": 39,
-      "url": "https://github.com/ggbarcelos/Justina/issues/39"
+      "url": "https://github.com/ggbarcelos/Justina/issues/39",
+      "story": "US2",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T026",
+        "001-T019"
+      ],
+      "scopeHash": "4b0b3d0091767510dd3de76f5795aed4dbca913974531fb99e1a43dadd95d550",
+      "syncStatus": "verified",
+      "projectItemId": 277873807,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Persistir `Lead`, `Attendance`, `AssignmentPolicy`, `AssignmentEvent`, `ClientAccessGrant` e o registro básico de `Document` com item de lista opcional e vínculo ao atendimento, com migração em `src/Justina.Api/Features/Leads/LeadEntities.cs`, `src/Justina.Api/Features/Documents/DocumentEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950737351",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T029": {
       "number": 40,
-      "url": "https://github.com/ggbarcelos/Justina/issues/40"
+      "url": "https://github.com/ggbarcelos/Justina/issues/40",
+      "story": "US2",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T026",
+        "001-T028",
+        "001-T009",
+        "001-T010",
+        "001-T011"
+      ],
+      "scopeHash": "fc866ae200a9efb1cefa4ee52e3c43d8e0aea453a765a8bcd8dd291686e90f9a",
+      "syncStatus": "verified",
+      "projectItemId": 277873817,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar registro, fila, detalhe, histórico, atribuição manual e rodízio transacional em `src/Justina.Api/Features/Leads/LeadEndpoints.cs` e `src/Justina.Api/Features/Leads/AssignmentHandlers.cs`; implementar `POST/GET /attendances/{id}/documents` para PDF inicial sem item, com autorização por atendimento, validação de assinatura/MIME/tamanho, vínculo persistido após Storage privado, idempotência e reconciliação de falha parcial em `src/Justina.Api/Features/Documents/InitialDocumentHandler.cs` e `src/Justina.Api/Features/Documents/DocumentEndpoints.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950737641",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T030": {
       "number": 41,
-      "url": "https://github.com/ggbarcelos/Justina/issues/41"
+      "url": "https://github.com/ggbarcelos/Justina/issues/41",
+      "story": "US2",
+      "semanticState": "canceled",
+      "issueState": "closed",
+      "stateReason": "not_planned",
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [],
+      "scopeHash": "c2919764044a4f199bb4c9f732fa92f5bc102d46e8c2198fd582569c10a19634",
+      "syncStatus": "verified",
+      "projectItemId": 277873829,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar emissão por e-mail, hash, resgate e sessão limitada do acesso temporário em `src/Justina.Api/Features/ClientAccess/ClientAccessEndpoints.cs`.",
+          "reason": "Emissão/resgate/sessão limitada de cliente final — escopo retirado, sem substituição por outra concessão."
+        }
+      ],
+      "cancellationReason": "Emissão/resgate/sessão limitada de cliente final — escopo retirado, sem substituição por outra concessão.",
+      "issueId": "5950737963",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T031": {
       "number": 42,
-      "url": "https://github.com/ggbarcelos/Justina/issues/42"
+      "url": "https://github.com/ggbarcelos/Justina/issues/42",
+      "story": "US2",
+      "semanticState": "canceled",
+      "issueState": "closed",
+      "stateReason": "not_planned",
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [],
+      "scopeHash": "0ff5f1d0d162129f8d0610c0e7fd4bec7fecd14d719191c4395a31ab02c4891b",
+      "syncStatus": "verified",
+      "projectItemId": 277873839,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar jornada web própria e online para registro de lead, validação por acesso temporário e envio de PDF inicial após validação do e-mail do cliente em `src/Justina.Api/Features/ClientAccess/ClientLeadPage.cs` e `src/Justina.Api/Features/ClientAccess/ClientJourneyEndpoints.cs`.",
+          "reason": "Cadastro/jornada pública e upload por cliente final — escopo retirado; entrada autenticada fica em T029/T032/T033."
+        }
+      ],
+      "cancellationReason": "Cadastro/jornada pública e upload por cliente final — escopo retirado; entrada autenticada fica em T029/T032/T033.",
+      "issueId": "5950738176",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T032": {
       "number": 43,
-      "url": "https://github.com/ggbarcelos/Justina/issues/43"
+      "url": "https://github.com/ggbarcelos/Justina/issues/43",
+      "story": "US2",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T029",
+        "001-T104"
+      ],
+      "scopeHash": "476339e918dadbea5ac5efa203745356375740b7938b7e7368a3d888864be0e6",
+      "syncStatus": "verified",
+      "projectItemId": 277873845,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar fila comercial, filtros, detalhe com vínculo dos PDFs iniciais, atribuição e estado textual em `src/Justina.Dashboard.Client/Features/Leads/LeadQueue.razor` e `src/Justina.Dashboard.Client/Features/Leads/AttendanceDetail.razor`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950738429",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T033": {
       "number": 44,
-      "url": "https://github.com/ggbarcelos/Justina/issues/44"
+      "url": "https://github.com/ggbarcelos/Justina/issues/44",
+      "story": "US2",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T029",
+        "001-T104"
+      ],
+      "scopeHash": "ecee31dc1d534f68c4b1dc9b37584a352e89056d5bb883e7e9851c7b225af85a",
+      "syncStatus": "verified",
+      "projectItemId": 277873851,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar entrada de lead, envio de PDF inicial e consulta autorizada do vínculo do arquivo na área parceira em `src/Justina.Partner.Client/Features/Leads/PartnerLeadPage.razor`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950738642",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T034": {
       "number": 45,
-      "url": "https://github.com/ggbarcelos/Justina/issues/45"
+      "url": "https://github.com/ggbarcelos/Justina/issues/45",
+      "story": "US2",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T029",
+        "001-T092"
+      ],
+      "scopeHash": "0d0b28a09b0fa9ae61cd26a75cc976fbc447ceca0222a4846e9c5110b4930964",
+      "syncStatus": "verified",
+      "projectItemId": 277873861,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Avisar responsável após atribuição confirmada sem vazar conteúdo no aviso em `src/Justina.Api/Features/Notifications/AssignmentNotificationHandler.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950738838",
+      "parentIssueNumber": 4,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T035": {
       "number": 46,
-      "url": "https://github.com/ggbarcelos/Justina/issues/46"
+      "url": "https://github.com/ggbarcelos/Justina/issues/46",
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "2b1eb36993020d3a8d13a19c93c17eeba4021776f9a6b9766043e8a44deeabef",
+      "syncStatus": "verified",
+      "projectItemId": 277873779,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes unitários xUnit para revalidação do horário, estado de confirmação e idempotência em `tests/Justina.UnitTests/Scheduling/SchedulingRulesTests.cs`; escrever testes HTTP por rota/verbo de agenda, conflito 409, retry idempotente e falha Graph sem confirmação em `tests/Justina.Api.IntegrationTests/Features/Scheduling/SchedulingTests.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950739063",
+      "parentIssueNumber": 5,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T036": {
       "number": 47,
-      "url": "https://github.com/ggbarcelos/Justina/issues/47"
+      "url": "https://github.com/ggbarcelos/Justina/issues/47",
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "e069d3d2d9cf877b799d76c9d645055204aa7bf210756e6e7967c00b6b45fa85",
+      "syncStatus": "verified",
+      "projectItemId": 277873783,
+      "issueId": "5950739264",
+      "parentIssueNumber": 5,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T037": {
       "number": 48,
-      "url": "https://github.com/ggbarcelos/Justina/issues/48"
+      "url": "https://github.com/ggbarcelos/Justina/issues/48",
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T035",
+        "001-T028"
+      ],
+      "scopeHash": "b0e3aee8f0430d9eec50d048021eb87b6b2a4ac94618a34d217b40dab522feda",
+      "syncStatus": "verified",
+      "projectItemId": 277873788,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Persistir `Meeting`, `MeetingRevision` e `Participant` com IDs Graph e UTC/timezone em `src/Justina.Api/Features/Scheduling/MeetingEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950739516",
+      "parentIssueNumber": 5,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T038": {
       "number": 49,
-      "url": "https://github.com/ggbarcelos/Justina/issues/49"
+      "url": "https://github.com/ggbarcelos/Justina/issues/49",
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T035"
+      ],
+      "scopeHash": "2f417c5e32a4c40127b0ef8db43d3fb130c05d417ec692ddea856d9a63fe6e66",
+      "syncStatus": "verified",
+      "projectItemId": 277873795,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar adaptador Graph de `getSchedule`, evento `isOnlineMeeting`, `transactionId`, reconciliação e atualização em `src/Justina.Api/Infrastructure/Microsoft365/GraphCalendarAdapter.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950739816",
+      "parentIssueNumber": 5,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T039": {
       "number": 50,
-      "url": "https://github.com/ggbarcelos/Justina/issues/50"
+      "url": "https://github.com/ggbarcelos/Justina/issues/50",
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T107",
+        "001-T038"
+      ],
+      "scopeHash": "16617be3cdde15b8be756e989d85df249974a359b71bc04d90ca14091a366749",
+      "syncStatus": "verified",
+      "projectItemId": 277873805,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar opções, confirmação, reagendamento e alteração de participantes com revalidação e histórico em `src/Justina.Api/Features/Scheduling/SchedulingEndpoints.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950740042",
+      "parentIssueNumber": 5,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T040": {
       "number": 51,
-      "url": "https://github.com/ggbarcelos/Justina/issues/51"
+      "url": "https://github.com/ggbarcelos/Justina/issues/51",
+      "story": "US3",
+      "semanticState": "canceled",
+      "issueState": "closed",
+      "stateReason": "not_planned",
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [],
+      "scopeHash": "5c8076f73619d60dee58ed2fee52ed2348ff0a9c34c597b004e2fc3beaf1ee39",
+      "syncStatus": "verified",
+      "projectItemId": 277873811,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar jornada online de escolha de horário por acesso temporário em `src/Justina.Api/Features/ClientAccess/SchedulingPage.cs`.",
+          "reason": "Escolha de horário por página temporária do cliente final — escopo retirado; usuários autorizados usam T041/T111."
+        }
+      ],
+      "cancellationReason": "Escolha de horário por página temporária do cliente final — escopo retirado; usuários autorizados usam T041/T111.",
+      "issueId": "5950740324",
+      "parentIssueNumber": 5,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T041": {
       "number": 52,
-      "url": "https://github.com/ggbarcelos/Justina/issues/52"
+      "url": "https://github.com/ggbarcelos/Justina/issues/52",
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T039",
+        "001-T108",
+        "001-T109"
+      ],
+      "scopeHash": "37f531c31620fdc43f0a5786c6d7e52f961254ebdb390cf8e8dc24d937ff434e",
+      "syncStatus": "verified",
+      "projectItemId": 277873824,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar painel comercial de alternativas e estado de convite em `src/Justina.Dashboard.Client/Features/Scheduling/MeetingSchedule.razor`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950740539",
+      "parentIssueNumber": 5,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T042": {
       "number": 53,
-      "url": "https://github.com/ggbarcelos/Justina/issues/53"
+      "url": "https://github.com/ggbarcelos/Justina/issues/53",
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T108",
+        "001-T092"
+      ],
+      "scopeHash": "ab0f0fa6038b588de014ea3ad1c9144042219b6d9b5f28269c79d3905496f327",
+      "syncStatus": "verified",
+      "projectItemId": 277873835,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Registrar aviso de ausência de resposta e falha de convite sem avançar estado em `src/Justina.Api/Features/Notifications/MeetingNotificationHandler.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950740831",
+      "parentIssueNumber": 5,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T043": {
       "number": 54,
-      "url": "https://github.com/ggbarcelos/Justina/issues/54"
+      "url": "https://github.com/ggbarcelos/Justina/issues/54",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "36badf31a52abc337189bfb551869d150a606e4f0be0cfb1da7bfcde15f25aeb",
+      "syncStatus": "verified",
+      "projectItemId": 277873576,
+      "issueId": "5950741058",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T044": {
       "number": 55,
-      "url": "https://github.com/ggbarcelos/Justina/issues/55"
+      "url": "https://github.com/ggbarcelos/Justina/issues/55",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012",
+        "001-T022"
+      ],
+      "scopeHash": "a52eabeb07c1859e5d58b7da99ddb701e3da4a96e5e6ce7ce058d8a7088aede0",
+      "syncStatus": "verified",
+      "projectItemId": 277873582,
+      "issueId": "5950741257",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T045": {
       "number": 56,
-      "url": "https://github.com/ggbarcelos/Justina/issues/56"
+      "url": "https://github.com/ggbarcelos/Justina/issues/56",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T043",
+        "001-T044",
+        "001-T011",
+        "001-T037"
+      ],
+      "scopeHash": "ab30cd8816ff845fb89c253212a074e59c3d98a98e6845be98f5d123ffed7cfe",
+      "syncStatus": "verified",
+      "projectItemId": 277873589,
+      "issueId": "5950741479",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T046": {
       "number": 57,
-      "url": "https://github.com/ggbarcelos/Justina/issues/57"
+      "url": "https://github.com/ggbarcelos/Justina/issues/57",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T043",
+        "001-T038"
+      ],
+      "scopeHash": "44d95af04aaefab24d606184e28449cefd03e06f03bd82585250c5b17817b06f",
+      "syncStatus": "verified",
+      "projectItemId": 277873865,
+      "issueId": "5950741787",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T047": {
       "number": 58,
-      "url": "https://github.com/ggbarcelos/Justina/issues/58"
+      "url": "https://github.com/ggbarcelos/Justina/issues/58",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T045",
+        "001-T046"
+      ],
+      "scopeHash": "cdc99919b3e94bb963469ad44daaa3ff4756cf4971cc4516a1cea52f2fd8535a",
+      "syncStatus": "verified",
+      "projectItemId": 277873878,
+      "issueId": "5950742057",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T048": {
       "number": 59,
-      "url": "https://github.com/ggbarcelos/Justina/issues/59"
+      "url": "https://github.com/ggbarcelos/Justina/issues/59",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T045",
+        "001-T047"
+      ],
+      "scopeHash": "04ae81238459a48b7cd9f47cf2843e0d1b24e401bdafaaae1cb00b708949b869",
+      "syncStatus": "verified",
+      "projectItemId": 277873890,
+      "issueId": "5950742289",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T049": {
       "number": 60,
-      "url": "https://github.com/ggbarcelos/Justina/issues/60"
+      "url": "https://github.com/ggbarcelos/Justina/issues/60",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T044",
+        "001-T048"
+      ],
+      "scopeHash": "baa632f03e4ae2078597f1b879dfec759d32c53b4e729999b83c90b839b9dcc9",
+      "syncStatus": "verified",
+      "projectItemId": 277873895,
+      "issueId": "5950742575",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T050": {
       "number": 61,
-      "url": "https://github.com/ggbarcelos/Justina/issues/61"
+      "url": "https://github.com/ggbarcelos/Justina/issues/61",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T048",
+        "001-T049"
+      ],
+      "scopeHash": "ae63d8ffc4245ee84ba1ce83cb2aa08302d4dd8e6f585ff16f2ab62272321dd2",
+      "syncStatus": "verified",
+      "projectItemId": 277873904,
+      "issueId": "5950742882",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T051": {
       "number": 62,
-      "url": "https://github.com/ggbarcelos/Justina/issues/62"
+      "url": "https://github.com/ggbarcelos/Justina/issues/62",
+      "story": "US4",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T046",
+        "001-T047",
+        "001-T048"
+      ],
+      "scopeHash": "85e69d687cf966ae53012c0395e5c43bf5d62429a746b62bd1108b143e631139",
+      "syncStatus": "verified",
+      "projectItemId": 277873906,
+      "issueId": "5950744087",
+      "parentIssueNumber": 6,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T052": {
       "number": 63,
-      "url": "https://github.com/ggbarcelos/Justina/issues/63"
+      "url": "https://github.com/ggbarcelos/Justina/issues/63",
+      "story": "US5",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "76f038ec8e6caeb6335a6f0dc2585cc2479cf296964165c76dfe8f4c7cbebee6",
+      "syncStatus": "verified",
+      "projectItemId": 277873568,
+      "issueId": "5950744285",
+      "parentIssueNumber": 7,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T053": {
       "number": 64,
-      "url": "https://github.com/ggbarcelos/Justina/issues/64"
+      "url": "https://github.com/ggbarcelos/Justina/issues/64",
+      "story": "US5",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "ab62bcdf22490c7cd94c0e7b00968a832b69e8435c1b45472d80037f032f1a4d",
+      "syncStatus": "verified",
+      "projectItemId": 277873587,
+      "issueId": "5950744614",
+      "parentIssueNumber": 7,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T054": {
       "number": 65,
-      "url": "https://github.com/ggbarcelos/Justina/issues/65"
+      "url": "https://github.com/ggbarcelos/Justina/issues/65",
+      "story": "US5",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T028",
+        "001-T052"
+      ],
+      "scopeHash": "f394526cf0eef2487a71606ff53c35c4629decb8c21bbeab5af7e1132fc6f3e2",
+      "syncStatus": "verified",
+      "projectItemId": 277873592,
+      "issueId": "5950744892",
+      "parentIssueNumber": 7,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T055": {
       "number": 66,
-      "url": "https://github.com/ggbarcelos/Justina/issues/66"
+      "url": "https://github.com/ggbarcelos/Justina/issues/66",
+      "story": "US5",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T052",
+        "001-T054",
+        "001-T011"
+      ],
+      "scopeHash": "f6730dcccfd85ceba7e546258ca9a72e932150d768bef5d5272642515c4838fa",
+      "syncStatus": "verified",
+      "projectItemId": 277873603,
+      "issueId": "5950745110",
+      "parentIssueNumber": 7,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T056": {
       "number": 67,
-      "url": "https://github.com/ggbarcelos/Justina/issues/67"
+      "url": "https://github.com/ggbarcelos/Justina/issues/67",
+      "story": "US5",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T029",
+        "001-T053",
+        "001-T054"
+      ],
+      "scopeHash": "7f282708e9be39f22e77405201755b61fdfb296fcbc5bf99c102f3d08316c4c2",
+      "syncStatus": "verified",
+      "projectItemId": 277873610,
+      "issueId": "5950745321",
+      "parentIssueNumber": 7,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T057": {
       "number": 68,
-      "url": "https://github.com/ggbarcelos/Justina/issues/68"
+      "url": "https://github.com/ggbarcelos/Justina/issues/68",
+      "story": "US5",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T055",
+        "001-T056",
+        "001-T104"
+      ],
+      "scopeHash": "c37263ae40e196fecccf43cfde33684ab962c1aa2479c92222f2261ba2c818e0",
+      "syncStatus": "verified",
+      "projectItemId": 277873620,
+      "issueId": "5950745555",
+      "parentIssueNumber": 7,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T058": {
       "number": 69,
-      "url": "https://github.com/ggbarcelos/Justina/issues/69"
+      "url": "https://github.com/ggbarcelos/Justina/issues/69",
+      "story": "US5",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T055",
+        "001-T056"
+      ],
+      "scopeHash": "9da9c0cb1d7d942987d52c4c8dfc104c46d9cfb2f893c0c0db67fdec5f6c1dae",
+      "syncStatus": "verified",
+      "projectItemId": 277873628,
+      "issueId": "5950745831",
+      "parentIssueNumber": 7,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T059": {
       "number": 70,
-      "url": "https://github.com/ggbarcelos/Justina/issues/70"
+      "url": "https://github.com/ggbarcelos/Justina/issues/70",
+      "story": "US5",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T055",
+        "001-T092"
+      ],
+      "scopeHash": "4af2d8e0a9f72bf0c58542df3d38655b00f115aca9bc3ed2cae42a1d6895d2bf",
+      "syncStatus": "verified",
+      "projectItemId": 277873636,
+      "issueId": "5950746123",
+      "parentIssueNumber": 7,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T060": {
       "number": 71,
-      "url": "https://github.com/ggbarcelos/Justina/issues/71"
+      "url": "https://github.com/ggbarcelos/Justina/issues/71",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "f808b9879e6248d6646de52123eee3ab5fd152a4af9e6dd5cb63a455440c4cc9",
+      "syncStatus": "verified",
+      "projectItemId": 277873579,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes de navegador para instalação, cache, fallback, atualização e versão antiga nas duas origens em `tests/Justina.Pwa.BrowserTests/Installation/PwaLifecycleTests.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950746427",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T061": {
       "number": 72,
-      "url": "https://github.com/ggbarcelos/Justina/issues/72"
+      "url": "https://github.com/ggbarcelos/Justina/issues/72",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "127c93180b26841d82abd8e0fa47ff4a083cc285fb7f458f5562a4b991066ea1",
+      "syncStatus": "verified",
+      "projectItemId": 277874619,
+      "issueId": "5950746657",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T062": {
       "number": 73,
-      "url": "https://github.com/ggbarcelos/Justina/issues/73"
+      "url": "https://github.com/ggbarcelos/Justina/issues/73",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T061",
+        "001-T019"
+      ],
+      "scopeHash": "b0657726d13e8c3ea13be6dc24d97fa21ace024dd91a279a23c8a337a2d5fd24",
+      "syncStatus": "verified",
+      "projectItemId": 277874653,
+      "issueId": "5950746864",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T063": {
       "number": 74,
-      "url": "https://github.com/ggbarcelos/Justina/issues/74"
+      "url": "https://github.com/ggbarcelos/Justina/issues/74",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T060"
+      ],
+      "scopeHash": "aff443a7eb4ab186c02855f88863e42ffe7a87c0333cd2c78dbbcf02dc00a2ca",
+      "syncStatus": "verified",
+      "projectItemId": 277874589,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Configurar manifesto, ícones, registro e worker publicado com allowlist de shell e bypass de API/auth/arquivos no dashboard em `src/Justina.Dashboard.Client/wwwroot/manifest.webmanifest` e `src/Justina.Dashboard.Client/wwwroot/service-worker.published.js`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950747133",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T064": {
       "number": 75,
-      "url": "https://github.com/ggbarcelos/Justina/issues/75"
+      "url": "https://github.com/ggbarcelos/Justina/issues/75",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T060"
+      ],
+      "scopeHash": "ce2ba9a48cb85d4d969cc18db04507bd92a767524a1696a78b67abc82e72826a",
+      "syncStatus": "verified",
+      "projectItemId": 277874631,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Configurar manifesto, ícones, registro e worker publicado isolado com as mesmas restrições no parceiro em `src/Justina.Partner.Client/wwwroot/manifest.webmanifest` e `src/Justina.Partner.Client/wwwroot/service-worker.published.js`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950747407",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T065": {
       "number": 76,
-      "url": "https://github.com/ggbarcelos/Justina/issues/76"
+      "url": "https://github.com/ggbarcelos/Justina/issues/76",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T061",
+        "001-T063",
+        "001-T064"
+      ],
+      "scopeHash": "86426ef9dbf2625040ae86c5f04de5bb032a09869c3e659caa10b8b644481964",
+      "syncStatus": "verified",
+      "projectItemId": 277874679,
+      "issueId": "5950747645",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T066": {
       "number": 77,
-      "url": "https://github.com/ggbarcelos/Justina/issues/77"
+      "url": "https://github.com/ggbarcelos/Justina/issues/77",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T062",
+        "001-T065"
+      ],
+      "scopeHash": "ed961035040b2397c4c50c0f500823ab9d2b98d41079499f014ae1d72fd561f8",
+      "syncStatus": "verified",
+      "projectItemId": 277874725,
+      "issueId": "5950747917",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T067": {
       "number": 78,
-      "url": "https://github.com/ggbarcelos/Justina/issues/78"
+      "url": "https://github.com/ggbarcelos/Justina/issues/78",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T063",
+        "001-T064"
+      ],
+      "scopeHash": "a26fe371fb14f59d09462e07206c6639dd8bc58e9bddb0f245b83ff9f2700335",
+      "syncStatus": "verified",
+      "projectItemId": 277874696,
+      "issueId": "5950748282",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T068": {
       "number": 79,
-      "url": "https://github.com/ggbarcelos/Justina/issues/79"
+      "url": "https://github.com/ggbarcelos/Justina/issues/79",
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T063",
+        "001-T064",
+        "001-T065",
+        "001-T066",
+        "001-T067",
+        "001-T116",
+        "001-T117"
+      ],
+      "scopeHash": "456d29e17a8567c25b385e4682dc45a225f67f5a17eeff7a6c4dda47c08f1078",
+      "syncStatus": "verified",
+      "projectItemId": 277874742,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Testar publicação real e inspecionar `service-worker-assets.js` e Cache API de cada PWA em `tests/Justina.Pwa.BrowserTests/Installation/PublishedAssetsTests.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950748495",
+      "parentIssueNumber": 8,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T069": {
       "number": 80,
-      "url": "https://github.com/ggbarcelos/Justina/issues/80"
+      "url": "https://github.com/ggbarcelos/Justina/issues/80",
+      "story": "US6",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T070",
+        "001-T052",
+        "001-T055",
+        "001-T056",
+        "001-T048"
+      ],
+      "scopeHash": "a5db7d22d9014541a2c7868da3ae4dffb9a6d1a8e7c266ea3485621dbbe821dc",
+      "syncStatus": "verified",
+      "projectItemId": 277873597,
+      "issueId": "5950748780",
+      "parentIssueNumber": 9,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T070": {
       "number": 81,
-      "url": "https://github.com/ggbarcelos/Justina/issues/81"
+      "url": "https://github.com/ggbarcelos/Justina/issues/81",
+      "story": "US6",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [],
+      "scopeHash": "285d21572cda1b88907a90c0776ea345a449712e1191006bb40f1abc1c8afeac",
+      "syncStatus": "verified",
+      "projectItemId": 277874780,
+      "issueId": "5950749127",
+      "parentIssueNumber": 9,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T071": {
       "number": 82,
-      "url": "https://github.com/ggbarcelos/Justina/issues/82"
+      "url": "https://github.com/ggbarcelos/Justina/issues/82",
+      "story": "US6",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T069"
+      ],
+      "scopeHash": "bda9d776b83c51efe63a606abe7fef48eece6dd740de20f51d6d492fbd8f2a1e",
+      "syncStatus": "verified",
+      "projectItemId": 277874801,
+      "issueId": "5950749385",
+      "parentIssueNumber": 9,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T072": {
       "number": 83,
-      "url": "https://github.com/ggbarcelos/Justina/issues/83"
+      "url": "https://github.com/ggbarcelos/Justina/issues/83",
+      "story": "US6",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T071"
+      ],
+      "scopeHash": "eba12e733b1e9ad412dd1ec28270dc20540c780235af7ca2aa196fe3dcf0f686",
+      "syncStatus": "verified",
+      "projectItemId": 277874826,
+      "issueId": "5950749595",
+      "parentIssueNumber": 9,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T073": {
       "number": 84,
-      "url": "https://github.com/ggbarcelos/Justina/issues/84"
+      "url": "https://github.com/ggbarcelos/Justina/issues/84",
+      "story": "US6",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T072"
+      ],
+      "scopeHash": "b2141eda1aa0dbe433451480a7f96dae38024a9b7e3873e353361ceec07b1037",
+      "syncStatus": "verified",
+      "projectItemId": 277874835,
+      "issueId": "5950749804",
+      "parentIssueNumber": 9,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T074": {
       "number": 85,
-      "url": "https://github.com/ggbarcelos/Justina/issues/85"
+      "url": "https://github.com/ggbarcelos/Justina/issues/85",
+      "story": "US6",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T073",
+        "001-T049"
+      ],
+      "scopeHash": "7502d8e7c40204e74e589642a49e51645e0e83aee28946504b442812e871f1bc",
+      "syncStatus": "verified",
+      "projectItemId": 277874839,
+      "issueId": "5950750010",
+      "parentIssueNumber": 9,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T075": {
       "number": 86,
-      "url": "https://github.com/ggbarcelos/Justina/issues/86"
+      "url": "https://github.com/ggbarcelos/Justina/issues/86",
+      "story": "US6",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T074"
+      ],
+      "scopeHash": "a60dd011221f99c5b92e7aebb7807284158fc1d92c52b687f9cd1c17dad6b8cd",
+      "syncStatus": "verified",
+      "projectItemId": 277874847,
+      "issueId": "5950750271",
+      "parentIssueNumber": 9,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T076": {
       "number": 87,
-      "url": "https://github.com/ggbarcelos/Justina/issues/87"
+      "url": "https://github.com/ggbarcelos/Justina/issues/87",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T077",
+        "001-T074"
+      ],
+      "scopeHash": "ba77df412a1c08a64813f13fb2aa4c8fca236dd1a6f121fc83cb25616cad43c4",
+      "syncStatus": "verified",
+      "projectItemId": 277873607,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes unitários xUnit para resposta vinculada à versão, retorno por mudança de escopo, completude/aprovação do contrato, lembrete a signatário pendente e bloqueio do caso sem todas as assinaturas em `tests/Justina.UnitTests/Contracting/ContractingRulesTests.cs`; após T077, cobrir cada rota/verbo de resposta, negociação, contrato final, assinatura e lembrete, incluindo destinatário, repetição e falha de envio, no pipeline real em `tests/Justina.Api.IntegrationTests/Features/Contracting/ContractingTests.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950751474",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T077": {
       "number": 88,
-      "url": "https://github.com/ggbarcelos/Justina/issues/88"
+      "url": "https://github.com/ggbarcelos/Justina/issues/88",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [],
+      "scopeHash": "b9cc4622d2a3d48d64a6b0ad9e6c88c6d2902c5339d8cd27b66ea9e4df5fccd2",
+      "syncStatus": "verified",
+      "projectItemId": 277873616,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Após aprovação pelo negócio da matriz de campos obrigatórios e signatários por tipo de contrato, definir contratos HTTP, eventos Clicksign, matriz de pré-condições e mecanismo de solicitação de lembrete com política de frequência aprovada em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950751812",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T078": {
       "number": 89,
-      "url": "https://github.com/ggbarcelos/Justina/issues/89"
+      "url": "https://github.com/ggbarcelos/Justina/issues/89",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T076"
+      ],
+      "scopeHash": "9ee1b2d66a3a2ecf39a067ca2163e9330a488c09e5bfa2d7ffe05b862ba818d5",
+      "syncStatus": "verified",
+      "projectItemId": 277873622,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Persistir apresentação, resposta, contrato final, aprovação, signatários, eventos e caso com migração própria em `src/Justina.Api/Features/Contracting/ContractingEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950752214",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T079": {
       "number": 90,
-      "url": "https://github.com/ggbarcelos/Justina/issues/90"
+      "url": "https://github.com/ggbarcelos/Justina/issues/90",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T078"
+      ],
+      "scopeHash": "69ed21fbc15854f2d5ab4b31b83c6a702d2230f25ce94b41e0525ed7fe780dc2",
+      "syncStatus": "verified",
+      "projectItemId": 277873633,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar apresentação de parecer aprovado e resposta do cliente sob acesso temporário da etapa em `src/Justina.Api/Features/Contracting/ProposalResponseEndpoints.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950752417",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T080": {
       "number": 91,
-      "url": "https://github.com/ggbarcelos/Justina/issues/91"
+      "url": "https://github.com/ggbarcelos/Justina/issues/91",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T079"
+      ],
+      "scopeHash": "7d9c84a268f3061c975a0aa9d5be9b18f79c2b9499857ca66bc1dad0cde501e0",
+      "syncStatus": "verified",
+      "projectItemId": 277873639,
+      "issueId": "5950752688",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T081": {
       "number": 92,
-      "url": "https://github.com/ggbarcelos/Justina/issues/92"
+      "url": "https://github.com/ggbarcelos/Justina/issues/92",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T080"
+      ],
+      "scopeHash": "af10920deaf0f5f10aa4b5b546943bd43837a2c653994a1245b14c50ee625aa9",
+      "syncStatus": "verified",
+      "projectItemId": 277873643,
+      "issueId": "5950753021",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T082": {
       "number": 93,
-      "url": "https://github.com/ggbarcelos/Justina/issues/93"
+      "url": "https://github.com/ggbarcelos/Justina/issues/93",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T081",
+        "001-T092"
+      ],
+      "scopeHash": "5446b512c8e7a6f14a32a7aa553e110371c3c4f2312881a365bebbde641497b1",
+      "syncStatus": "verified",
+      "projectItemId": 277873652,
+      "issueId": "5950753256",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T083": {
       "number": 94,
-      "url": "https://github.com/ggbarcelos/Justina/issues/94"
+      "url": "https://github.com/ggbarcelos/Justina/issues/94",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T082"
+      ],
+      "scopeHash": "5d2ea3cc160c2e89a7ee03e5c9a2cfbc8b1c80e68fd42706cd718fce605e4595",
+      "syncStatus": "verified",
+      "projectItemId": 277873656,
+      "issueId": "5950753493",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T084": {
       "number": 95,
-      "url": "https://github.com/ggbarcelos/Justina/issues/95"
+      "url": "https://github.com/ggbarcelos/Justina/issues/95",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T079",
+        "001-T080",
+        "001-T081",
+        "001-T082",
+        "001-T083"
+      ],
+      "scopeHash": "45dcfb9759403633714eb80006db7cbefd317afbf307e31dcfb57c4506ad7d03",
+      "syncStatus": "verified",
+      "projectItemId": 277873660,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar jornada online de resposta do cliente e painel interno de contrato/assinaturas em `src/Justina.Api/Features/ClientAccess/ProposalPage.cs` e `src/Justina.Dashboard.Client/Features/Contracting/ContractingPage.razor`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950753729",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T085": {
       "number": 96,
-      "url": "https://github.com/ggbarcelos/Justina/issues/96"
+      "url": "https://github.com/ggbarcelos/Justina/issues/96",
+      "story": "US8",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T086",
+        "001-T083"
+      ],
+      "scopeHash": "65f2f875e23a5edbf31b21a266813599e6e28de1a0f8d3841ac81004e8d9b60b",
+      "syncStatus": "verified",
+      "projectItemId": 277873599,
+      "issueId": "5950754027",
+      "parentIssueNumber": 11,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T086": {
       "number": 97,
-      "url": "https://github.com/ggbarcelos/Justina/issues/97"
+      "url": "https://github.com/ggbarcelos/Justina/issues/97",
+      "story": "US8",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [],
+      "scopeHash": "8f23a54e9b54b0e3c1742b2a8ffd9a0d51c0858dd79408b2ddc248c8761a15b4",
+      "syncStatus": "verified",
+      "projectItemId": 277873856,
+      "issueId": "5950754360",
+      "parentIssueNumber": 11,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T087": {
       "number": 98,
-      "url": "https://github.com/ggbarcelos/Justina/issues/98"
+      "url": "https://github.com/ggbarcelos/Justina/issues/98",
+      "story": "US8",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T085"
+      ],
+      "scopeHash": "774a0b0a866f67e031905b7692c984104356cf49d0ade6a3c9bd9b71a2f9c56a",
+      "syncStatus": "verified",
+      "projectItemId": 277873870,
+      "issueId": "5950754571",
+      "parentIssueNumber": 11,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T088": {
       "number": 99,
-      "url": "https://github.com/ggbarcelos/Justina/issues/99"
+      "url": "https://github.com/ggbarcelos/Justina/issues/99",
+      "story": "US8",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T087",
+        "001-T092"
+      ],
+      "scopeHash": "3d239c8b05c9f770229a6f75dc91df22421784b9226c2d2a873630c20d68c5cf",
+      "syncStatus": "verified",
+      "projectItemId": 277873885,
+      "issueId": "5950754896",
+      "parentIssueNumber": 11,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T089": {
       "number": 100,
-      "url": "https://github.com/ggbarcelos/Justina/issues/100"
+      "url": "https://github.com/ggbarcelos/Justina/issues/100",
+      "story": "US8",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T088"
+      ],
+      "scopeHash": "d75c9a4e42725318025293350059469218761fd349cc4049675751e50df43678",
+      "syncStatus": "verified",
+      "projectItemId": 277873892,
+      "issueId": "5950755236",
+      "parentIssueNumber": 11,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T090": {
       "number": 101,
-      "url": "https://github.com/ggbarcelos/Justina/issues/101"
+      "url": "https://github.com/ggbarcelos/Justina/issues/101",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T025",
+        "001-T034",
+        "001-T041",
+        "001-T042",
+        "001-T050",
+        "001-T057",
+        "001-T058",
+        "001-T068",
+        "001-T118"
+      ],
+      "scopeHash": "d5bdc5f32c0e0b1671b2896d0cb423cdce295fab2da38a66439d7212f3ee87f7",
+      "syncStatus": "verified",
+      "projectItemId": 277873936,
+      "issueId": "5950755650",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T091": {
       "number": 102,
-      "url": "https://github.com/ggbarcelos/Justina/issues/102"
+      "url": "https://github.com/ggbarcelos/Justina/issues/102",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T048",
+        "001-T056"
+      ],
+      "scopeHash": "c74f2801b0ee397b60aecea153d16294116414a53e170dcaf9158256ba52eaa4",
+      "syncStatus": "verified",
+      "projectItemId": 277873943,
+      "issueId": "5950755873",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T092": {
       "number": 103,
-      "url": "https://github.com/ggbarcelos/Justina/issues/103"
+      "url": "https://github.com/ggbarcelos/Justina/issues/103",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T011",
+        "001-T012",
+        "001-T113",
+        "001-T114",
+        "001-T115"
+      ],
+      "scopeHash": "8ade99f5e5e913e1673206745173d69eefe7e9f94b082916e826edf7c29d902f",
+      "syncStatus": "verified",
+      "projectItemId": 277873949,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever primeiro testes unitários xUnit de preferência, idempotência e repetição em `tests/Justina.UnitTests/Notifications/NotificationRulesTests.cs`, testes HTTP por rota/verbo de `GET/PUT /notifications/preferences` em `tests/Justina.Api.IntegrationTests/Features/Notifications/NotificationEndpointsTests.cs` e teste integrado de reinício do worker com intenção pendente sem envio duplicado em `tests/Justina.Api.IntegrationTests/Infrastructure/WorkerRecoveryTests.cs`; depois completar notificações genéricas push/Teams, preferências, tentativas e falhas rastreáveis em `src/Justina.Api/Features/Notifications/NotificationEndpoints.cs`, `src/Justina.Api/Infrastructure/Messaging/NotificationDispatcher.cs` e `src/Justina.Worker/Program.cs`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950756215",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T093": {
       "number": 104,
-      "url": "https://github.com/ggbarcelos/Justina/issues/104"
+      "url": "https://github.com/ggbarcelos/Justina/issues/104",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T004",
+        "001-T013",
+        "001-T098",
+        "001-T102",
+        "001-T103",
+        "001-T115"
+      ],
+      "scopeHash": "6087338031404f70af283a73b2d73469d5168705d3c41f76c1830575bbb8b719",
+      "syncStatus": "verified",
+      "projectItemId": 277873954,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Configurar imagens imutáveis de API e worker e Compose remoto de API, worker, duas PWAs e proxy; criar job de provisionamento e verificar buckets privados e políticas `default deny` por ambiente antes de liberar tráfego; documentar migração, backup e rollback e validar restauração de banco e Storage antes da produção em `deploy/remote/compose.yml`, `deploy/remote/provision-storage.sh` e `deploy/remote/README.md`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        }
+      ],
+      "issueId": "5950756481",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
     },
     "001-T094": {
       "number": 105,
-      "url": "https://github.com/ggbarcelos/Justina/issues/105"
+      "url": "https://github.com/ggbarcelos/Justina/issues/105",
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T025",
+        "001-T032",
+        "001-T033",
+        "001-T034",
+        "001-T036",
+        "001-T041",
+        "001-T042",
+        "001-T050",
+        "001-T051",
+        "001-T057",
+        "001-T058",
+        "001-T059",
+        "001-T068",
+        "001-T090",
+        "001-T091",
+        "001-T092",
+        "001-T093",
+        "001-T105",
+        "001-T110",
+        "001-T111",
+        "001-T118",
+        "001-T119",
+        "001-T120"
+      ],
+      "scopeHash": "80c678d6e6bdf18ea5266e8a36819a27282d43293513e1842888ae96c1ed4f34",
+      "syncStatus": "verified",
+      "projectItemId": 277873958,
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Executar e registrar os cenários de `quickstart.md` da entrega inicial, inclusive gates externos, SC-001–SC-006 e SC-010–SC-013, ciclo de versões/desativação de modelos, publicação explícita de lista e confirmação/retomada idempotente do pré-contrato; para SC-013, registrar por fluxo essencial e público o teste com teclado e leitor de tela, dispositivo/navegador, resultado e impedimentos; registrar protocolos de piloto de SC-001 e SC-006 com participantes, tempos e evidência individual de sucesso/falha; medir latência dos fluxos principais, tamanho do download inicial de cada PWA e tempo de instalação, com ambiente, dispositivo, navegador e método de medição, sem antecipar SLOs numéricos, em `specs/001-gestao-atendimento-juridico/quickstart.md`.",
+          "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Executar e registrar os cenários de `quickstart.md` da entrega inicial, inclusive gates externos, SC-001–SC-006 e SC-010–SC-013, ciclo de versões/desativação de modelos, publicação explícita de lista e confirmação/retomada idempotente do pré-contrato; para SC-013, registrar por fluxo essencial e público o teste com teclado e leitor de tela, dispositivo/navegador, resultado e impedimentos; registrar protocolos de piloto de SC-001 e SC-006 com participantes, tempos e evidência individual de sucesso/falha; medir latência dos fluxos principais, tamanho do download inicial de cada PWA e tempo de instalação, com ambiente, dispositivo, navegador e método de medição, sem antecipar SLOs numéricos, em `specs/001-gestao-atendimento-juridico/quickstart.md`.",
+          "reason": "Incluídos SC-014/SC-015, piloto T120 e sua dependência no gate inicial T094."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Executar e registrar os cenários de `quickstart.md` da entrega inicial, inclusive gates externos, SC-001–SC-006 e SC-010–SC-015, ciclo de versões/desativação de modelos, publicação explícita de lista e confirmação/retomada idempotente do pré-contrato; para SC-013, registrar por fluxo essencial e público o teste com teclado e leitor de tela, dispositivo/navegador, resultado e impedimentos; registrar protocolos de piloto de SC-001, SC-006, SC-014 e SC-015 com participantes, tempos e evidência individual de sucesso/falha; medir latência dos fluxos principais, tamanho do download inicial de cada PWA e tempo de instalação, com ambiente, dispositivo, navegador e método de medição, sem antecipar SLOs numéricos, em `specs/001-gestao-atendimento-juridico/quickstart.md`. Exigir T105, T110, T119 e T120: identidade real, prova entre duas instâncias, gate push físico nas duas origens e homologação de usabilidade dos novos critérios. Ausência de gate externo mantém não verificado; confirmar ausência de cliente final autenticado e parceiro/autoria em todos os registros.",
+          "reason": "Amostragem mínima e cálculo dos critérios de usabilidade refinados com aprovação do usuário."
+        }
+      ],
+      "issueId": "5950756783",
+      "parentIssueNumber": 2,
+      "lastVerifiedAt": "2026-10-21T17:15:44Z"
+    },
+    "001-T095": {
+      "number": 108,
+      "url": "https://github.com/ggbarcelos/Justina/issues/108",
+      "story": "US6",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T075"
+      ],
+      "scopeHash": "e01ceaa009850374926e9334440c185d11b3a3db32fc3b2f0c50d70b23ec402f",
+      "syncStatus": "verified",
+      "projectItemId": 278045296,
+      "issueId": "5953434950",
+      "parentIssueNumber": 9,
+      "lastVerifiedAt": "2026-10-21T17:15:44Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Executar e registrar os cenários de `quickstart.md` da evolução 1, incluindo SC-007 e piloto supervisionado de SC-009 com cópia de teste do parecer aprovado, participantes, tempos e evidência individual de sucesso/falha, sem liberar apresentação ao cliente no produto, em `specs/001-gestao-atendimento-juridico/quickstart.md`.",
+          "reason": "Amostragem mínima e cálculo dos critérios de usabilidade refinados com aprovação do usuário."
+        }
+      ]
+    },
+    "001-T096": {
+      "number": 107,
+      "url": "https://github.com/ggbarcelos/Justina/issues/107",
+      "story": "US7",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T084"
+      ],
+      "scopeHash": "4998f02f4c6599be33157be7c96e83ba07682659fa983a5f9cf73759b75d7fb8",
+      "syncStatus": "verified",
+      "projectItemId": 278045279,
+      "issueId": "5953434626",
+      "parentIssueNumber": 10,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T097": {
+      "number": 109,
+      "url": "https://github.com/ggbarcelos/Justina/issues/109",
+      "story": "US8",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T089"
+      ],
+      "scopeHash": "c37d2ad3ef81c91c4f54f85368d0620311fb525c309d976ce5c4a2c7e48040d5",
+      "syncStatus": "verified",
+      "projectItemId": 278045327,
+      "issueId": "5953435185",
+      "parentIssueNumber": 11,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T098": {
+      "story": null,
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T001",
+        "001-T006",
+        "001-T007",
+        "001-T011",
+        "001-T013"
+      ],
+      "scopeHash": "a81d878326b1fe9eb17b39743278cd78751b5b2e484e2ec1e4993b2552df31a8",
+      "syncStatus": "verified",
+      "parentIssueNumber": 2,
+      "number": 110,
+      "url": "https://github.com/ggbarcelos/Justina/issues/110",
+      "issueId": "5961500130",
+      "projectItemId": 278585261,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Configurar Identity/EF-Npgsql no hospedeiro e persistir AppIdentityUser, AccountInvitation, AuthSession, BootstrapState e IdentityMessageDelivery em `src/Justina.Api/Infrastructure/Identity/IdentityEntities.cs`, `src/Justina.Api/Infrastructure/Identity/IdentityConfiguration.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`; e-mail normalizado único, vínculo administrativo opaco, propósito/revisão/consumo único do convite, sessão revogável e envelope cifrado. Integrar key ring protegido/persistente com propósitos distintos e parametrizar 8 h/5 tentativas/5 min/24 h/1 h, sem Supabase Auth nem dependência do AdminCore com tipos do host.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
+    },
+    "001-T099": {
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "45b41a3edbc4c2c273f5f523eb2af55e753eb90cff5e8ed627d92bc3a60b0843",
+      "syncStatus": "verified",
+      "parentIssueNumber": 3,
+      "number": 111,
+      "url": "https://github.com/ggbarcelos/Justina/issues/111",
+      "issueId": "5961508373",
+      "projectItemId": 278585809,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escrever testes xUnit de ativação/reemissão/consumo único e ciclo de credenciais em `tests/Justina.UnitTests/Access/AccountLifecycleRulesTests.cs`; cobrir por rota/verbo provisionamento, activation, activate, password-recovery/reset e auth/session em `tests/Justina.Api.IntegrationTests/Features/Access/IdentityEndpointsTests.cs`, incluindo CSRF pré-login, senha real correta/incorreta, invited/blocked, e-mail normalizado, público errado, token expirado/revogado/reutilizado, duas ativações concorrentes, lockout, enumeração e ausência de registro público. SMTP/reinício/replay são aprofundados em T105.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
+    },
+    "001-T100": {
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T099",
+        "001-T017",
+        "001-T018",
+        "001-T019",
+        "001-T020",
+        "001-T098"
+      ],
+      "scopeHash": "7bbb886ba4df67326310fb66c03813efaf4e18b7e9768325cd89b2bd8593871d",
+      "syncStatus": "verified",
+      "parentIssueNumber": 3,
+      "number": 112,
+      "url": "https://github.com/ggbarcelos/Justina/issues/112",
+      "issueId": "5961522004",
+      "projectItemId": 278586653,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar adaptador neutro do AdminCore com UserManager/SignInManager em `src/Justina.Api/Infrastructure/Identity/HostIdentityAdapter.cs` e handlers de conta invited, emissão/reemissão e ativação em `src/Justina.Api/Features/Access/ProvisionUserHandler.cs` e `src/Justina.Api/Features/Access/ActivateAccountHandler.cs`; expor activation/activate em `src/Justina.Api/Features/Access/AccountEndpoints.cs`. Token RNG de 32 bytes, digest SHA-256, validade de 24 h, reemissão revoga anterior, GET não consome e POST atômico define senha/confirma e-mail/ativa uma vez sem sessão. Administrador cria conta preexistente ao convite; não retornar token/senha nem conceder atendimento pelo link.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
+    },
+    "001-T101": {
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T099",
+        "001-T100"
+      ],
+      "scopeHash": "a7d9bc088c9cb022d81176f6dc787bf8b6c5af5e50d588030020a5ca1a07ce75",
+      "syncStatus": "verified",
+      "parentIssueNumber": 3,
+      "number": 113,
+      "url": "https://github.com/ggbarcelos/Justina/issues/113",
+      "issueId": "5961524658",
+      "projectItemId": 278586843,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar password-recovery/reset em `src/Justina.Api/Features/Access/PasswordRecoveryHandler.cs`, `src/Justina.Api/Features/Access/PasswordResetHandler.cs` e `src/Justina.Api/Features/Access/RecoveryEndpoints.cs`; usar token Identity com propósito/validade de 1 h, 202 neutro para e-mail inexistente/estado inelegível, CSRF/rate limit e falha genérica 400; consumo invalida stamp/sessões sem login automático ou criação de conta.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
+    },
+    "001-T102": {
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T099",
+        "001-T098",
+        "001-T011"
+      ],
+      "scopeHash": "adfd54e088b980d4a3fc26cd132fb32f6e2f04fdcc6ec92f553b7d0cc90dab21",
+      "syncStatus": "verified",
+      "parentIssueNumber": 3,
+      "number": 114,
+      "url": "https://github.com/ggbarcelos/Justina/issues/114",
+      "issueId": "5961534703",
+      "projectItemId": 278587536,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar SMTP MailKit/TLS e outbox de identidade em `src/Justina.Api/Infrastructure/Identity/SmtpIdentityMessageSender.cs` e `src/Justina.Api/Features/Access/DeliverIdentityMessageHandler.cs`, registrando worker em `src/Justina.Worker/Program.cs`; outbox genérica guarda referência, convite/reset vivem só em envelope Data Protection cifrado para repetir mesma mensagem, eliminado após aceitação SMTP/expiração. Registrar falha consultável sem token/URL/credencial nos logs e sem afirmar entrega final; usar Mailpit dev/test, nunca produção.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
+    },
+    "001-T103": {
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T100",
+        "001-T102"
+      ],
+      "scopeHash": "85e3ca7d1bf0d5583d30b7c38a4a3ab04e08a5633c30067fc2ced2a0fb2129a5",
+      "syncStatus": "verified",
+      "parentIssueNumber": 3,
+      "number": 115,
+      "url": "https://github.com/ggbarcelos/Justina/issues/115",
+      "issueId": "5961536086",
+      "projectItemId": 278587616,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar job explícito bootstrap-admin em `src/Justina.Api/Infrastructure/Identity/BootstrapAdminJob.cs` e `deploy/local/compose.yml`; após migrate, e-mail inicial secreto e marca única transacional impedem dois administradores sob concorrência. Sem rota/senha padrão/seed em startup; modo explícito de reenvio só rotaciona convite da mesma identidade invited da marca antes da primeira ativação, sem mudar e-mail/papel. Testar jobs concorrentes/reexecução/reenvio em `tests/Justina.Api.IntegrationTests/Features/Access/BootstrapAdminTests.cs`.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
+    },
+    "001-T104": {
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T008",
+        "001-T100",
+        "001-T101"
+      ],
+      "scopeHash": "66c4f090f0412fd5efd100c8e75a1fa3d102d44ddbac231f689676fe7d44052c",
+      "syncStatus": "verified",
+      "parentIssueNumber": 3,
+      "number": 116,
+      "url": "https://github.com/ggbarcelos/Justina/issues/116",
+      "issueId": "5961537333",
+      "projectItemId": 278587740,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Criar formulários online de login/ativação/recuperação/reset para contas provisionadas em `src/Justina.Dashboard.Client/Features/Access/` e `src/Justina.Partner.Client/Features/Access/`; obter/renovar CSRF, remover token da URL antes de telemetria e mantê-lo apenas em memória, sem sessão automática, cache ou cadastro público. Exibir mensagens neutras, erros acessíveis e origem/público corretos; coordenar logout/limpeza com T024.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
+    },
+    "001-T105": {
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T099",
+        "001-T100",
+        "001-T101",
+        "001-T102",
+        "001-T103",
+        "001-T104",
+        "001-T024"
+      ],
+      "scopeHash": "8d5237280eafd6c233f533ebe96dfb45b15261281bca35873da55ec8e48492d2",
+      "syncStatus": "verified",
+      "parentIssueNumber": 3,
+      "number": 117,
+      "url": "https://github.com/ggbarcelos/Justina/issues/117",
+      "issueId": "5961538589",
+      "projectItemId": 278587831,
+      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Validar ciclo completo com Identity, PostgreSQL e Mailpit reais em `tests/Justina.Api.IntegrationTests/Features/Access/IdentityLifecycleTests.cs` e `tests/Justina.Pwa.BrowserTests/Access/AccountLifecycleTests.cs`: capturar convite, falhar SMTP/repetir envelope, ativar uma vez, recuperar senha, bloquear/reduzir escopo na chamada seguinte, replay após logout/reset, expirar ticket sem sliding e reiniciar API/worker mantendo key ring/sessões/envelopes válidos. Executar AdminCore/host de referência com adaptadores próprios e registrar evidências em `specs/001-gestao-atendimento-juridico/quickstart.md`; não marcar US1 Done sem esses gates.",
+          "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        }
+      ]
+    },
+    "001-T106": {
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T035",
+        "001-T037"
+      ],
+      "scopeHash": "1a61cc300ad78b44e450ca54afc6ffe42e638f722f878fda0faa2cd7e6fd32d1",
+      "syncStatus": "verified",
+      "parentIssueNumber": 5,
+      "number": 118,
+      "url": "https://github.com/ggbarcelos/Justina/issues/118",
+      "issueId": "5961539816",
+      "projectItemId": 278587921,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T107": {
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T035",
+        "001-T106",
+        "001-T011"
+      ],
+      "scopeHash": "f0a19919c14ae83fa6ee58061be88d9c2589789126239a1e3490f4600c8e2739",
+      "syncStatus": "verified",
+      "parentIssueNumber": 5,
+      "number": 119,
+      "url": "https://github.com/ggbarcelos/Justina/issues/119",
+      "issueId": "5961541103",
+      "projectItemId": 278588012,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T108": {
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T035",
+        "001-T038",
+        "001-T107"
+      ],
+      "scopeHash": "b7816a9cc145af22d5529fe269df40045de9f9ec52f6d62b578d60fcaffea562",
+      "syncStatus": "verified",
+      "parentIssueNumber": 5,
+      "number": 120,
+      "url": "https://github.com/ggbarcelos/Justina/issues/120",
+      "issueId": "5961542697",
+      "projectItemId": 278588085,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T109": {
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T108"
+      ],
+      "scopeHash": "880787ae9d2e0bec209c700bb41d3b09b72b7d77a8a04ceb812b0a41390ffa02",
+      "syncStatus": "verified",
+      "parentIssueNumber": 5,
+      "number": 121,
+      "url": "https://github.com/ggbarcelos/Justina/issues/121",
+      "issueId": "5961549876",
+      "projectItemId": 278588554,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T110": {
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "f9811d48b8693ba36630eff795073e2356c7f90bac4afc8adb2dab93a04fa047",
+      "syncStatus": "verified",
+      "parentIssueNumber": 5,
+      "number": 122,
+      "url": "https://github.com/ggbarcelos/Justina/issues/122",
+      "issueId": "5961551344",
+      "projectItemId": 278588662,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T111": {
+      "story": "US3",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T039",
+        "001-T108",
+        "001-T109",
+        "001-T104"
+      ],
+      "scopeHash": "969a05dc71353d22bdda79bea85a5dc89e786eae41251dc70615cc765e64fb1d",
+      "syncStatus": "verified",
+      "parentIssueNumber": 5,
+      "number": 123,
+      "url": "https://github.com/ggbarcelos/Justina/issues/123",
+      "issueId": "5961552928",
+      "projectItemId": 278588747,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T112": {
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T012"
+      ],
+      "scopeHash": "0b4fb2ba0809c1eef52dafe16333948b67d66778dcd852578368f9be6f80f395",
+      "syncStatus": "verified",
+      "parentIssueNumber": 8,
+      "number": 124,
+      "url": "https://github.com/ggbarcelos/Justina/issues/124",
+      "issueId": "5961554407",
+      "projectItemId": 278588839,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T113": {
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T112",
+        "001-T006"
+      ],
+      "scopeHash": "6dd53456c1f05260f309264ce7514ed8ba05c4259a5c415bee823e420bcf4cee",
+      "syncStatus": "verified",
+      "parentIssueNumber": 8,
+      "number": 125,
+      "url": "https://github.com/ggbarcelos/Justina/issues/125",
+      "issueId": "5961565214",
+      "projectItemId": 278589683,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T114": {
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T112",
+        "001-T113",
+        "001-T008",
+        "001-T009"
+      ],
+      "scopeHash": "4594f07f5871233a6a0bc435126167d85bc6913217fa609ff1746040e44dab65",
+      "syncStatus": "verified",
+      "parentIssueNumber": 8,
+      "number": 126,
+      "url": "https://github.com/ggbarcelos/Justina/issues/126",
+      "issueId": "5961566762",
+      "projectItemId": 278589586,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T115": {
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T112",
+        "001-T001"
+      ],
+      "scopeHash": "895968ea12f2d73e08c073c0f2794a41ef429e2cb2f70ca0b5ac34fd85e863ab",
+      "syncStatus": "verified",
+      "parentIssueNumber": 8,
+      "number": 127,
+      "url": "https://github.com/ggbarcelos/Justina/issues/127",
+      "issueId": "5961567995",
+      "projectItemId": 278589664,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T116": {
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T063",
+        "001-T104",
+        "001-T114"
+      ],
+      "scopeHash": "c37fae155cb6a8c8eca0cba51dab6e292eac0baaeeab5ae85d2456b84d2f64b8",
+      "syncStatus": "verified",
+      "parentIssueNumber": 8,
+      "number": 128,
+      "url": "https://github.com/ggbarcelos/Justina/issues/128",
+      "issueId": "5961569526",
+      "projectItemId": 278589784,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T117": {
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T064",
+        "001-T104",
+        "001-T114"
+      ],
+      "scopeHash": "25be8a0820bb675f277d12a914bddc77e27a84adafb054fd8566feb1022457b3",
+      "syncStatus": "verified",
+      "parentIssueNumber": 8,
+      "number": 129,
+      "url": "https://github.com/ggbarcelos/Justina/issues/129",
+      "issueId": "5961570934",
+      "projectItemId": 278589999,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T118": {
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T116",
+        "001-T117",
+        "001-T092"
+      ],
+      "scopeHash": "1751067d465ecd336325026d48e44306a5d2b1e8d660773631121eb20a810906",
+      "syncStatus": "verified",
+      "parentIssueNumber": 8,
+      "number": 130,
+      "url": "https://github.com/ggbarcelos/Justina/issues/130",
+      "issueId": "5961572302",
+      "projectItemId": 278590016,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T119": {
+      "story": "US9",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T092",
+        "001-T118"
+      ],
+      "scopeHash": "a7e9d405f7eb7ae370c3b699383b5a4a2f2f7b9e09dedcab549547ac5c424f94",
+      "syncStatus": "verified",
+      "parentIssueNumber": 8,
+      "number": 131,
+      "url": "https://github.com/ggbarcelos/Justina/issues/131",
+      "issueId": "5961573821",
+      "projectItemId": 278590122,
+      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+    },
+    "001-T120": {
+      "story": "US1",
+      "semanticState": "todo",
+      "issueState": "open",
+      "stateReason": null,
+      "projectStatus": "Todo",
+      "sprintIterationId": null,
+      "dependencies": [
+        "001-T025",
+        "001-T105"
+      ],
+      "scopeHash": "c15160ac807c7b598c5bbc90b4b9cd691e552382c4a14d80362463a9dac61d63",
+      "syncStatus": "verified",
+      "parentIssueNumber": 3,
+      "number": 132,
+      "url": "https://github.com/ggbarcelos/Justina/issues/132",
+      "issueId": "5964513443",
+      "projectItemId": 278774991,
+      "lastVerifiedAt": "2026-10-21T17:15:44Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Conduzir e registrar sessões de homologação de usabilidade para SC-014/SC-015 conforme `specs/001-gestao-atendimento-juridico/quickstart.md`; definir e registrar previamente a amostra e os perfis participantes de cada critério; por sessão, registrar identificador não nominativo, papel, dispositivo/navegador, versão da interface, início/fim, sucesso/falha, ajuda recebida e motivo. Calcular numerador, denominador e percentual por critério. Para SC-014, sucesso exige cadastrar um parceiro PJ e dois contatos com nível em até 8 minutos em pelo menos 90% das sessões; para SC-015, exige configurar/editar nível, recursos e menus em até 2 minutos, sem ajuda externa, em pelo menos 90% das sessões. Verificar separadamente os casos de segurança de 100%; sem amostra, protocolo ou resultado completo, manter o gate não verificado.",
+          "reason": "Amostragem mínima e cálculo dos critérios de usabilidade refinados com aprovação do usuário."
+        }
+      ]
     }
+  },
+  "reconciliation": {
+    "date": "2026-10-21",
+    "status": "verified",
+    "activeTaskCount": 116,
+    "canceledTaskCount": 4,
+    "newTaskCount": 23,
+    "activeCountsByStory": {
+      "shared": 19,
+      "US1": 20,
+      "US2": 6,
+      "US3": 13,
+      "US4": 9,
+      "US5": 8,
+      "US9": 17,
+      "US6": 8,
+      "US7": 10,
+      "US8": 6
+    },
+    "canceledTasks": [
+      "001-T027",
+      "001-T030",
+      "001-T031",
+      "001-T040"
+    ],
+    "newTaskIds": [
+      "001-T098",
+      "001-T099",
+      "001-T100",
+      "001-T101",
+      "001-T102",
+      "001-T103",
+      "001-T104",
+      "001-T105",
+      "001-T106",
+      "001-T107",
+      "001-T108",
+      "001-T109",
+      "001-T110",
+      "001-T111",
+      "001-T112",
+      "001-T113",
+      "001-T114",
+      "001-T115",
+      "001-T116",
+      "001-T117",
+      "001-T118",
+      "001-T119",
+      "001-T120"
+    ],
+    "existingSprintAssignmentsPreserved": false,
+    "newTasksScheduled": false,
+    "sprintCapacity": "pendente; estimativas e velocity não disponíveis. Sprint 01 mantém 10 tarefas; nenhuma tarefa do Product Backlog recebe sprint futura antes da estimativa de capacidade.",
+    "source": "tasks.md",
+    "verification": {
+      "checklist": "valid; checkbox/unique ID/story label/path",
+      "dependencyGraph": "acyclic; T019 depends on T098; T120 depends on T025/T105 and precedes T094; no canceled references; T092 precedes notification consumers",
+      "remoteReadback": "GitHub Project Product Development #5 verificado por paginação completa (3 páginas, 131 itens): 10 itens permanecem na Sprint 01 (T001–T004, T006–T007, T010–T011, T013 e T016); US1 #3 e T005, T008–T009, T012, T014–T015 e T017–T025 estão sem Sprint.",
+      "projectRepositoryLink": "verified; ggbarcelos/Justina via github-project-link MCP",
+      "sprintCalendar": "iteration 9dffaa26; 2026-10-26 through 2026-11-08, unchanged",
+      "hooks": "no extensions.yml; no hooks registered",
+      "functionalValidation": "not executed; planning reconciliation only"
+    },
+    "verifiedAt": "2026-10-21T16:57:23Z",
+    "existingIssuesReused": 108,
+    "newIssuesCreated": 23,
+    "projectItemCount": 131,
+    "sprintItemCount": 10,
+    "history": "Histórico: a reconciliação anterior preservou IDs, URLs e relações, atualizou US1 #3 com SC-014/SC-015 e incluiu T120 no Product Backlog. Nesta revisão de 2026-10-21, a dependência sem capacidade estimada levou ao retorno de US1 #3 e 15 tarefas à Product Backlog; a Sprint 01 mantém 10 tarefas e o mesmo calendário/iteração. Nenhuma sprint futura foi atribuída. Não houve implementação nem validação funcional.",
+    "sprintAssignmentsReplanned": true
   }
 }
