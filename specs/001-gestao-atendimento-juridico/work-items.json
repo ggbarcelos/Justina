@@ -19,7 +19,8 @@
   "userStories": {
     "US1": {
       "number": 3,
-      "url": "https://github.com/ggbarcelos/Justina/issues/3"
+      "url": "https://github.com/ggbarcelos/Justina/issues/3",
+      "sprintIterationId": null
     },
     "US2": {
       "number": 4,
@@ -149,7 +150,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T004",
         "001-T012"
@@ -215,7 +216,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T098",
         "001-T013"
@@ -247,7 +248,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T008"
       ],
@@ -325,7 +326,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T007",
         "001-T008",
@@ -381,7 +382,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T012"
       ],
@@ -407,7 +408,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T012"
       ],
@@ -452,7 +453,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T014"
       ],
@@ -483,7 +484,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T017"
       ],
@@ -509,7 +510,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T006",
         "001-T017",
@@ -542,7 +543,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T018",
         "001-T019"
@@ -574,7 +575,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T015",
         "001-T020",
@@ -607,7 +608,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T014",
         "001-T015",
@@ -628,7 +629,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T021",
         "001-T022"
@@ -655,7 +656,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T008",
         "001-T021"
@@ -687,7 +688,7 @@
       "issueState": "open",
       "stateReason": null,
       "projectStatus": "Todo",
-      "sprintIterationId": "9dffaa26",
+      "sprintIterationId": null,
       "dependencies": [
         "001-T016",
         "001-T023",
@@ -2293,7 +2294,7 @@
         "001-T119",
         "001-T120"
       ],
-      "scopeHash": "cebd7a660ee49790fc4faa2ebc2fc5ec8e3f6ae96e61fb4b2f0167d44c92dd80",
+      "scopeHash": "80c678d6e6bdf18ea5266e8a36819a27282d43293513e1842888ae96c1ed4f34",
       "syncStatus": "verified",
       "projectItemId": 277873958,
       "scopeHistory": [
@@ -2306,11 +2307,16 @@
           "date": "2026-10-21",
           "previousScope": "Executar e registrar os cenários de `quickstart.md` da entrega inicial, inclusive gates externos, SC-001–SC-006 e SC-010–SC-013, ciclo de versões/desativação de modelos, publicação explícita de lista e confirmação/retomada idempotente do pré-contrato; para SC-013, registrar por fluxo essencial e público o teste com teclado e leitor de tela, dispositivo/navegador, resultado e impedimentos; registrar protocolos de piloto de SC-001 e SC-006 com participantes, tempos e evidência individual de sucesso/falha; medir latência dos fluxos principais, tamanho do download inicial de cada PWA e tempo de instalação, com ambiente, dispositivo, navegador e método de medição, sem antecipar SLOs numéricos, em `specs/001-gestao-atendimento-juridico/quickstart.md`.",
           "reason": "Incluídos SC-014/SC-015, piloto T120 e sua dependência no gate inicial T094."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Executar e registrar os cenários de `quickstart.md` da entrega inicial, inclusive gates externos, SC-001–SC-006 e SC-010–SC-015, ciclo de versões/desativação de modelos, publicação explícita de lista e confirmação/retomada idempotente do pré-contrato; para SC-013, registrar por fluxo essencial e público o teste com teclado e leitor de tela, dispositivo/navegador, resultado e impedimentos; registrar protocolos de piloto de SC-001, SC-006, SC-014 e SC-015 com participantes, tempos e evidência individual de sucesso/falha; medir latência dos fluxos principais, tamanho do download inicial de cada PWA e tempo de instalação, com ambiente, dispositivo, navegador e método de medição, sem antecipar SLOs numéricos, em `specs/001-gestao-atendimento-juridico/quickstart.md`. Exigir T105, T110, T119 e T120: identidade real, prova entre duas instâncias, gate push físico nas duas origens e homologação de usabilidade dos novos critérios. Ausência de gate externo mantém não verificado; confirmar ausência de cliente final autenticado e parceiro/autoria em todos os registros.",
+          "reason": "Amostragem mínima e cálculo dos critérios de usabilidade refinados com aprovação do usuário."
         }
       ],
       "issueId": "5950756783",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T16:35:34Z"
+      "lastVerifiedAt": "2026-10-21T17:15:44Z"
     },
     "001-T095": {
       "number": 108,
@@ -2324,12 +2330,19 @@
       "dependencies": [
         "001-T075"
       ],
-      "scopeHash": "93a81fa088d8279176ef63cb39dd35dd3f822fe70f310a0f19af6bb66cbdeea9",
+      "scopeHash": "e01ceaa009850374926e9334440c185d11b3a3db32fc3b2f0c50d70b23ec402f",
       "syncStatus": "verified",
       "projectItemId": 278045296,
       "issueId": "5953434950",
       "parentIssueNumber": 9,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T17:15:44Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Executar e registrar os cenários de `quickstart.md` da evolução 1, incluindo SC-007 e piloto supervisionado de SC-009 com cópia de teste do parecer aprovado, participantes, tempos e evidência individual de sucesso/falha, sem liberar apresentação ao cliente no produto, em `specs/001-gestao-atendimento-juridico/quickstart.md`.",
+          "reason": "Amostragem mínima e cálculo dos critérios de usabilidade refinados com aprovação do usuário."
+        }
+      ]
     },
     "001-T096": {
       "number": 107,
@@ -2895,14 +2908,21 @@
         "001-T025",
         "001-T105"
       ],
-      "scopeHash": "aa04a8970f9c8ca9aa3ebb724cdb0fa8021d7d8af08efa6431adac6527f80935",
+      "scopeHash": "c15160ac807c7b598c5bbc90b4b9cd691e552382c4a14d80362463a9dac61d63",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 132,
       "url": "https://github.com/ggbarcelos/Justina/issues/132",
       "issueId": "5964513443",
       "projectItemId": 278774991,
-      "lastVerifiedAt": "2026-10-21T16:35:34Z"
+      "lastVerifiedAt": "2026-10-21T17:15:44Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Conduzir e registrar sessões de homologação de usabilidade para SC-014/SC-015 conforme `specs/001-gestao-atendimento-juridico/quickstart.md`; definir e registrar previamente a amostra e os perfis participantes de cada critério; por sessão, registrar identificador não nominativo, papel, dispositivo/navegador, versão da interface, início/fim, sucesso/falha, ajuda recebida e motivo. Calcular numerador, denominador e percentual por critério. Para SC-014, sucesso exige cadastrar um parceiro PJ e dois contatos com nível em até 8 minutos em pelo menos 90% das sessões; para SC-015, exige configurar/editar nível, recursos e menus em até 2 minutos, sem ajuda externa, em pelo menos 90% das sessões. Verificar separadamente os casos de segurança de 100%; sem amostra, protocolo ou resultado completo, manter o gate não verificado.",
+          "reason": "Amostragem mínima e cálculo dos critérios de usabilidade refinados com aprovação do usuário."
+        }
+      ]
     }
   },
   "reconciliation": {
@@ -2954,24 +2974,25 @@
       "001-T119",
       "001-T120"
     ],
-    "existingSprintAssignmentsPreserved": true,
+    "existingSprintAssignmentsPreserved": false,
     "newTasksScheduled": false,
-    "sprintCapacity": "pendente; autenticação de parceiro por código e-mail (T099–T105) e homologação de SC-014/SC-015 (T120) permanecem no backlog até replanejar capacidade",
+    "sprintCapacity": "pendente; estimativas e velocity não disponíveis. Sprint 01 mantém 10 tarefas; nenhuma tarefa do Product Backlog recebe sprint futura antes da estimativa de capacidade.",
     "source": "tasks.md",
     "verification": {
       "checklist": "valid; checkbox/unique ID/story label/path",
       "dependencyGraph": "acyclic; T019 depends on T098; T120 depends on T025/T105 and precedes T094; no canceled references; T092 precedes notification consumers",
-      "remoteReadback": "Reconciliação anterior preservada; nesta execução US1 #3 recebeu os critérios SC-014/SC-015 e contagem de 20 tarefas; T094/#105 atualizado com esses gates, dependência T120 e título; T120/#132 criado e anexado à US1 #3, incluído no Project Product Development e conferido em Todo/sem Sprint; paginação completa de 131 itens.",
+      "remoteReadback": "GitHub Project Product Development #5 verificado por paginação completa (3 páginas, 131 itens): 10 itens permanecem na Sprint 01 (T001–T004, T006–T007, T010–T011, T013 e T016); US1 #3 e T005, T008–T009, T012, T014–T015 e T017–T025 estão sem Sprint.",
       "projectRepositoryLink": "verified; ggbarcelos/Justina via github-project-link MCP",
       "sprintCalendar": "iteration 9dffaa26; 2026-10-26 through 2026-11-08, unchanged",
       "hooks": "no extensions.yml; no hooks registered",
       "functionalValidation": "not executed; planning reconciliation only"
     },
-    "verifiedAt": "2026-10-21T16:35:34Z",
+    "verifiedAt": "2026-10-21T16:57:23Z",
     "existingIssuesReused": 108,
     "newIssuesCreated": 23,
     "projectItemCount": 131,
-    "sprintItemCount": 26,
-    "history": "IDs, URLs, relações e alocações existentes preservados. US1 #3 atualizado com os critérios SC-014/SC-015 e T094 com os gates e dependência T120. T120 criado como tarefa aberta/Todo, filho de US1 #3 e no Product Backlog sem sprint. Nenhuma implementação ou validação funcional foi executada."
+    "sprintItemCount": 10,
+    "history": "Histórico: a reconciliação anterior preservou IDs, URLs e relações, atualizou US1 #3 com SC-014/SC-015 e incluiu T120 no Product Backlog. Nesta revisão de 2026-10-21, a dependência sem capacidade estimada levou ao retorno de US1 #3 e 15 tarefas à Product Backlog; a Sprint 01 mantém 10 tarefas e o mesmo calendário/iteração. Nenhuma sprint futura foi atribuída. Não houve implementação nem validação funcional.",
+    "sprintAssignmentsReplanned": true
   }
 }
