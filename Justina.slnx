@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Justina.Api/Justina.Api.csproj" />
+    <Project Path="src/Justina.Worker/Justina.Worker.csproj" />
+    <Project Path="src/Justina.AdminCore/Justina.AdminCore.csproj" />
+    <Project Path="src/Justina.Ui.Shared/Justina.Ui.Shared.csproj" />
+    <Project Path="src/Justina.AdminCore.ReferenceHost/Justina.AdminCore.ReferenceHost.csproj" />
+    <Project Path="src/Justina.Dashboard.Client/Justina.Dashboard.Client.csproj" />
+    <Project Path="src/Justina.Partner.Client/Justina.Partner.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Justina.UnitTests/Justina.UnitTests.csproj" />
+    <Project Path="tests/Justina.Api.IntegrationTests/Justina.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Justina.AdminCore.ReferenceHostTests/Justina.AdminCore.ReferenceHostTests.csproj" />
+    <Project Path="tests/Justina.Pwa.BrowserTests/Justina.Pwa.BrowserTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,155 @@
+@page "/"
+@inject IReferenceCatalogStore CatalogStore
+@inject ILogger<App> Logger
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Host de referência — Justina</title>
+    <link rel="stylesheet" href="/css/reference-host.css" />
+    <HeadOutlet />
+</head>
+<body>
+    <div class="site-shell">
+        <header class="masthead">
+            <a class="brand" href="/" aria-label="Host de referência Justina, página inicial">
+                <span class="brand-mark" aria-hidden="true">J</span>
+                <span>Justina <span class="brand-divider">/</span> Referência</span>
+            </a>
+            <p>Um segundo host, com catálogo, dados e aparência próprios.</p>
+        </header>
+
+        <main id="main-content">
+            @if (_loadError is not null)
+            {
+                <section class="state-message state-error" role="alert">
+                    <h1>O catálogo não pôde ser carregado</h1>
+                    <p>@_loadError</p>
+                </section>
+            }
+            else if (_catalog is null)
+            {
+                <p class="state-message" role="status">Carregando o catálogo de referência…</p>
+            }
+            else
+            {
+                <section class="intro" aria-labelledby="page-title">
+                    <div>
+                        <p class="context-label">Ambiente independente</p>
+                        <h1 id="page-title">Administração em um host independente</h1>
+                        <p class="intro-copy">
+                            Este catálogo é fornecido pelo hospedeiro. Os componentes compartilhados recebem
+                            sua identidade visual sem levar regras de negócio para a interface.
+                        </p>
+                    </div>
+                    <dl class="host-facts" aria-label="Identidade deste host">
+                        <div>
+                            <dt>Host</dt>
+                            <dd><code>@_catalog.HostKey</code></dd>
+                        </div>
+                        <div>
+                            <dt>Versão do contrato</dt>
+                            <dd><code>@_catalog.SchemaVersion</code></dd>
+                        </div>
+                    </dl>
+                </section>
+
+                <section class="catalog-section" aria-labelledby="catalog-title">
+                    <div class="section-heading">
+                        <div>
+                            <h2 id="catalog-title">Catálogo de recursos</h2>
+                            <p>Módulos, ações e menus pertencem a este host.</p>
+                        </div>
+                        <span class="catalog-count">@_catalog.Modules.Count módulo(s)</span>
+                    </div>
+
+                    @if (_catalog.Modules.Count == 0)
+                    {
+                        <p class="empty-state">Nenhum módulo foi configurado para este host.</p>
+                    }
+                    else
+                    {
+                        <ul class="module-list">
+                            @foreach (var module in _catalog.Modules)
+                            {
+                                <li @key="module.Key" class="module-row">
+                                    <div class="module-identity">
+                                        <h3>@module.Label</h3>
+                                        <code>@module.Key</code>
+                                    </div>
+                                    <ul class="resource-list" aria-label="Recursos de @module.Label">
+                                        @foreach (var resource in module.Resources)
+                                        {
+                                            <li @key="resource.Key">
+                                                <span>@resource.Label</span>
+                                                <code>@resource.Key</code>
+                                            </li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    <div class="catalog-vocabulary">
+                        <div>
+                            <h3>Ações disponíveis</h3>
+                            <ul>
+                                @foreach (var action in _catalog.Actions)
+                                {
+                                    <li @key="action.Key"><span>@action.Label</span><code>@action.Key</code></li>
+                                }
+                            </ul>
+                        </div>
+                        <div>
+                            <h3>Menus do host</h3>
+                            <ul>
+                                @foreach (var menu in _catalog.Menus)
+                                {
+                                    <li @key="menu.Key"><span>@menu.Label</span><code>@menu.Key</code></li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="shared-section" aria-labelledby="shared-title">
+                    <div>
+                        <h2 id="shared-title">Componente da biblioteca compartilhada</h2>
+                        <p>Esta área recebe a interface administrativa portátil quando ela for implementada.</p>
+                    </div>
+                    <div class="shared-surface">
+                        <Component1 />
+                    </div>
+                </section>
+            }
+        </main>
+
+        <footer class="site-footer">
+            <span>@(_catalog?.HostName ?? "Justina · Host de referência")</span>
+            <span>Dados e tokens visuais locais ao host</span>
+        </footer>
+    </div>
+</body>
+</html>
+
+@code {
+    private ReferenceCatalog? _catalog;
+    private string? _loadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _catalog = await CatalogStore.ReadAsync();
+        }
+        catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException)
+        {
+            Logger.LogError(exception, "Unable to load the reference host catalog.");
+            _loadError = "Confira o arquivo local do catálogo e reinicie o host.";
+        }
+    }
+}

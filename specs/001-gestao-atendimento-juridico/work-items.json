@@ -60,10 +60,10 @@
       "number": 12,
       "url": "https://github.com/ggbarcelos/Justina/issues/12",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [],
       "scopeHash": "ea2279b8e42b37c7114fa2f70c91afe7cb0227702f21c34a18b630bbc09740b2",
@@ -78,16 +78,16 @@
       ],
       "issueId": "5950728700",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:13:50Z"
     },
     "001-T002": {
       "number": 13,
       "url": "https://github.com/ggbarcelos/Justina/issues/13",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T001"
@@ -97,16 +97,16 @@
       "projectItemId": 277873525,
       "issueId": "5950729024",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:13:50Z"
     },
     "001-T003": {
       "number": 14,
       "url": "https://github.com/ggbarcelos/Justina/issues/14",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [],
       "scopeHash": "dedd4955d9fc74eb8ad687c89367c956fbd489f01a088614546cfa77cec8c9ae",
@@ -114,16 +114,16 @@
       "projectItemId": 277873535,
       "issueId": "5950729265",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:13:50Z"
     },
     "001-T004": {
       "number": 15,
       "url": "https://github.com/ggbarcelos/Justina/issues/15",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T002"
@@ -140,7 +140,7 @@
       ],
       "issueId": "5950729543",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:30:10Z"
     },
     "001-T005": {
       "number": 16,
@@ -173,10 +173,10 @@
       "number": 17,
       "url": "https://github.com/ggbarcelos/Justina/issues/17",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T002",
@@ -187,16 +187,16 @@
       "projectItemId": 277873551,
       "issueId": "5950729938",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:39:34Z"
     },
     "001-T007": {
       "number": 18,
       "url": "https://github.com/ggbarcelos/Justina/issues/18",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T002"
@@ -206,7 +206,7 @@
       "projectItemId": 277873557,
       "issueId": "5950730126",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:26:16Z"
     },
     "001-T008": {
       "number": 19,
@@ -270,10 +270,10 @@
       "number": 21,
       "url": "https://github.com/ggbarcelos/Justina/issues/21",
       "story": null,
-      "semanticState": "todo",
+      "semanticState": "in-progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T006"
@@ -290,16 +290,16 @@
       ],
       "issueId": "5950730819",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:44:52Z"
     },
     "001-T011": {
       "number": 22,
       "url": "https://github.com/ggbarcelos/Justina/issues/22",
       "story": null,
-      "semanticState": "todo",
+      "semanticState": "in-progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T006"
@@ -316,7 +316,7 @@
       ],
       "issueId": "5950731043",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:44:55Z"
     },
     "001-T012": {
       "number": 23,
@@ -352,10 +352,10 @@
       "number": 24,
       "url": "https://github.com/ggbarcelos/Justina/issues/24",
       "story": null,
-      "semanticState": "todo",
+      "semanticState": "in-progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T004"
@@ -372,7 +372,7 @@
       ],
       "issueId": "5950731616",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T18:44:58Z"
     },
     "001-T014": {
       "number": 25,
@@ -430,10 +430,10 @@
       "number": 27,
       "url": "https://github.com/ggbarcelos/Justina/issues/27",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T002"
@@ -443,7 +443,7 @@
       "projectItemId": 277873521,
       "issueId": "5950732358",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T19:07:25Z"
     },
     "001-T017": {
       "number": 28,
