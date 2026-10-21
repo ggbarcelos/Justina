@@ -2246,7 +2246,7 @@
         "001-T103",
         "001-T115"
       ],
-      "scopeHash": "6087338031404f70af283a73b2d73469d5168705d3c41f76c1830575bbb8b719",
+      "scopeHash": "2a640f3c52c0b4600f580493ae47dd72811524b4368ddcde63263df5dee3ba4a",
       "syncStatus": "verified",
       "projectItemId": 277873954,
       "scopeHistory": [
@@ -2254,11 +2254,16 @@
           "date": "2026-10-21",
           "previousScope": "Configurar imagens imutáveis de API e worker e Compose remoto de API, worker, duas PWAs e proxy; criar job de provisionamento e verificar buckets privados e políticas `default deny` por ambiente antes de liberar tráfego; documentar migração, backup e rollback e validar restauração de banco e Storage antes da produção em `deploy/remote/compose.yml`, `deploy/remote/provision-storage.sh` e `deploy/remote/README.md`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Configurar imagens imutáveis de API e worker e Compose remoto de API, worker, duas PWAs e proxy; criar job de provisionamento e verificar buckets privados e políticas `default deny` por ambiente antes de liberar tráfego; documentar migração, backup e rollback e validar restauração de banco e Storage antes da produção em `deploy/remote/compose.yml`, `deploy/remote/provision-storage.sh` e `deploy/remote/README.md`. Incluir bootstrap-admin, key ring persistente/protegido e backup/restauração, SMTP TLS e VAPID separados por origem/ambiente, política de saída push e segredos fora de imagem/PWA; testar réplicas e proxy confiável sem Mailpit remoto.",
+          "reason": "Gate de produção refinado para exigir SLOs numéricos aprovados, método, ambiente e responsável pela aprovação."
         }
       ],
       "issueId": "5950756481",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T17:38:57Z"
     },
     "001-T094": {
       "number": 105,
@@ -2294,7 +2299,7 @@
         "001-T119",
         "001-T120"
       ],
-      "scopeHash": "80c678d6e6bdf18ea5266e8a36819a27282d43293513e1842888ae96c1ed4f34",
+      "scopeHash": "ce7e6c3fd81620712427cb9614f138994694f38b1628c6b9106b5a7cb82d527c",
       "syncStatus": "verified",
       "projectItemId": 277873958,
       "scopeHistory": [
@@ -2312,11 +2317,16 @@
           "date": "2026-10-21",
           "previousScope": "Executar e registrar os cenários de `quickstart.md` da entrega inicial, inclusive gates externos, SC-001–SC-006 e SC-010–SC-015, ciclo de versões/desativação de modelos, publicação explícita de lista e confirmação/retomada idempotente do pré-contrato; para SC-013, registrar por fluxo essencial e público o teste com teclado e leitor de tela, dispositivo/navegador, resultado e impedimentos; registrar protocolos de piloto de SC-001, SC-006, SC-014 e SC-015 com participantes, tempos e evidência individual de sucesso/falha; medir latência dos fluxos principais, tamanho do download inicial de cada PWA e tempo de instalação, com ambiente, dispositivo, navegador e método de medição, sem antecipar SLOs numéricos, em `specs/001-gestao-atendimento-juridico/quickstart.md`. Exigir T105, T110, T119 e T120: identidade real, prova entre duas instâncias, gate push físico nas duas origens e homologação de usabilidade dos novos critérios. Ausência de gate externo mantém não verificado; confirmar ausência de cliente final autenticado e parceiro/autoria em todos os registros.",
           "reason": "Amostragem mínima e cálculo dos critérios de usabilidade refinados com aprovação do usuário."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Executar e registrar os cenários de `quickstart.md` da entrega inicial, inclusive gates externos, SC-001–SC-006 e SC-010–SC-015, ciclo de versões/desativação de modelos, publicação explícita de lista e confirmação/retomada idempotente do pré-contrato; para SC-013, registrar por fluxo essencial e público o teste com teclado e leitor de tela, dispositivo/navegador, resultado e impedimentos; registrar protocolos de piloto de SC-001, SC-006, SC-014 e SC-015 conforme a regra de amostragem de `spec.md`: SC-001 com ao menos 10 duplas distintas; SC-006 com ao menos 10 parceiros e 10 usuários comerciais internos, exigindo pelo menos 9/10 sucessos em cada grupo; SC-014 com ao menos 10 administradores e SC-015 com ao menos 10 integrantes internos, conforme T120. Registrar amostra prevista e realizada, perfil, tempo, evidência individual não nominativa, numerador, denominador e percentual; para N acima do mínimo, exigir `ceil(0,90 × N)` sucessos no perfil/critério. Manter o gate não verificado sem a amostra mínima, dados completos ou execução dos casos de segurança a 100%; medir latência dos fluxos principais, tamanho do download inicial de cada PWA e tempo de instalação, com ambiente, dispositivo, navegador e método de medição, sem antecipar SLOs numéricos, em `specs/001-gestao-atendimento-juridico/quickstart.md`. Exigir T105, T110, T119 e T120: identidade real, prova entre duas instâncias, gate push físico nas duas origens e homologação de usabilidade dos novos critérios. Ausência de gate externo mantém não verificado; confirmar ausência de cliente final autenticado e parceiro/autoria em todos os registros.",
+          "reason": "Gate de SC-004 agora exige evidência formal das decisões sobre papéis de autorização e tratamento de processamentos e artefatos após revogação; medições de desempenho são baselines sem limiar próprio."
         }
       ],
       "issueId": "5950756783",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T17:15:44Z"
+      "lastVerifiedAt": "2026-10-21T17:38:57Z"
     },
     "001-T095": {
       "number": 108,
