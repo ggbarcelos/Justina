@@ -41,7 +41,7 @@ Implementar por etapas um sistema web em .NET 11, Minimal API, EF Core e Postgre
 
 | Fase | Capacidades e prova de aceite | Dependências |
 | --- | --- | --- |
-| Inicial | US1–US5, US9; FR-001–FR-030, FR-043–FR-050; SC-001–SC-006, SC-010–SC-013. Pré-contrato apenas **gerado**; documento apenas **recebido/pendente** | Acessos, templates/listas aprovados, calendário Microsoft 365 autorizado; transcrição somente se política, permissão, produção do artefato e autorização de uso permitirem, com ata manual nos demais casos; papéis de autorização e destino de artefatos derivados após revogação aprovados antes da geração automática; IA configurada, Supabase e Docker |
+| Inicial | US1–US5, US9; FR-001–FR-030, FR-043–FR-050, FR-051–FR-054; SC-001–SC-006, SC-010–SC-015. Pré-contrato apenas **gerado**; documento apenas **recebido/pendente** | Acessos, templates/listas aprovados, calendário Microsoft 365 autorizado; transcrição somente se política, permissão, produção do artefato e autorização de uso permitirem, com ata manual nos demais casos; papéis de autorização e destino de artefatos derivados após revogação aprovados antes da geração automática; IA configurada, Supabase e Docker |
 | Evolução 1 | US6; FR-031–FR-034; SC-007/SC-009. Suficiência, extração e parecer aprovado | Dados/documentos da inicial; critérios jurídicos e modelos aprovados |
 | Evolução 2 | US7; FR-035–FR-040; SC-008. Proposta, contrato final, Clicksign e abertura do caso | Parecer aprovado da evolução 1; signatários e completude definidos |
 | Evolução 3 | US8; FR-041–FR-042. Execução e indicadores | Caso aberto da evolução 2; processos financeiro/controladoria definidos |
@@ -77,7 +77,7 @@ deploy/
 
 - Fase 0 revisada com fontes primárias Microsoft, PostgreSQL, Web Push e repositórios dos adaptadores em [research.md](research.md): identidade, coordenação de agenda e notificações, além das decisões preservadas de PWA e Supabase.
 - Fase 1 concluída em [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md) e [architecture.md](architecture.md).
-- Fase 2 reconciliada por `$speckit-tasks`: [tasks.md](tasks.md) contém 115 tarefas ativas, quatro cancelamentos históricos e 22 novos IDs T098–T119. A Sprint 01 conserva US1/T001–T025 e a mesma iteração; complementos de identidade ficam no backlog e bloqueiam o aceite de US1 até implementação e replanejamento de capacidade. A rastreabilidade está em [work-items.json](work-items.json).
+- Fase 2 reconciliada por `$speckit-tasks`: [tasks.md](tasks.md) contém 116 tarefas ativas, quatro cancelamentos históricos e 23 novos IDs T098–T120. A Sprint 01 conserva US1/T001–T025 e a mesma iteração; complementos de identidade e homologação de usabilidade ficam no backlog e bloqueiam o aceite de US1 até execução e replanejamento de capacidade. A rastreabilidade está em [work-items.json](work-items.json).
 
 ## Riscos, dependências e esclarecimentos necessários
 
@@ -92,7 +92,7 @@ deploy/
 
 | Evidência | Critérios relacionados | Artefato de desenho |
 | --- | --- | --- |
-| Administração e segregação | US1, FR-001–FR-008, SC-005; autorização por ação de IA e UI no host de referência | architecture.md; contracts/access.md; quickstart.md |
+| Administração e segregação | US1, FR-001–FR-008, FR-051–FR-054, SC-005, SC-014/SC-015; autorização por ação de IA e UI no host de referência | architecture.md; contracts/access.md; quickstart.md |
 | Lead/agendamento | US2–US3, FR-009–FR-016, SC-001–SC-003 | data-model.md; contracts/initial-api.md |
 | Ata e pré-contrato | US4, FR-017–FR-023, SC-004 | architecture.md; contracts/initial-api.md |
 | Documentos/pendências | US5, FR-024–FR-030, SC-006 | data-model.md; contracts/initial-api.md |
@@ -111,10 +111,10 @@ deploy/
 
 | Recorte existente | Resultado em tasks |
 | --- | --- |
-| T001–T025 / US1 | Escopo atualizado para cadastro PF/PJ, contatos múltiplos, nível reutilizável e ajustes individuais com prévia, autorização por ação/recurso e menus independentes. T098–T105 separam senha interna de código parceiro por e-mail, cobrem OTP de dez minutos, SMTP/Mailpit, sessão revogável e bootstrap interno; Sprint 01 e UI de referência preservadas |
+| T001–T025 / US1 | Escopo atualizado para cadastro PF/PJ, contatos múltiplos, nível reutilizável e ajustes individuais com prévia, autorização por ação/recurso e menus independentes. T098–T105 separam senha interna de código parceiro por e-mail, cobrem OTP de dez minutos, SMTP/Mailpit, sessão revogável e bootstrap interno; T120 homologa SC-014/SC-015 após T025/T105. Sprint 01 e UI de referência preservadas |
 | T026–T034 / US2 | Parceiro obrigatório e autoria distintos detalhados; T027/T030/T031 canceladas, com IDs e issues preservados e sem conclusão fictícia |
 | T035–T042 / US3 | T106–T111 detalham reserva/operação, locks, consulta por ID, teste simultâneo e painel parceiro; T040 cancelada como página do cliente final |
 | T060–T068 / US9 e T092 | T112–T119 cobrem permissão/inscrição/recebimento/clique nas duas origens, logout e falhas; T092 movida para infraestrutura anterior ao aceite dos avisos, sem depender da conclusão de US2–US5/US9 |
 | T076–T084 / US7 | Resposta externa registrada por usuário autenticado, com autoria/momento/versão; T079/T084 conservam IDs e caso de uso, com painéis autorizados e sem página do cliente final |
 
-A reconciliação consultou issues em todos os estados e preserva IDs, vínculos e sprint existentes. T027/T030/T031/T040 saem da lista executável e ficam no histórico como canceladas, nunca concluídas. T014–T025 cobrem parceiro PF/PJ, contatos, configuração simples de acesso, prévia e autorização; T098–T105 distinguem autenticação interna por senha do OTP dos parceiros e validam o ciclo completo. T106–T111 detalham coordenação de agenda; T112–T119, inscrições e ciclo push. T092 antecede avisos/aceite de US2–US5, sem depender da conclusão dessas histórias ou de US9. Nenhum item novo recebeu sprint. Não houve implementação, build ou homologação funcional nesta fase.
+A reconciliação consultou issues em todos os estados e preserva IDs, vínculos e sprint existentes. T027/T030/T031/T040 saem da lista executável e ficam no histórico como canceladas, nunca concluídas. T014–T025 cobrem parceiro PF/PJ, contatos, configuração simples de acesso, prévia e autorização; T098–T105 distinguem autenticação interna por senha do OTP dos parceiros e validam o ciclo completo; T120 mede usabilidade de SC-014/SC-015 com protocolo e evidência definidos antes da coleta. T106–T111 detalham coordenação de agenda; T112–T119, inscrições e ciclo push. T092 antecede avisos/aceite de US2–US5, sem depender da conclusão dessas histórias ou de US9. T120 permanece no Product Backlog, sem sprint; a Sprint 01 é preservada. Não houve implementação, build ou homologação funcional nesta fase.
