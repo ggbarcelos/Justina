@@ -99,8 +99,18 @@ public sealed class WorkerRecoveryTests
         var now = factory.Clock.GetUtcNow();
         var userId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
+        var email = $"lease-{userId:N}@example.test";
         db.AdminUsers.Add(new AdminUserEntity(adminId, IdentityAudiences.Internal, "active", null, 1, now, now));
-        db.Users.Add(new AppIdentityUser { Id = userId, AdminUserId = adminId, UserName = $"lease-{userId:N}@example.test", EmailConfirmed = true });
+        db.Users.Add(new AppIdentityUser
+        {
+            Id = userId,
+            AdminUserId = adminId,
+            UserName = email,
+            NormalizedUserName = email.ToUpperInvariant(),
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            EmailConfirmed = true
+        });
         db.AuthSessions.Add(new AuthSession(Guid.NewGuid(), userId, IdentityAudiences.Internal, now, now.AddHours(1)));
         var businessEvent = new AttendanceEvent(Guid.NewGuid(), userId, "documents.checklist.sent", "checklist", Guid.NewGuid(), 1, now);
         db.AttendanceEvents.Add(businessEvent);
