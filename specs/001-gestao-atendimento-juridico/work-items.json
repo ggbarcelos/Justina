@@ -83,7 +83,15 @@
     },
     "US7": {
       "number": 10,
-      "url": "https://github.com/ggbarcelos/Justina/issues/10"
+      "url": "https://github.com/ggbarcelos/Justina/issues/10",
+      "semanticState": "in_progress",
+      "issueState": "open",
+      "projectStatus": "In Progress",
+      "projectItemId": 277873504,
+      "sprintIterationId": null,
+      "syncStatus": "verified",
+      "issueId": "5950725563",
+      "lastVerifiedAt": "2026-10-25T19:49:00Z"
     },
     "US8": {
       "number": 11,
@@ -925,9 +933,9 @@
       ],
       "issueId": "5950737641",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-23T18:37:08Z",
-      "implementationStatus": "In Progress. Business decisions are resolved: only administrators assign/remove explicit lawyer and commercial profiles and control manual assignment; only active internal commercial users enter rotation. Internal admins/lawyers may manage leads and send/read PDFs; partners may do so only in their own scope with active grants. No extra rights are inferred from 'and similar'; document classification remains fail-closed because no explicit grant was given and is outside T029's authorized lead/PDF actions. Release API and integration builds passed (NU1900 feed warnings). AccessEndpointsTests: 13 passed/11 skipped; LeadFlowTests: 8 passed/9 skipped because JUSTINA_TEST_POSTGRES is unset. Assignment locks identity rows before admin-user rows and revalidates within the transaction; newly eligible users are deferred until the next rotation unless included in the locked candidate set. Partner lead creation derives PartnerId from the authenticated partner session and rejects a supplied foreign ID. PostgreSQL race scenarios remain the acceptance gate.",
-      "evidence": "The final integration-project Release build passed with 0 errors and NU1900 feed warnings. Independent reviews confirmed lock ordering/revalidation, the newly eligible candidate filter and regression test, and partner-scope derivation with no remaining actionable P1/P2 findings. PostgreSQL race tests were not executed because JUSTINA_TEST_POSTGRES is unset. The earlier 27/27 LeadFlowTests + InitialDocumentTests PostgreSQL run predates the profile/assignment changes and does not validate these scenarios. GitHub #40 and Project item 277873817 remain open/In Progress in Product Backlog with Sprint unset."
+      "lastVerifiedAt": "2026-10-25T19:39:37Z",
+      "implementationStatus": "In Progress. Business decisions are resolved: only administrators assign/remove explicit lawyer and commercial profiles and control manual assignment; only active internal commercial users enter rotation. Internal admins/lawyers may manage leads and send/read PDFs; partners may do so only in their own scope with active grants. No extra rights are inferred from 'and similar'; document classification remains fail-closed because no explicit grant was given and is outside T029's authorized lead/PDF actions. Release API and integration builds passed (NU1900 feed warnings). AccessEndpointsTests: 13 passed/11 skipped; LeadFlowTests: 8 passed/9 skipped because JUSTINA_TEST_POSTGRES is unset. Assignment locks identity rows before admin-user rows and revalidates within the transaction; newly eligible users are deferred until the next rotation unless included in the locked candidate set. Partner lead creation derives PartnerId from the authenticated partner session and rejects a supplied foreign ID. PostgreSQL race scenarios remain the acceptance gate. Latest local fallback diagnosis found the host System V IPC pool exhausted (kern.sysv.shmmni=32, all slots occupied); initdb failed even with memory-mapped settings. GitHub #40 remains open/In Progress; see recovery comment 6402249139.",
+      "evidence": "The final integration-project Release build passed with 0 errors and NU1900 feed warnings. Independent reviews confirmed lock ordering/revalidation, the newly eligible candidate filter and regression test, and partner-scope derivation with no remaining actionable P1/P2 findings. PostgreSQL race tests remain unexecuted: JUSTINA_TEST_POSTGRES is unset, the Docker/Colima socket is absent, and a disposable PostgreSQL 16 initdb fails because all 32 system shared-memory segments are occupied. Sandboxed initdb failed with Operation not permitted; elevated initdb failed with shmget(...): No space left on device. No IPC segments, kernel settings, services, Docker/Colima data, persistent database, or repository code were altered. The earlier 27/27 LeadFlowTests + InitialDocumentTests PostgreSQL run predates the profile/assignment changes and does not validate these scenarios. GitHub #40 and Project item 277873817 remain open/In Progress in Product Backlog with Sprint unset; progress recorded at https://github.com/ggbarcelos/Justina/issues/40#issuecomment-6402249139."
     },
     "001-T030": {
       "number": 41,
@@ -2105,10 +2113,10 @@
       "number": 88,
       "url": "https://github.com/ggbarcelos/Justina/issues/88",
       "story": "US7",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [],
       "scopeHash": "b9cc4622d2a3d48d64a6b0ad9e6c88c6d2902c5339d8cd27b66ea9e4df5fccd2",
@@ -2119,11 +2127,18 @@
           "date": "2026-10-21",
           "previousScope": "Após aprovação pelo negócio da matriz de campos obrigatórios e signatários por tipo de contrato, definir contratos HTTP, eventos Clicksign, matriz de pré-condições e mecanismo de solicitação de lembrete com política de frequência aprovada em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-25",
+          "previousScope": "Definir o contrato HTTP após aprovação da matriz de campos obrigatórios, signatários e lembretes.",
+          "reason": "O usuário aprovou a matriz e T077 foi concluída em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`; issue #88 fechada/completed e Project item 277873616 confirmado Done via MCP."
         }
       ],
       "issueId": "5950751812",
       "parentIssueNumber": 10,
-      "lastVerifiedAt": "2026-10-21T22:35:43Z"
+      "lastVerifiedAt": "2026-10-25T19:49:13Z",
+      "implementationStatus": "Done: after explicit user approval of the business rules, defined the US7 external presentation/response, final contract/version/approval, Clicksign signature request, webhook, signer events, daily reminder, authorization, CSRF and idempotency contract. No application endpoints or Clicksign runtime were implemented by this documentation task; those remain in downstream tasks.",
+      "evidence": "Created `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`. It records mandatory identification/registration for both contracting parties (name/legal name, CPF/CNPJ and applicable additional registration data), contracted services and fees; party representatives and witnesses are all required with no signing order; one daily reminder is scheduled only for each pending signer and stops after all required signatures. Contract source, FR-035–FR-040, authorization, DTOs/routes, normalized Clicksign events, idempotency, no-store, webhook validation and user validation scenarios are documented. `git diff --check` passed; doc-only task, no code or runtime tests executed. GitHub #88 read back closed/completed, comment 6402351097 present, Project item 277873616 read back Done; parent US7 #10 remains open/In Progress, Product Backlog with no Sprint."
     },
     "001-T078": {
       "number": 89,

@@ -537,4 +537,3 @@ internal sealed class PreContractGapConfiguration : IEntityTypeConfiguration<Pre
     }
 }
 
-\n
