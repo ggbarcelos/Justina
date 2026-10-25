@@ -83,7 +83,15 @@
     },
     "US7": {
       "number": 10,
-      "url": "https://github.com/ggbarcelos/Justina/issues/10"
+      "url": "https://github.com/ggbarcelos/Justina/issues/10",
+      "semanticState": "in_progress",
+      "issueState": "open",
+      "projectStatus": "In Progress",
+      "projectItemId": 277873504,
+      "sprintIterationId": null,
+      "syncStatus": "verified",
+      "issueId": "5950725563",
+      "lastVerifiedAt": "2026-10-25T19:49:00Z"
     },
     "US8": {
       "number": 11,
@@ -2105,10 +2113,10 @@
       "number": 88,
       "url": "https://github.com/ggbarcelos/Justina/issues/88",
       "story": "US7",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [],
       "scopeHash": "b9cc4622d2a3d48d64a6b0ad9e6c88c6d2902c5339d8cd27b66ea9e4df5fccd2",
@@ -2119,11 +2127,18 @@
           "date": "2026-10-21",
           "previousScope": "Após aprovação pelo negócio da matriz de campos obrigatórios e signatários por tipo de contrato, definir contratos HTTP, eventos Clicksign, matriz de pré-condições e mecanismo de solicitação de lembrete com política de frequência aprovada em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-25",
+          "previousScope": "Definir o contrato HTTP após aprovação da matriz de campos obrigatórios, signatários e lembretes.",
+          "reason": "O usuário aprovou a matriz e T077 foi concluída em `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`; issue #88 fechada/completed e Project item 277873616 confirmado Done via MCP."
         }
       ],
       "issueId": "5950751812",
       "parentIssueNumber": 10,
-      "lastVerifiedAt": "2026-10-21T22:35:43Z"
+      "lastVerifiedAt": "2026-10-25T19:49:13Z",
+      "implementationStatus": "Done: after explicit user approval of the business rules, defined the US7 external presentation/response, final contract/version/approval, Clicksign signature request, webhook, signer events, daily reminder, authorization, CSRF and idempotency contract. No application endpoints or Clicksign runtime were implemented by this documentation task; those remain in downstream tasks.",
+      "evidence": "Created `specs/001-gestao-atendimento-juridico/contracts/contracting-api.md`. It records mandatory identification/registration for both contracting parties (name/legal name, CPF/CNPJ and applicable additional registration data), contracted services and fees; party representatives and witnesses are all required with no signing order; one daily reminder is scheduled only for each pending signer and stops after all required signatures. Contract source, FR-035–FR-040, authorization, DTOs/routes, normalized Clicksign events, idempotency, no-store, webhook validation and user validation scenarios are documented. `git diff --check` passed; doc-only task, no code or runtime tests executed. GitHub #88 read back closed/completed, comment 6402351097 present, Project item 277873616 read back Done; parent US7 #10 remains open/In Progress, Product Backlog with no Sprint."
     },
     "001-T078": {
       "number": 89,
