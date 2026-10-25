@@ -146,4 +146,3 @@ public sealed class ActivateInternalAccountHandler(
         title: "Invitation is invalid or expired.");
 }
 
-\n

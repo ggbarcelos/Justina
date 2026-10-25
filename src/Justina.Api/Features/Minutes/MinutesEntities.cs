@@ -937,4 +937,3 @@ internal sealed class MinuteFieldConfiguration : IEntityTypeConfiguration<Minute
     }
 }
 
-\n
