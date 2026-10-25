@@ -1,0 +1,5 @@
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100-rc.2
+WORKDIR /src
+COPY . .
+RUN dotnet restore Justina.slnx --locked-mode
+RUN dotnet build Justina.slnx --configuration Release --no-restore

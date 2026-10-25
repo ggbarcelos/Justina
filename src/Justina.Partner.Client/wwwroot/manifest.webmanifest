@@ -1,22 +1,26 @@
 {
-  "name": "Justina.Partner.Client",
-  "short_name": "Justina.Partner.Client",
-  "id": "./",
-  "start_url": "./",
+  "name": "Justina Parceiros",
+  "short_name": "Parceiros",
+  "description": "Atendimentos e pendências da área de parceiros Justina.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#03173d",
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "icon-512.png",
-      "type": "image/png",
-      "sizes": "512x512"
-    },
-    {
       "src": "icon-192.png",
       "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
     }
   ]
 }

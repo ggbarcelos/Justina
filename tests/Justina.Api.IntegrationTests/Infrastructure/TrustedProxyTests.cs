@@ -3,7 +3,7 @@ using Justina.Api.Infrastructure.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -166,8 +166,10 @@ public sealed class TrustedProxyTests
         });
     }
 
-    private sealed class ProxyApiFactory : WebApplicationFactory<global::Program>
+    private sealed class ProxyApiFactory : IAsyncDisposable
     {
+        private readonly TestServer server;
+
         public static Dictionary<string, string?> CreateSettings() => new()
         {
             ["TrustedProxy:DashboardOrigin"] = "https://dashboard.localhost:8443",
@@ -175,17 +177,39 @@ public sealed class TrustedProxyTests
             ["TrustedProxy:KnownProxies:0"] = "172.30.10.2"
         };
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        public ProxyApiFactory()
         {
-            builder.UseEnvironment("Development");
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(CreateSettings()));
-            builder.ConfigureServices(services =>
-                services.AddSingleton<IStartupFilter>(new CapturePublicContext()));
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(CreateSettings())
+                .Build();
+            server = new TestServer(new WebHostBuilder()
+                .ConfigureServices(services =>
+                {
+                    services.AddApiDefaults();
+                    services.AddTrustedProxy(configuration);
+                })
+                .Configure(app =>
+                {
+                    app.UseApiDefaults();
+                    app.UseTrustedProxy();
+                    app.Run(async context =>
+                    {
+                        if (context.Features.Get<PublicRequestContext>() is { } publicContext)
+                        {
+                            context.Response.Headers["Test-Audience"] = publicContext.Audience.ToString();
+                            context.Response.Headers["Test-Cookie"] = publicContext.SessionCookieName;
+                            context.Response.Headers["Test-Client-IP"] = context.Connection.RemoteIpAddress?.ToString();
+                            context.Response.Headers["Test-Client-Audience-Present"] =
+                                context.Request.Headers.ContainsKey("X-Justina-Audience") ? "true" : "false";
+                        }
+
+                        await context.Response.WriteAsync("ok");
+                    });
+                }));
         }
 
         public Task<HttpContext> SendAsync(Action<HttpContext> configure) =>
-            Server.SendAsync(context =>
+            server.SendAsync(context =>
             {
                 context.Connection.RemoteIpAddress = IPAddress.Parse("172.30.10.2");
                 context.Request.Method = HttpMethods.Get;
@@ -197,31 +221,11 @@ public sealed class TrustedProxyTests
                 context.Request.Headers["X-Forwarded-For"] = "198.51.100.10";
                 configure(context);
             });
-    }
 
-    private sealed class CapturePublicContext : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        public ValueTask DisposeAsync()
         {
-            app.Use(async (context, continuePipeline) =>
-            {
-                context.Response.OnStarting(() =>
-                {
-                    if (context.Features.Get<PublicRequestContext>() is { } publicContext)
-                    {
-                        context.Response.Headers["Test-Audience"] = publicContext.Audience.ToString();
-                        context.Response.Headers["Test-Cookie"] = publicContext.SessionCookieName;
-                        context.Response.Headers["Test-Client-IP"] = context.Connection.RemoteIpAddress?.ToString();
-                        context.Response.Headers["Test-Client-Audience-Present"] =
-                            context.Request.Headers.ContainsKey("X-Justina-Audience") ? "true" : "false";
-                    }
-
-                    return Task.CompletedTask;
-                });
-
-                await continuePipeline();
-            });
-            next(app);
-        };
+            server.Dispose();
+            return ValueTask.CompletedTask;
+        }
     }
 }

@@ -141,6 +141,29 @@ public sealed class ExternalOperation
         Touch(now);
     }
 
+    /// <summary>Brings an authorized, pending retry forward without weakening the lease fence.</summary>
+    public bool RequestRetry(DateTimeOffset now)
+    {
+        now = ValidateTime(now);
+        if (State != ExternalOperationState.Pending
+            || LeaseId is not null
+            || LeaseExpiresAt is not null
+            || FinishedAt is not null
+            || NextAttemptAt is null)
+        {
+            throw new InvalidOperationException("Only a pending operation without a lease can be resumed.");
+        }
+
+        if (NextAttemptAt <= now)
+        {
+            return false;
+        }
+
+        NextAttemptAt = now;
+        Touch(now);
+        return true;
+    }
+
     public void Fail(ExternalOperationLease lease, DateTimeOffset now, string failureCode)
     {
         now = RequireLease(lease, now);

@@ -1,0 +1,50 @@
+@if (Preview is not null)
+{
+    <dl class="admin-summary-details">
+        <div>
+            <dt>Effective actions</dt>
+            <dd>@Preview.Actions.Count</dd>
+        </div>
+        <div>
+            <dt>Visible menus</dt>
+            <dd>@Preview.Menus.Count</dd>
+        </div>
+        <div>
+            <dt>Access revision</dt>
+            <dd>@Preview.AccessRevision</dd>
+        </div>
+        @if (Preview.SelectedLevelVersion is { } levelVersion)
+        {
+            <div>
+                <dt>Level version</dt>
+                <dd>@levelVersion</dd>
+            </div>
+        }
+    </dl>
+
+    @if (Preview.Actions.Count > 0)
+    {
+        <h4 class="admin-summary-details__heading">Actions included</h4>
+        <ul class="admin-summary-details__list">
+            @foreach (var action in Preview.Actions)
+            {
+                var grantKey = $"{action.Grant.ModuleKey}:{action.Grant.ResourceKey}:{action.Grant.ActionKey}";
+                <li @key="grantKey">@action.ModuleName / @action.ResourceName / @action.ActionName</li>
+            }
+        </ul>
+    }
+    @if (Preview.Menus.Count > 0)
+    {
+        <h4 class="admin-summary-details__heading">Visible menus</h4>
+        <ul class="admin-summary-details__list">
+            @foreach (var menu in Preview.Menus)
+            {
+                <li @key="menu.Key">@menu.Name</li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [Parameter] public EffectiveAccessSummaryModel? Preview { get; set; }
+}

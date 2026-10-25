@@ -1,0 +1,73 @@
+@page "/notifications/preferences"
+@inject IJSRuntime JS
+
+<PageTitle>Notificações — Justina</PageTitle>
+
+<section class="notification-preferences" aria-labelledby="notification-preferences-title">
+    <header class="notification-preferences__header">
+        <p class="notification-preferences__eyebrow">Conta interna</p>
+        <h1 id="notification-preferences-title">Notificações</h1>
+        <p>Ative notificações neste navegador e escolha quais avisos push deseja receber. Esta opção é separada dos resumos offline.</p>
+    </header>
+
+    @if (_loading)
+    {
+        <p class="notification-preferences__state" role="status" aria-live="polite">Consultando as preferências…</p>
+    }
+    else
+    {
+        <div class="notification-preferences__panel">
+            <h2>Este navegador</h2>
+            <p class="notification-preferences__message notification-preferences__message--@_state.Level" role="status" aria-live="polite">
+                @_state.Message
+            </p>
+            <div class="notification-preferences__actions">
+                <button class="notification-preferences__button" @onclick="ActivateAsync" disabled="@(!_state.CanActivate)">
+                    Ativar notificações neste dispositivo
+                </button>
+                <button class="notification-preferences__button notification-preferences__button--secondary" @onclick="DeactivateAsync" disabled="@(!_state.CanDeactivate)">
+                    Desativar notificações push desta conta
+                </button>
+                <button class="notification-preferences__button notification-preferences__button--secondary" @onclick="RefreshAsync" disabled="@_busy">
+                    Atualizar estado
+                </button>
+            </div>
+            @if (_state.Permission == "denied")
+            {
+                <p class="notification-preferences__help">A permissão precisa ser alterada nas configurações do navegador. O painel continua disponível sem notificações.</p>
+            }
+            @if (!_state.Supported)
+            {
+                <p class="notification-preferences__help">Use um navegador compatível e, em dispositivos Apple, abra a PWA instalada na Tela de Início quando aplicável.</p>
+            }
+        </div>
+
+        <div class="notification-preferences__panel">
+            <h2>Avisos push</h2>
+            @if (_state.Preferences.Count == 0)
+            {
+                <p class="notification-preferences__help">Não há tipos de aviso configurados para sua conta neste momento.</p>
+            }
+            else
+            {
+                <ul class="notification-preferences__list">
+                    @foreach (var preference in _state.Preferences)
+                    {
+                        <li @key="preference.EventType">
+                            <label>
+                                <input type="checkbox" checked="@preference.IsEnabled" disabled="@_busy"
+                                       @onchange="args => UpdatePreferenceAsync(preference, args.Value is true)" />
+                                <span>@EventLabel(preference.EventType)</span>
+                            </label>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <p class="notification-preferences__error" role="alert">@_error</p>
+    }
+</section>

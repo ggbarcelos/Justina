@@ -23,4 +23,15 @@
     <ProjectReference Include="../../src/Justina.Api/Justina.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../src/Justina.Partner.Client/Features/Access/PartnerAccessReturnNavigation.cs"
+             Link="Access/PartnerAccessReturnNavigation.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="../TestCertificates/JustinaDataProtectionTest.pfx"
+             Link="TestCertificates/JustinaDataProtectionTest.pfx"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

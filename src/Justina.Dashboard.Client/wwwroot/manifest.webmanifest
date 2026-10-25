@@ -1,6 +1,8 @@
 {
-  "name": "Justina.Dashboard.Client",
-  "short_name": "Justina.Dashboard.Client",
+  "name": "Justina | Dashboard",
+  "short_name": "Justina",
+  "description": "Painel interno de atendimento Justina.",
+  "lang": "pt-BR",
   "id": "./",
   "start_url": "./",
   "display": "standalone",

@@ -1,0 +1,48 @@
+.admin-menu-selector {
+    border: 0;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.admin-menu-selector legend {
+    color: var(--admin-ink);
+    font-size: 1rem;
+    font-weight: 650;
+    margin-bottom: 0.35rem;
+}
+
+.admin-menu-selector__hint {
+    color: var(--admin-muted);
+    font-size: 0.85rem;
+    line-height: 1.45;
+    margin: 0 0 0.6rem;
+    max-width: 62ch;
+}
+
+.admin-menu-selector__list {
+    display: grid;
+    gap: 0.15rem;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+.admin-menu-selector__list label {
+    align-items: center;
+    border-radius: 0.3rem;
+    color: var(--admin-ink);
+    cursor: pointer;
+    display: flex;
+    gap: 0.55rem;
+    padding: 0.45rem 0.25rem;
+}
+
+.admin-menu-selector__list input {
+    accent-color: var(--admin-teal);
+    height: 1.05rem;
+    width: 1.05rem;
+}
+
+.admin-menu-selector__list input:focus-visible {
+    outline: 3px solid var(--admin-focus);
+    outline-offset: 2px;
+}

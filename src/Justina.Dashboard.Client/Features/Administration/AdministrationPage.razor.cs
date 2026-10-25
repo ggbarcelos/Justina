@@ -1,0 +1,582 @@
+using Justina.Ui.Shared.Administration;
+using Microsoft.AspNetCore.Components;
+
+namespace Justina.Dashboard.Client.Features.Administration;
+
+public partial class AdministrationPage : ComponentBase
+{
+    [Inject] private HttpClient Http { get; set; } = default!;
+
+    private AdministrationApiClient _api = default!;
+    private AccessCatalogDto? _initialCatalog;
+    private AccessCatalogDto? _partnerCatalog;
+    private PartnerDto? _partner;
+    private readonly List<ContactDraft> _contacts = [];
+    private readonly HashSet<AdministrationGrant> _maximumScope = [];
+    private readonly List<string> _partnerErrors = [];
+    private string _partnerKind = "individual";
+    private string _partnerName = string.Empty;
+    private string _cpf = string.Empty;
+    private string _cnpj = string.Empty;
+    private string _street = string.Empty;
+    private string _city = string.Empty;
+    private string _state = string.Empty;
+    private string? _pageError;
+    private string? _pageSuccess;
+    private string? _catalogError;
+    private bool _isLoading = true;
+    private bool _creatingPartner;
+
+    private string? PartnerValidationId => _partnerErrors.Count > 0 ? "partner-validation" : null;
+
+    private IReadOnlyList<AdministrationLevelOption> LevelOptions => _partnerCatalog?.Levels
+        .Select(level => new AdministrationLevelOption(
+            level.Id,
+            level.Name,
+            level.Version,
+            level.Grants.Select(ToSharedGrant).ToArray(),
+            level.VisibleMenus))
+        .ToArray() ?? Array.Empty<AdministrationLevelOption>();
+
+    private IReadOnlyList<AdministrationActionOption> PartnerScopeActions => BuildActionOptions(_initialCatalog, _maximumScope);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _api = new AdministrationApiClient(Http);
+        await LoadCatalogAsync();
+    }
+
+    private async Task LoadCatalogAsync()
+    {
+        _isLoading = true;
+        _pageError = null;
+        try
+        {
+            _initialCatalog = await _api.GetAccessCatalogAsync();
+            if (_initialCatalog is null)
+            {
+                _pageError = "The host returned no access catalog.";
+            }
+        }
+        catch (AdministrationApiException exception)
+        {
+            _pageError = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _pageError = "The access catalog could not be reached. Check the connection and try again.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void ChangePartnerKind(ChangeEventArgs args)
+    {
+        _partnerKind = args.Value?.ToString() == "company" ? "company" : "individual";
+        _cpf = string.Empty;
+        _cnpj = string.Empty;
+        _partnerErrors.Clear();
+    }
+
+    private void ClearPartnerErrors(ChangeEventArgs? _) => _partnerErrors.Clear();
+
+    private Task TogglePartnerScopeAsync(AdministrationPermissionToggle toggle)
+    {
+        if (toggle.IsGranted)
+        {
+            _maximumScope.Add(toggle.Grant);
+        }
+        else
+        {
+            _maximumScope.Remove(toggle.Grant);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task CreatePartnerAsync()
+    {
+        _partnerErrors.Clear();
+        _pageError = null;
+        _pageSuccess = null;
+        if (string.IsNullOrWhiteSpace(_partnerName))
+        {
+            _partnerErrors.Add(_partnerKind == "individual" ? "Full name is required." : "Legal name is required.");
+        }
+
+        if (_partnerKind == "individual" && string.IsNullOrWhiteSpace(_cpf))
+        {
+            _partnerErrors.Add("CPF is required for a person partner.");
+        }
+        else if (_partnerKind == "company" && string.IsNullOrWhiteSpace(_cnpj))
+        {
+            _partnerErrors.Add("CNPJ is required for a company partner.");
+        }
+
+        if (string.IsNullOrWhiteSpace(_street) || string.IsNullOrWhiteSpace(_city) || string.IsNullOrWhiteSpace(_state))
+        {
+            _partnerErrors.Add("Street, city, and state are required.");
+        }
+
+        if (_partnerErrors.Count > 0)
+        {
+            return;
+        }
+
+        _creatingPartner = true;
+        try
+        {
+            var request = new CreatePartnerRequestDto(
+                _partnerKind,
+                _partnerName.Trim(),
+                _partnerKind == "individual" ? _cpf.Trim() : null,
+                _partnerKind == "company" ? _cnpj.Trim() : null,
+                new PartnerAddressDto(_street.Trim(), _city.Trim(), _state.Trim()),
+                _maximumScope.Select(ToApiGrant).ToArray());
+            _partner = await _api.CreatePartnerAsync(request);
+            if (_partner is null)
+            {
+                _pageError = "The host returned no partner record.";
+                return;
+            }
+
+            _pageSuccess = "Partner created. The contact records are saved separately after their access previews.";
+            _catalogError = null;
+            await ReloadPartnerCatalogAsync();
+            if (_partnerCatalog is not null)
+            {
+                _contacts.Add(new ContactDraft());
+            }
+        }
+        catch (AdministrationApiException exception)
+        {
+            _partnerErrors.AddRange(exception.ValidationErrors);
+            _pageError = exception.ValidationErrors.Count == 0 ? exception.Message : null;
+        }
+        catch (HttpRequestException)
+        {
+            _pageError = "The partner could not be saved because the server could not be reached.";
+        }
+        finally
+        {
+            _creatingPartner = false;
+        }
+    }
+
+    private async Task ReloadPartnerCatalogAsync()
+    {
+        if (_partner is null)
+        {
+            return;
+        }
+
+        _catalogError = null;
+        try
+        {
+            _partnerCatalog = await _api.GetAccessCatalogAsync(_partner.Id);
+            if (_partnerCatalog is null)
+            {
+                _catalogError = "The host returned no partner access catalog.";
+            }
+        }
+        catch (AdministrationApiException exception)
+        {
+            _catalogError = exception.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _catalogError = "The partner access catalog could not be reached.";
+        }
+    }
+
+    private void AddContact() => _contacts.Add(new ContactDraft());
+
+    private void RemoveContact(ContactDraft contact)
+    {
+        if (!contact.IsSaving && !contact.Saved && _contacts.Count > 1)
+        {
+            _contacts.Remove(contact);
+        }
+    }
+
+    private IReadOnlyList<AdministrationActionOption> ContactActions(ContactDraft contact) =>
+        BuildActionOptions(_partnerCatalog, contact.SelectedGrants);
+
+    private static string LevelInputId(ContactDraft contact) => $"level-{contact.Id}";
+
+    private static string ContactActionIdPrefix(ContactDraft contact) => $"contact-{contact.Id}";
+
+    private static string ContactMenuIdPrefix(ContactDraft contact) => $"contact-menus-{contact.Id}";
+
+    private static string? ContactValidationId(ContactDraft contact) =>
+        contact.ValidationErrors.Count > 0 ? $"contact-validation-{contact.Id}" : null;
+
+    private IReadOnlyList<AdministrationMenuOption> ContactMenus(ContactDraft contact) =>
+        _partnerCatalog?.Menus
+            .Where(menu => menu.IsEnabled)
+            .Select(menu => new AdministrationMenuOption(menu.Key, menu.DisplayName, contact.VisibleMenus.Contains(menu.Key), menu.IsEnabled))
+            .ToArray() ?? Array.Empty<AdministrationMenuOption>();
+
+    private async Task ChangeLevelAsync(ContactDraft contact, Guid? levelId)
+    {
+        if (contact.IsSaving)
+        {
+            return;
+        }
+
+        contact.AccessLevelId = levelId;
+        InvalidatePreview(contact);
+        contact.SelectedGrants.Clear();
+        contact.VisibleMenus.Clear();
+
+        var level = _partnerCatalog?.Levels.FirstOrDefault(item => item.Id == levelId);
+        if (level is not null)
+        {
+            contact.AccessLevelVersion = level.Version;
+            foreach (var grant in level.Grants)
+            {
+                contact.SelectedGrants.Add(ToSharedGrant(grant));
+            }
+
+            foreach (var menu in level.VisibleMenus)
+            {
+                contact.VisibleMenus.Add(menu);
+            }
+        }
+        else
+        {
+            contact.AccessLevelVersion = null;
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private Task ToggleContactActionAsync(ContactDraft contact, AdministrationPermissionToggle toggle)
+    {
+        if (contact.IsSaving)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (toggle.IsGranted)
+        {
+            contact.SelectedGrants.Add(toggle.Grant);
+        }
+        else
+        {
+            contact.SelectedGrants.Remove(toggle.Grant);
+        }
+
+        InvalidatePreview(contact);
+        return Task.CompletedTask;
+    }
+
+    private Task ToggleContactMenuAsync(ContactDraft contact, AdministrationMenuToggle toggle)
+    {
+        if (contact.IsSaving)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (toggle.IsVisible)
+        {
+            contact.VisibleMenus.Add(toggle.Key);
+        }
+        else
+        {
+            contact.VisibleMenus.Remove(toggle.Key);
+        }
+
+        InvalidatePreview(contact);
+        return Task.CompletedTask;
+    }
+
+    private void InvalidatePreview(ContactDraft contact)
+    {
+        if (contact.IsSaving)
+        {
+            return;
+        }
+
+        contact.DraftRevision++;
+        contact.Preview = null;
+        contact.PreviewRevision = null;
+        contact.PreviewError = null;
+        contact.ValidationErrors.Clear();
+    }
+
+    private async Task PreviewContactAsync(ContactDraft contact)
+    {
+        if (contact.IsPreviewing || contact.IsSaving)
+        {
+            return;
+        }
+
+        contact.ValidationErrors.Clear();
+        contact.PreviewError = null;
+        contact.Preview = null;
+        contact.PreviewRevision = null;
+        if (string.IsNullOrWhiteSpace(contact.Name))
+        {
+            contact.ValidationErrors.Add("Contact name is required.");
+        }
+
+        if (!IsValidEmail(contact.Email))
+        {
+            contact.ValidationErrors.Add("Enter a valid sign-in email address.");
+        }
+
+        if (contact.AccessLevelId is null || contact.AccessLevelVersion is null)
+        {
+            contact.ValidationErrors.Add("Choose a reusable access level.");
+        }
+
+        if (_partner is null || _partnerCatalog is null || contact.ValidationErrors.Count > 0)
+        {
+            return;
+        }
+
+        var previewRevision = contact.DraftRevision;
+        contact.IsPreviewing = true;
+        try
+        {
+            var accessSetup = BuildAccessSetup(contact);
+            var result = await _api.PreviewContactAsync(
+                _partner.Id,
+                new PreviewContactRequestDto(contact.Name.Trim(), contact.Email.Trim(), _partner.AccessRevision, accessSetup));
+            if (contact.DraftRevision != previewRevision)
+            {
+                return;
+            }
+
+            if (result?.EffectiveAccess is null)
+            {
+                contact.PreviewError = "The host returned no access preview.";
+                return;
+            }
+
+            contact.Preview = ToSharedPreview(result.EffectiveAccess);
+            contact.PreviewRevision = previewRevision;
+        }
+        catch (AdministrationApiException exception)
+        {
+            if (contact.DraftRevision != previewRevision)
+            {
+                return;
+            }
+
+            if (exception.StatusCode == 409)
+            {
+                contact.Preview = null;
+                contact.PreviewError = $"{exception.Message} Run a new access preview before trying again.";
+            }
+            else
+            {
+                contact.PreviewError = exception.Message;
+            }
+
+            contact.ValidationErrors.AddRange(exception.ValidationErrors);
+        }
+        catch (HttpRequestException)
+        {
+            if (contact.DraftRevision != previewRevision)
+            {
+                return;
+            }
+
+            contact.PreviewError = "The server could not calculate access. Check the connection and try again.";
+        }
+        finally
+        {
+            contact.IsPreviewing = false;
+            if (contact.DraftRevision != previewRevision)
+            {
+                contact.Preview = null;
+                contact.PreviewRevision = null;
+                contact.PreviewError = "The contact or access changed while the preview was running. Run a new preview before saving.";
+            }
+        }
+    }
+
+    private bool CanSaveContact(ContactDraft contact) =>
+        !contact.IsSaving
+        && !contact.IsPreviewing
+        && contact.PreviewRevision == contact.DraftRevision
+        && contact.Preview is { CanActivate: true };
+
+    private async Task SaveContactAsync(ContactDraft contact)
+    {
+        if (!CanSaveContact(contact) || _partner is null)
+        {
+            return;
+        }
+
+        var saveRevision = contact.DraftRevision;
+        if (contact.PreviewRevision != saveRevision)
+        {
+            contact.Preview = null;
+            contact.PreviewRevision = null;
+            contact.PreviewError = "The contact or access changed after review. Run a new preview before saving.";
+            return;
+        }
+
+        var request = new CreateContactRequestDto(contact.Name.Trim(), contact.Email.Trim(), BuildAccessSetup(contact));
+        contact.IsSaving = true;
+        contact.ValidationErrors.Clear();
+        try
+        {
+            var result = await _api.CreateContactAsync(_partner.Id, request);
+            if (result is null)
+            {
+                contact.PreviewError = "The host returned no saved contact.";
+                return;
+            }
+
+            contact.Saved = true;
+            contact.SavedState = result.State;
+            contact.SavedGrantCount = result.EffectiveAccess.Grants.Count;
+            contact.SavedMenuCount = result.EffectiveAccess.VisibleMenus.Count;
+            contact.Preview = ToSharedPreview(result.EffectiveAccess);
+            contact.PreviewError = null;
+            _pageSuccess = $"{result.Name} saved as {result.State}.";
+        }
+        catch (AdministrationApiException exception)
+        {
+            if (exception.StatusCode == 409)
+            {
+                contact.Preview = null;
+                contact.PreviewError = $"{exception.Message} Run a new access preview before trying again.";
+            }
+            else
+            {
+                contact.PreviewError = exception.Message;
+            }
+
+            contact.ValidationErrors.AddRange(exception.ValidationErrors);
+        }
+        catch (HttpRequestException)
+        {
+            contact.PreviewError = "The contact could not be saved because the server could not be reached.";
+        }
+        finally
+        {
+            contact.IsSaving = false;
+        }
+    }
+
+    private AccessSetupDto BuildAccessSetup(ContactDraft contact) => new(
+        contact.AccessLevelId,
+        contact.AccessLevelVersion,
+        (_partnerCatalog?.Actions ?? Array.Empty<AccessActionDto>())
+            .Where(action => action.IsEnabled && action.IsPartnerAssignable && action.IsWithinMaximumScope)
+            .Select(action => new PermissionAdjustmentDto(
+                action.Grant,
+                contact.SelectedGrants.Contains(ToSharedGrant(action.Grant))))
+            .ToArray(),
+        contact.VisibleMenus.ToArray());
+
+    private IReadOnlyList<AdministrationActionOption> BuildActionOptions(
+        AccessCatalogDto? catalog,
+        IReadOnlySet<AdministrationGrant> selected)
+    {
+        if (catalog is null)
+        {
+            return Array.Empty<AdministrationActionOption>();
+        }
+
+        var moduleNames = catalog.Modules.ToDictionary(module => module.Key, module => module.DisplayName, StringComparer.Ordinal);
+        var resourceNames = catalog.Resources.ToDictionary(
+            resource => (resource.ModuleKey, resource.Key),
+            resource => resource.DisplayName);
+        return catalog.Actions
+            .Select(action =>
+            {
+                var isSelectable = action.IsEnabled && action.IsPartnerAssignable && action.IsWithinMaximumScope;
+                var availabilityHint = !action.IsEnabled
+                    ? "Unavailable in the current host."
+                    : !action.IsPartnerAssignable
+                        ? "This action cannot be granted to partner contacts."
+                        : !action.IsWithinMaximumScope
+                            ? "Outside this partner's maximum scope."
+                            : null;
+
+                return new AdministrationActionOption(
+                    ToSharedGrant(action.Grant),
+                    moduleNames.GetValueOrDefault(action.Grant.ModuleKey, action.Grant.ModuleKey),
+                    resourceNames.GetValueOrDefault((action.Grant.ModuleKey, action.Grant.ResourceKey), action.Grant.ResourceKey),
+                    action.DisplayName,
+                    selected.Contains(ToSharedGrant(action.Grant)),
+                    isSelectable,
+                    availabilityHint);
+            })
+            .ToArray();
+    }
+
+    private EffectiveAccessSummaryModel ToSharedPreview(EffectiveAccessDto preview)
+    {
+        var catalog = _partnerCatalog;
+        var moduleNames = catalog?.Modules.ToDictionary(module => module.Key, module => module.DisplayName, StringComparer.Ordinal)
+            ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        var resourceNames = catalog?.Resources.ToDictionary(
+            resource => (resource.ModuleKey, resource.Key),
+            resource => resource.DisplayName)
+            ?? new Dictionary<(string ModuleKey, string Key), string>();
+
+        var actions = preview.Grants.Select(grant =>
+        {
+            var catalogAction = catalog?.Actions.FirstOrDefault(action =>
+                action.Grant.ModuleKey == grant.ModuleKey
+                && action.Grant.ResourceKey == grant.ResourceKey
+                && action.Grant.ActionKey == grant.ActionKey);
+            return new AdministrationEffectiveAction(
+                ToSharedGrant(grant),
+                moduleNames.GetValueOrDefault(grant.ModuleKey, grant.ModuleKey),
+                resourceNames.GetValueOrDefault((grant.ModuleKey, grant.ResourceKey), grant.ResourceKey),
+                catalogAction?.DisplayName ?? grant.ActionKey);
+        }).ToArray();
+        var menus = preview.VisibleMenus.Select(menuKey => new AdministrationEffectiveMenu(
+            menuKey,
+            catalog?.Menus.FirstOrDefault(menu => menu.Key == menuKey)?.DisplayName ?? menuKey)).ToArray();
+
+        return new EffectiveAccessSummaryModel(
+            actions,
+            menus,
+            preview.CanActivate,
+            preview.PartnerAccessRevision,
+            preview.SelectedLevelVersion);
+    }
+
+    private static AdministrationGrant ToSharedGrant(PermissionGrantDto grant) =>
+        new(grant.ModuleKey, grant.ResourceKey, grant.ActionKey);
+
+    private static PermissionGrantDto ToApiGrant(AdministrationGrant grant) =>
+        new(grant.ModuleKey, grant.ResourceKey, grant.ActionKey);
+
+    private static bool IsValidEmail(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && System.Net.Mail.MailAddress.TryCreate(value.Trim(), out var address)
+        && string.Equals(address.Address, value.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private sealed class ContactDraft
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public string Name { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public Guid? AccessLevelId { get; set; }
+        public int? AccessLevelVersion { get; set; }
+        public HashSet<AdministrationGrant> SelectedGrants { get; } = [];
+        public HashSet<string> VisibleMenus { get; } = new(StringComparer.Ordinal);
+        public List<string> ValidationErrors { get; } = [];
+        public long DraftRevision { get; set; }
+        public long? PreviewRevision { get; set; }
+        public EffectiveAccessSummaryModel? Preview { get; set; }
+        public string? PreviewError { get; set; }
+        public bool IsPreviewing { get; set; }
+        public bool IsSaving { get; set; }
+        public bool Saved { get; set; }
+        public string SavedState { get; set; } = string.Empty;
+        public int SavedGrantCount { get; set; }
+        public int SavedMenuCount { get; set; }
+    }
+}

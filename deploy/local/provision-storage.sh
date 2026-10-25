@@ -25,7 +25,9 @@ case "$status" in
   200|201)
     echo "Private Storage bucket ${PRIVATE_STORAGE_BUCKET} is provisioned."
     ;;
-  409)
+  # Storage versions may report an existing bucket as HTTP 400 or 409.
+  # Neither response is accepted without verifying the existing private bucket.
+  400|409)
     details="$(curl --silent --show-error --fail \
       --header "apikey: ${STORAGE_SERVICE_KEY}" \
       --header "Authorization: Bearer ${STORAGE_SERVICE_KEY}" \

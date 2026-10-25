@@ -1,0 +1,1017 @@
+using System.Collections;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Reflection;
+using System.Text.Json;
+using Justina.Api.Features.Documents;
+using Justina.Api.Infrastructure.Identity;
+using Justina.Api.Infrastructure.Persistence;
+using Justina.Api.Infrastructure.Storage;
+using Justina.Api.IntegrationTests.Features.Access;
+using Justina.Api.IntegrationTests.Features.Leads;
+using Justina.Api.IntegrationTests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Justina.Api.IntegrationTests.Features.Documents;
+
+[Collection(AuthApiTestCollection.Name)]
+public sealed class InitialDocumentTests
+{
+    private static readonly byte[] ValidPdf = System.Text.Encoding.ASCII.GetBytes(
+        "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+
+    [Theory]
+    [InlineData("administrator")]
+    [InlineData("lawyer")]
+    public async Task Initial_pdf_is_validated_uploaded_to_private_storage_and_retrieved_through_the_authorized_pipeline(
+        string role)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(
+            emailConfirmed: true,
+            cancellationToken,
+            administrator: role == "administrator");
+        if (role == "lawyer")
+        {
+            await LeadFlowTestSupport.AssignRoleAsync(factory, user.Id, role, cancellationToken);
+        }
+
+        Guid? attendanceId = null;
+        Guid? partnerId = null;
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+
+            using var upload = await UploadAsync(
+                client,
+                csrf,
+                attendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+
+            AssertDocumentStatus(upload, HttpStatusCode.Created, "valid initial PDF upload");
+            var uploadBody = await upload.Content.ReadAsStringAsync(cancellationToken);
+            using var metadata = JsonDocument.Parse(uploadBody);
+            var root = metadata.RootElement;
+            var documentId = ReadDocumentId(root);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                var cleanupIntent = await dbContext.DocumentObjectCleanupIntents
+                    .SingleAsync(item => item.Id == documentId, cancellationToken);
+                Assert.Equal(DocumentObjectCleanupEntity.CompletedState, cleanupIntent.State);
+                Assert.Equal(0, cleanupIntent.AttemptCount);
+                Assert.Null(cleanupIntent.LastFailureCategory);
+            }
+
+            Assert.True(root.TryGetProperty("itemId", out var itemId) is false || itemId.ValueKind == JsonValueKind.Null,
+                "An initial PDF stays unclassified and has no checklist item.");
+            Assert.False(root.TryGetProperty("publicUrl", out _));
+            Assert.False(root.TryGetProperty("signedUrl", out _));
+            Assert.DoesNotContain("server-only-test-key", uploadBody, StringComparison.Ordinal);
+
+            var storageUpload = Assert.Single(factory.ExternalTransport.Requests);
+            Assert.Equal(HttpMethod.Post, storageUpload.Method);
+            Assert.Contains("/object/private-documents/", storageUpload.Uri!.AbsolutePath, StringComparison.Ordinal);
+            Assert.Equal("false", Assert.Single(storageUpload.Headers["x-upsert"]));
+            Assert.Equal(ValidPdf, storageUpload.Content);
+
+            using var listing = await client.GetAsync(
+                $"/api/v1/attendances/{attendanceId.Value:D}/documents",
+                cancellationToken);
+            AssertDocumentStatus(listing, HttpStatusCode.OK, "authorized initial document listing");
+            Assert.True(listing.Headers.CacheControl?.NoStore == true);
+            var listingBody = await listing.Content.ReadAsStringAsync(cancellationToken);
+            Assert.Contains(documentId.ToString("D"), listingBody, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("sufficient", listingBody, StringComparison.OrdinalIgnoreCase);
+
+            var retrieved = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(ValidPdf)
+            };
+            retrieved.Content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            factory.ExternalTransport.EnqueueResponse(retrieved);
+
+            using var download = await client.GetAsync(
+                $"/api/v1/attendances/{attendanceId.Value:D}/documents/{documentId:D}/content",
+                cancellationToken);
+
+            AssertDocumentStatus(download, HttpStatusCode.OK, "authorized initial PDF retrieval");
+            Assert.Equal("application/pdf", download.Content.Headers.ContentType?.MediaType);
+            Assert.True(download.Headers.CacheControl?.NoStore == true);
+            Assert.Equal(ValidPdf, await download.Content.ReadAsByteArrayAsync(cancellationToken));
+            var requests = factory.ExternalTransport.Requests.ToArray();
+            Assert.Equal(2, requests.Length);
+            Assert.Equal(HttpMethod.Get, requests[1].Method);
+            Assert.Contains("/object/private-documents/", requests[1].Uri!.AbsolutePath, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (attendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, attendanceId.Value, cancellationToken);
+            }
+
+            if (partnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, partnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Internal_role_outside_the_approved_matrix_cannot_upload_or_read_documents()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken, administrator: false);
+        await LeadFlowTestSupport.AssignRoleAsync(factory, user.Id, "commercial", cancellationToken);
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            var attendanceId = Guid.NewGuid();
+            var documentId = Guid.NewGuid();
+
+            using var upload = await UploadAsync(
+                client,
+                csrf,
+                attendanceId,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+            using var listing = await client.GetAsync(
+                $"/api/v1/attendances/{attendanceId:D}/documents",
+                cancellationToken);
+            using var download = await client.GetAsync(
+                $"/api/v1/attendances/{attendanceId:D}/documents/{documentId:D}/content",
+                cancellationToken);
+
+            AssertDocumentStatus(upload, HttpStatusCode.Forbidden, "commercial internal document upload");
+            AssertDocumentStatus(listing, HttpStatusCode.Forbidden, "commercial internal document listing");
+            AssertDocumentStatus(download, HttpStatusCode.Forbidden, "commercial internal document retrieval");
+            Assert.Empty(factory.ExternalTransport.Requests);
+        }
+        finally
+        {
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Partner_contact_can_upload_and_read_only_own_attendance_pdfs_with_active_grants()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, cancellationToken);
+        var internalUser = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        Guid? otherPartnerId = null;
+        Guid? otherAttendanceId = null;
+        Guid? ownAttendanceId = null;
+        Guid? documentId = null;
+
+        try
+        {
+            using var internalClient = factory.CreateInternalClient();
+            var internalCsrf = await AccessEndpointTestSupport.LoginInternalAsync(
+                internalClient,
+                internalUser,
+                cancellationToken);
+            otherPartnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            otherAttendanceId = await LeadFlowTestSupport.RegisterLeadAsync(
+                internalClient,
+                internalCsrf,
+                otherPartnerId.Value,
+                cancellationToken);
+
+            using var createOwnLead = await AccessEndpointTestSupport.SendJsonAsync(
+                partner.Client,
+                HttpMethod.Post,
+                "/api/v1/leads",
+                partner.CsrfToken,
+                LeadFlowTestSupport.ValidLeadRequest(partner.PartnerId),
+                cancellationToken);
+            AssertDocumentStatus(createOwnLead, HttpStatusCode.Created, "partner creates own attendance with active grant");
+            using (var leadBody = JsonDocument.Parse(await createOwnLead.Content.ReadAsStringAsync(cancellationToken)))
+            {
+                ownAttendanceId = leadBody.RootElement.GetProperty("attendanceId").GetGuid();
+            }
+
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+            using var upload = await UploadAsync(
+                partner.Client,
+                partner.CsrfToken,
+                ownAttendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+            AssertDocumentStatus(upload, HttpStatusCode.Created, "partner PDF upload with active grant");
+            using (var uploadBody = JsonDocument.Parse(await upload.Content.ReadAsStringAsync(cancellationToken)))
+            {
+                documentId = ReadDocumentId(uploadBody.RootElement);
+            }
+
+            using var listing = await partner.Client.GetAsync(
+                $"/api/v1/attendances/{ownAttendanceId.Value:D}/documents",
+                cancellationToken);
+            AssertDocumentStatus(listing, HttpStatusCode.OK, "partner reads own attendance documents with active grant");
+            using (var listingBody = JsonDocument.Parse(await listing.Content.ReadAsStringAsync(cancellationToken)))
+            {
+                Assert.Contains(
+                    listingBody.RootElement.EnumerateArray(),
+                    item => ReadDocumentId(item) == documentId.Value);
+            }
+
+            var storageResponse = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(ValidPdf)
+            };
+            storageResponse.Content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            factory.ExternalTransport.EnqueueResponse(storageResponse);
+            using var download = await partner.Client.GetAsync(
+                $"/api/v1/attendances/{ownAttendanceId.Value:D}/documents/{documentId.Value:D}/content",
+                cancellationToken);
+            AssertDocumentStatus(download, HttpStatusCode.OK, "partner downloads own private PDF with active grant");
+            Assert.Equal(ValidPdf, await download.Content.ReadAsByteArrayAsync(cancellationToken));
+
+            using var foreignUpload = await UploadAsync(
+                partner.Client,
+                partner.CsrfToken,
+                otherAttendanceId.Value,
+                "foreign.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+            using var foreignListing = await partner.Client.GetAsync(
+                $"/api/v1/attendances/{otherAttendanceId.Value:D}/documents",
+                cancellationToken);
+            using var foreignDownload = await partner.Client.GetAsync(
+                $"/api/v1/attendances/{otherAttendanceId.Value:D}/documents/{documentId.Value:D}/content",
+                cancellationToken);
+            AssertDocumentStatus(foreignUpload, HttpStatusCode.NotFound, "partner upload to another partner attendance");
+            AssertDocumentStatus(foreignListing, HttpStatusCode.NotFound, "partner list another partner attendance");
+            AssertDocumentStatus(foreignDownload, HttpStatusCode.NotFound, "partner download from another partner attendance");
+
+            await LeadFlowTestSupport.RemoveContactGrantAsync(
+                factory,
+                partner,
+                LeadFlowTestSupport.DocumentUploadGrant,
+                cancellationToken);
+            using var uploadWithoutGrant = await UploadAsync(
+                partner.Client,
+                partner.CsrfToken,
+                ownAttendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+            AssertDocumentStatus(uploadWithoutGrant, HttpStatusCode.Forbidden, "partner upload after active grant removal");
+
+            await LeadFlowTestSupport.RemoveContactGrantAsync(
+                factory,
+                partner,
+                LeadFlowTestSupport.DocumentReadGrant,
+                cancellationToken);
+            using var listingWithoutGrant = await partner.Client.GetAsync(
+                $"/api/v1/attendances/{ownAttendanceId.Value:D}/documents",
+                cancellationToken);
+            using var downloadWithoutGrant = await partner.Client.GetAsync(
+                $"/api/v1/attendances/{ownAttendanceId.Value:D}/documents/{documentId.Value:D}/content",
+                cancellationToken);
+            AssertDocumentStatus(listingWithoutGrant, HttpStatusCode.Forbidden, "partner document listing after active grant removal");
+            AssertDocumentStatus(downloadWithoutGrant, HttpStatusCode.Forbidden, "partner document download after active grant removal");
+            Assert.Equal(2, factory.ExternalTransport.Requests.Count);
+        }
+        finally
+        {
+            if (ownAttendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, ownAttendanceId.Value, cancellationToken);
+            }
+
+            if (otherAttendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, otherAttendanceId.Value, cancellationToken);
+            }
+
+            if (otherPartnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, otherPartnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(internalUser.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Idempotency_key_cannot_replay_a_document_into_a_different_attendance()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        Guid? firstAttendanceId = null;
+        Guid? secondAttendanceId = null;
+        Guid? partnerId = null;
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            firstAttendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            secondAttendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            var idempotencyKey = Guid.NewGuid().ToString("N");
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+
+            using var firstUpload = await UploadAsync(
+                client,
+                csrf,
+                firstAttendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken,
+                idempotencyKey);
+            AssertDocumentStatus(firstUpload, HttpStatusCode.Created, "first upload for idempotency key");
+            using var firstBody = JsonDocument.Parse(await firstUpload.Content.ReadAsStringAsync(cancellationToken));
+            var firstDocumentId = ReadDocumentId(firstBody.RootElement);
+
+            using var replay = await UploadAsync(
+                client,
+                csrf,
+                secondAttendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken,
+                idempotencyKey);
+            AssertDocumentStatus(replay, HttpStatusCode.Conflict, "idempotency key reused for another attendance");
+            var replayBody = await replay.Content.ReadAsStringAsync(cancellationToken);
+            Assert.DoesNotContain(firstDocumentId.ToString("D"), replayBody, StringComparison.OrdinalIgnoreCase);
+            Assert.Single(factory.ExternalTransport.Requests);
+        }
+        finally
+        {
+            if (firstAttendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, firstAttendanceId.Value, cancellationToken);
+            }
+
+            if (secondAttendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, secondAttendanceId.Value, cancellationToken);
+            }
+
+            if (partnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, partnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Invalid_pdf_is_rejected_without_calling_storage_or_creating_document_metadata()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        Guid? attendanceId = null;
+        Guid? partnerId = null;
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            var documentsBefore = await CountDocumentsAsync(factory, cancellationToken);
+
+            using var response = await UploadAsync(
+                client,
+                csrf,
+                attendanceId.Value,
+                "not-a-pdf.pdf",
+                "application/pdf",
+                System.Text.Encoding.UTF8.GetBytes("this is not a PDF"),
+                cancellationToken);
+
+            AssertDocumentStatus(response, HttpStatusCode.BadRequest, "invalid PDF signature");
+            Assert.Empty(factory.ExternalTransport.Requests);
+            var documentsAfter = await CountDocumentsAsync(factory, cancellationToken);
+            Assert.True(documentsBefore is not null && documentsAfter is not null,
+                "T028 test-first expectation: DocumentEntity must be mapped to verify no metadata row was written.");
+            Assert.Equal(documentsBefore, documentsAfter);
+        }
+        finally
+        {
+            if (attendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, attendanceId.Value, cancellationToken);
+            }
+
+            if (partnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, partnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Storage_failure_returns_503_and_reconciles_without_a_document_row()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        Guid? attendanceId = null;
+        Guid? partnerId = null;
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            var documentsBefore = await CountDocumentsAsync(factory, cancellationToken);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+            using var response = await UploadAsync(
+                client,
+                csrf,
+                attendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+
+            AssertDocumentStatus(response, HttpStatusCode.ServiceUnavailable, "private Storage failure");
+            var storageRequest = Assert.Single(factory.ExternalTransport.Requests);
+            Assert.Equal(HttpMethod.Post, storageRequest.Method);
+            var documentsAfter = await CountDocumentsAsync(factory, cancellationToken);
+            Assert.True(documentsBefore is not null && documentsAfter is not null,
+                "T028 test-first expectation: DocumentEntity must be mapped to verify Storage-failure reconciliation.");
+            Assert.Equal(documentsBefore, documentsAfter);
+            var cleanupId = ReadCleanupId(factory.ExternalTransport.Requests.Single());
+            await using var cleanupScope = factory.Services.CreateAsyncScope();
+            var cleanupDb = cleanupScope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var cleanupIntent = await cleanupDb.DocumentObjectCleanupIntents
+                .SingleAsync(item => item.Id == cleanupId, cancellationToken);
+            Assert.Equal(DocumentObjectCleanupEntity.PendingState, cleanupIntent.State);
+            Assert.Equal("upload_failed", cleanupIntent.LastFailureCategory);
+            Assert.Equal(0, cleanupIntent.AttemptCount);
+        }
+        finally
+        {
+            if (attendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, attendanceId.Value, cancellationToken);
+            }
+
+            if (partnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, partnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Database_failure_after_private_upload_deletes_the_orphaned_object_and_metadata()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory(failDocumentSaveAfterUpload: true);
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        Guid? attendanceId = null;
+        Guid? partnerId = null;
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            var documentsBefore = await CountDocumentsAsync(factory, cancellationToken);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.NoContent));
+
+            using var response = await UploadAsync(
+                client,
+                csrf,
+                attendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+
+            Assert.True(
+                response.StatusCode != HttpStatusCode.NotFound,
+                "T029 tests-first baseline: the initial-document route is not mapped yet (404); reconciliation assertions require the route to exist.");
+            Assert.False(
+                response.IsSuccessStatusCode,
+                "A private object without a persisted document link must never be acknowledged as a successful upload.");
+            var failureBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            Assert.DoesNotContain("initial.pdf", failureBody, StringComparison.OrdinalIgnoreCase);
+            var requests = factory.ExternalTransport.Requests.ToArray();
+            Assert.Equal(2, requests.Length);
+            Assert.Equal(HttpMethod.Post, requests[0].Method);
+            Assert.Equal(HttpMethod.Delete, requests[1].Method);
+            const string uploadObjectPathPrefix = "/object/private-documents/";
+            var uploadObjectPath = requests[0].Uri!.AbsolutePath;
+            Assert.StartsWith(uploadObjectPathPrefix, uploadObjectPath, StringComparison.Ordinal);
+            var uploadedObjectKey = Uri.UnescapeDataString(uploadObjectPath[uploadObjectPathPrefix.Length..]);
+            Assert.Equal("/object/private-documents", requests[1].Uri!.AbsolutePath);
+            using (var deleteBody = JsonDocument.Parse(requests[1].Content))
+            {
+                Assert.Equal(new[] { "prefixes" }, deleteBody.RootElement.EnumerateObject().Select(property => property.Name));
+                Assert.Equal(
+                    new[] { uploadedObjectKey },
+                    deleteBody.RootElement.GetProperty("prefixes").EnumerateArray().Select(prefix => prefix.GetString()));
+            }
+            Assert.True(factory.StorageState.UploadSucceeded);
+            Assert.True(factory.StorageState.DeleteSucceeded);
+
+            var documentsAfter = await CountDocumentsAsync(factory, cancellationToken);
+            Assert.True(documentsBefore is not null && documentsAfter is not null,
+                "T028 test-first expectation: DocumentEntity must be mapped to verify failed-link reconciliation.");
+            Assert.Equal(documentsBefore, documentsAfter);
+            var cleanupId = ReadCleanupId(factory.ExternalTransport.Requests.Single(request => request.Method == HttpMethod.Post));
+            await using var cleanupScope = factory.Services.CreateAsyncScope();
+            var cleanupDb = cleanupScope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var cleanupIntent = await cleanupDb.DocumentObjectCleanupIntents
+                .SingleAsync(item => item.Id == cleanupId, cancellationToken);
+            Assert.Equal(DocumentObjectCleanupEntity.CompletedState, cleanupIntent.State);
+            Assert.Equal(1, cleanupIntent.AttemptCount);
+        }
+        finally
+        {
+            if (attendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, attendanceId.Value, cancellationToken);
+            }
+
+            if (partnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, partnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Failed_orphan_delete_is_durably_retried_and_metadata_is_checked_before_each_delete()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory(failDocumentSaveAfterUpload: true);
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        Guid? attendanceId = null;
+        Guid? partnerId = null;
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+            using var response = await UploadAsync(
+                client,
+                csrf,
+                attendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+
+            AssertDocumentStatus(response, HttpStatusCode.ServiceUnavailable, "orphan cleanup scheduled after delete failure");
+            var cleanupId = ReadCleanupId(factory.ExternalTransport.Requests.Single(request => request.Method == HttpMethod.Post));
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                var cleanupIntent = await dbContext.DocumentObjectCleanupIntents
+                    .SingleAsync(item => item.Id == cleanupId, cancellationToken);
+                Assert.Equal(DocumentObjectCleanupEntity.PendingState, cleanupIntent.State);
+                Assert.Equal(1, cleanupIntent.AttemptCount);
+                Assert.Equal("delete_failed", cleanupIntent.LastFailureCategory);
+                Assert.True(cleanupIntent.NextAttemptAt > DateTimeOffset.UtcNow);
+                Assert.False(await dbContext.Documents.AnyAsync(cancellationToken));
+
+                // Simulate a second worker run after the persisted backoff interval.
+                await dbContext.Database.ExecuteSqlAsync($"""
+                    UPDATE justina.document_object_cleanup_intents
+                    SET next_attempt_at = {DateTimeOffset.UtcNow.AddSeconds(-1)}
+                    WHERE id = {cleanupId}
+                    """, cancellationToken);
+            }
+
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.NoContent));
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var cleanupHandler = scope.ServiceProvider.GetRequiredService<DocumentObjectCleanupHandler>();
+                Assert.True(await cleanupHandler.ProcessOneAsync(cleanupId, cancellationToken));
+            }
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                var cleanupIntent = await dbContext.DocumentObjectCleanupIntents
+                    .SingleAsync(item => item.Id == cleanupId, cancellationToken);
+                Assert.Equal(DocumentObjectCleanupEntity.CompletedState, cleanupIntent.State);
+                Assert.Equal(2, cleanupIntent.AttemptCount);
+                Assert.Null(cleanupIntent.NextAttemptAt);
+                Assert.False(await dbContext.Documents.AnyAsync(cancellationToken));
+            }
+
+            var requests = factory.ExternalTransport.Requests.ToArray();
+            Assert.Equal(3, requests.Length);
+            Assert.Equal(HttpMethod.Delete, requests[1].Method);
+            Assert.Equal(HttpMethod.Delete, requests[2].Method);
+        }
+        finally
+        {
+            if (attendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, attendanceId.Value, cancellationToken);
+            }
+
+            if (partnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, partnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Cleanup_retries_stop_at_the_bounded_attempt_limit_with_durable_exhausted_state()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory(failDocumentSaveAfterUpload: true);
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        Guid? attendanceId = null;
+        Guid? partnerId = null;
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+            using var response = await UploadAsync(
+                client,
+                csrf,
+                attendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+
+            AssertDocumentStatus(response, HttpStatusCode.ServiceUnavailable, "initial cleanup failure before bounded retries");
+            var cleanupId = ReadCleanupId(factory.ExternalTransport.Requests.Single(request => request.Method == HttpMethod.Post));
+            for (var expectedAttempt = 2; expectedAttempt <= DocumentObjectCleanupEntity.MaximumAttempts; expectedAttempt++)
+            {
+                await using (var scope = factory.Services.CreateAsyncScope())
+                {
+                    var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                    await dbContext.Database.ExecuteSqlAsync($"""
+                        UPDATE justina.document_object_cleanup_intents
+                        SET next_attempt_at = {DateTimeOffset.UtcNow.AddSeconds(-1)}, revision = revision + 1
+                        WHERE id = {cleanupId}
+                        """, cancellationToken);
+                }
+
+                factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+                await using var workerScope = factory.Services.CreateAsyncScope();
+                var cleanupHandler = workerScope.ServiceProvider.GetRequiredService<DocumentObjectCleanupHandler>();
+                Assert.True(await cleanupHandler.ProcessOneAsync(cleanupId, cancellationToken));
+            }
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                var cleanupIntent = await dbContext.DocumentObjectCleanupIntents
+                    .SingleAsync(item => item.Id == cleanupId, cancellationToken);
+                Assert.Equal(DocumentObjectCleanupEntity.ExhaustedState, cleanupIntent.State);
+                Assert.Equal(DocumentObjectCleanupEntity.MaximumAttempts, cleanupIntent.AttemptCount);
+                Assert.Equal("retry_limit_reached", cleanupIntent.LastFailureCategory);
+                Assert.Null(cleanupIntent.NextAttemptAt);
+
+                var cleanupHandler = scope.ServiceProvider.GetRequiredService<DocumentObjectCleanupHandler>();
+                Assert.False(await cleanupHandler.ProcessOneAsync(cleanupId, cancellationToken));
+            }
+
+            Assert.Equal(DocumentObjectCleanupEntity.MaximumAttempts + 1, factory.ExternalTransport.Requests.Count);
+        }
+        finally
+        {
+            if (attendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, attendanceId.Value, cancellationToken);
+            }
+
+            if (partnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, partnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Reconciliation_completes_an_intent_without_deleting_a_committed_document_object()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        Guid? attendanceId = null;
+        Guid? partnerId = null;
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
+            partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+
+            using var upload = await UploadAsync(
+                client,
+                csrf,
+                attendanceId.Value,
+                "initial.pdf",
+                "application/pdf",
+                ValidPdf,
+                cancellationToken);
+
+            AssertDocumentStatus(upload, HttpStatusCode.Created, "valid initial PDF upload before reconciliation check");
+            using var body = JsonDocument.Parse(await upload.Content.ReadAsStringAsync(cancellationToken));
+            var documentId = ReadDocumentId(body.RootElement);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                await dbContext.Database.ExecuteSqlAsync($"""
+                    UPDATE justina.document_object_cleanup_intents
+                    SET state = 'pending', next_attempt_at = {DateTimeOffset.UtcNow.AddSeconds(-1)}, revision = revision + 1
+                    WHERE id = {documentId}
+                    """, cancellationToken);
+            }
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var cleanupHandler = scope.ServiceProvider.GetRequiredService<DocumentObjectCleanupHandler>();
+                Assert.False(await cleanupHandler.ProcessOneAsync(documentId, cancellationToken));
+            }
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                var cleanupIntent = await dbContext.DocumentObjectCleanupIntents.SingleAsync(item => item.Id == documentId, cancellationToken);
+                Assert.Equal(DocumentObjectCleanupEntity.CompletedState, cleanupIntent.State);
+                Assert.True(await dbContext.Documents.AnyAsync(item => item.Id == documentId, cancellationToken));
+            }
+
+            Assert.Single(factory.ExternalTransport.Requests);
+            Assert.Equal(HttpMethod.Post, factory.ExternalTransport.Requests.Single().Method);
+        }
+        finally
+        {
+            if (attendanceId is not null)
+            {
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, attendanceId.Value, cancellationToken);
+            }
+
+            if (partnerId is not null)
+            {
+                await LeadFlowTestSupport.DeletePartnerAsync(factory, partnerId.Value, cancellationToken);
+            }
+
+            await factory.DeleteUserAsync(user.Id, cancellationToken);
+        }
+    }
+
+    private static async Task<HttpResponseMessage> UploadAsync(
+        HttpClient client,
+        string csrf,
+        Guid attendanceId,
+        string fileName,
+        string contentType,
+        byte[] bytes,
+        CancellationToken cancellationToken,
+        string? idempotencyKey = null)
+    {
+        var content = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        content.Add(file, "file", fileName);
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/attendances/{attendanceId:D}/documents")
+        {
+            Content = content
+        };
+        request.Headers.Add("X-CSRF-Token", csrf);
+        request.Headers.Add("Idempotency-Key", idempotencyKey ?? Guid.NewGuid().ToString("N"));
+        return await client.SendAsync(request, cancellationToken);
+    }
+
+    private static Guid ReadDocumentId(JsonElement response)
+    {
+        if (response.TryGetProperty("documentId", out var documentId))
+        {
+            return documentId.GetGuid();
+        }
+
+        return response.GetProperty("id").GetGuid();
+    }
+
+    private static Guid ReadCleanupId(ExternalHttpRequest request) =>
+        Guid.Parse(Path.GetFileNameWithoutExtension(request.Uri!.AbsolutePath));
+
+    private static async Task<int?> CountDocumentsAsync(
+        JustinaWebApplicationFactory factory,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+        var entityType = dbContext.Model.GetEntityTypes().SingleOrDefault(entity => entity.ClrType.Name == "DocumentEntity");
+        if (entityType is null)
+        {
+            return null;
+        }
+
+        var setMethod = typeof(DbContext).GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Single(candidate => candidate.Name == "Set"
+                && candidate.IsGenericMethodDefinition
+                && candidate.GetParameters().Length == 0);
+        var set = (IEnumerable)setMethod.MakeGenericMethod(entityType.ClrType).Invoke(dbContext, null)!;
+        return set.Cast<object>().Count();
+    }
+
+    private static void AssertDocumentStatus(HttpResponseMessage response, HttpStatusCode expected, string operation)
+    {
+        Assert.True(
+            response.StatusCode == expected,
+            $"T029 document contract: {operation} expected {(int)expected}, observed {(int)response.StatusCode}. A 404 is the expected tests-first missing-route baseline; 5xx responses identify a handler/fixture error.");
+    }
+}
+
+internal sealed class InitialDocumentTestFactory : JustinaWebApplicationFactory
+{
+    private readonly HttpClient storageHttpClient;
+    private readonly IPrivateStorageClient storageClient;
+
+    public InitialDocumentTestFactory(bool failDocumentSaveAfterUpload = false)
+    {
+        StorageState = new PrivateStorageTestState();
+        storageHttpClient = CreateExternalHttpClient();
+        var innerStorageClient = new PrivateStorageClient(
+            storageHttpClient,
+            new Uri("https://storage.justina.test/storage/v1"),
+            "server-only-test-key",
+            "private-documents");
+        storageClient = new TrackingPrivateStorageClient(innerStorageClient, StorageState);
+        FailDocumentSaveAfterUpload = failDocumentSaveAfterUpload;
+    }
+
+    public PrivateStorageTestState StorageState { get; }
+
+    private bool FailDocumentSaveAfterUpload { get; }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Storage:DocumentsBucket"] = "private-documents"
+            }));
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPrivateStorageClient>();
+            services.AddSingleton(storageClient);
+            if (FailDocumentSaveAfterUpload)
+            {
+                services.AddSingleton(StorageState);
+                services.AddSingleton<ISaveChangesInterceptor, FailDocumentSaveAfterUploadInterceptor>();
+                services.AddDbContext<JustinaDbContext>((serviceProvider, options) =>
+                    options.AddInterceptors(serviceProvider.GetServices<ISaveChangesInterceptor>()));
+            }
+        });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            storageHttpClient.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}
+
+internal sealed class PrivateStorageTestState
+{
+    public bool UploadSucceeded { get; set; }
+
+    public bool DeleteSucceeded { get; set; }
+}
+
+internal sealed class TrackingPrivateStorageClient(
+    IPrivateStorageClient inner,
+    PrivateStorageTestState state) : IPrivateStorageClient
+{
+    public async Task UploadAsync(string objectKey, Stream content, string contentType, CancellationToken cancellationToken = default)
+    {
+        await inner.UploadAsync(objectKey, content, contentType, cancellationToken);
+        state.UploadSucceeded = true;
+    }
+
+    public Task<PrivateStorageDownload> DownloadAsync(string objectKey, CancellationToken cancellationToken = default) =>
+        inner.DownloadAsync(objectKey, cancellationToken);
+
+    public async Task DeleteAsync(string objectKey, CancellationToken cancellationToken = default)
+    {
+        await inner.DeleteAsync(objectKey, cancellationToken);
+        state.DeleteSucceeded = true;
+    }
+}
+
+internal sealed class FailDocumentSaveAfterUploadInterceptor(PrivateStorageTestState state) : SaveChangesInterceptor
+{
+    public override InterceptionResult<int> SavingChanges(
+        DbContextEventData eventData,
+        InterceptionResult<int> result)
+    {
+        ThrowIfDocumentMetadataIsBeingSaved(eventData.Context);
+        return base.SavingChanges(eventData, result);
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDocumentMetadataIsBeingSaved(eventData.Context);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    private void ThrowIfDocumentMetadataIsBeingSaved(DbContext? context)
+    {
+        if (state.UploadSucceeded
+            && context?.ChangeTracker.Entries().Any(entry =>
+                entry.Metadata.ClrType.Name == "DocumentObjectCleanupEntity"
+                && entry.State == EntityState.Added) == true)
+        {
+            throw new InvalidOperationException("Cleanup intent must be persisted before private Storage upload.");
+        }
+
+        if (state.UploadSucceeded
+            && context?.ChangeTracker.Entries().Any(entry =>
+                entry.Metadata.ClrType.Name == "DocumentEntity"
+                && entry.State is EntityState.Added or EntityState.Modified) == true)
+        {
+            throw new InvalidOperationException("Simulated document metadata persistence failure after Storage upload.");
+        }
+    }
+}

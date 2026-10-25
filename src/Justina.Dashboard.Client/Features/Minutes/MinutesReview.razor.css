@@ -1,0 +1,420 @@
+.minutes-review {
+    --minutes-paper: #f3f5f7;
+    --minutes-surface: #ffffff;
+    --minutes-ink: #17212b;
+    --minutes-brand: #123c5a;
+    --minutes-muted: #52616b;
+    --minutes-teal: #087e8b;
+    --minutes-line: #d8e0e4;
+    --minutes-focus: #b7791f;
+    --minutes-danger: #a33024;
+    --minutes-danger-wash: #fff5f3;
+    --minutes-danger-line: #e7bdb8;
+    --minutes-success: #056a75;
+    --minutes-success-wash: #e8f4f3;
+    --minutes-warning: #75510a;
+    --minutes-warning-wash: #fff8e9;
+    --minutes-warning-line: #e5c988;
+    background: var(--minutes-paper);
+    color: var(--minutes-ink);
+    font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+    line-height: 1.5;
+    margin: 0 auto;
+    max-width: 78rem;
+    min-height: 100%;
+    padding: clamp(1rem, 3vw, 2.4rem);
+}
+
+.minutes-review *,
+.minutes-review *::before,
+.minutes-review *::after {
+    box-sizing: border-box;
+}
+
+.minutes-review__header {
+    align-items: end;
+    border-bottom: 1px solid var(--minutes-line);
+    display: flex;
+    gap: 2rem;
+    justify-content: space-between;
+    margin-bottom: 1.2rem;
+    padding-bottom: 1.25rem;
+}
+
+.minutes-review__eyebrow {
+    color: var(--minutes-teal);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    margin: 0 0 0.4rem;
+    text-transform: uppercase;
+}
+
+.minutes-review__header h1 {
+    color: var(--minutes-brand);
+    font-size: clamp(1.9rem, 4vw, 2.7rem);
+    letter-spacing: -0.04em;
+    line-height: 1.08;
+    margin: 0;
+}
+
+.minutes-review__header p:last-child {
+    color: var(--minutes-muted);
+    margin: 0.55rem 0 0;
+    max-width: 62ch;
+}
+
+.minutes-review__attendance {
+    display: grid;
+    flex: 0 0 auto;
+    gap: 0.2rem;
+    text-align: right;
+}
+
+.minutes-review__attendance span,
+.minutes-review__summary {
+    color: var(--minutes-muted);
+    font-size: 0.86rem;
+}
+
+.minutes-review__attendance code {
+    color: var(--minutes-brand);
+    font-size: 0.83rem;
+    overflow-wrap: anywhere;
+}
+
+.minutes-review__notice {
+    align-items: start;
+    border-left: 3px solid var(--minutes-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    justify-content: space-between;
+    margin: 0 0 1rem;
+    padding: 0.8rem 1rem;
+}
+
+.minutes-review__notice p {
+    flex: 1 1 22rem;
+    margin: 0;
+}
+
+.minutes-review__notice ul {
+    flex-basis: 100%;
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.minutes-review__notice--loading,
+.minutes-review__notice--empty {
+    background: var(--minutes-surface);
+    border-left-color: var(--minutes-line);
+    color: var(--minutes-muted);
+}
+
+.minutes-review__notice--error {
+    background: var(--minutes-danger-wash);
+    border-left-color: var(--minutes-danger);
+    color: var(--minutes-danger);
+}
+
+.minutes-review__notice--success {
+    background: var(--minutes-success-wash);
+    border-left-color: var(--minutes-teal);
+    color: var(--minutes-success);
+}
+
+.minutes-review__notice--conflict {
+    background: var(--minutes-warning-wash);
+    border-left-color: var(--minutes-warning);
+    color: var(--minutes-warning);
+}
+
+.minutes-review__summary {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 0.8rem;
+    margin: 0.2rem 0 1rem;
+}
+
+.minutes-review__version {
+    color: var(--minutes-brand);
+    font-weight: 700;
+}
+
+.minutes-review__summary-state,
+.minutes-field__state {
+    border-radius: 999px;
+    display: inline-flex;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.35;
+    padding: 0.2rem 0.6rem;
+}
+
+.minutes-review__summary-state--confirmed,
+.minutes-field__state--confirmed {
+    background: var(--minutes-success-wash);
+    color: var(--minutes-success);
+}
+
+.minutes-review__summary-state--draft,
+.minutes-field__state--pending,
+.minutes-field__state--corrected {
+    background: var(--minutes-warning-wash);
+    color: var(--minutes-warning);
+}
+
+.minutes-review__summary-state--empty,
+.minutes-field__state--neutral,
+.minutes-field__state--new {
+    background: #edf1f3;
+    color: var(--minutes-muted);
+}
+
+.minutes-review__unsaved {
+    color: var(--minutes-warning);
+    font-weight: 650;
+}
+
+.minutes-editor {
+    background: var(--minutes-surface);
+    border-top: 1px solid var(--minutes-line);
+    min-width: 0;
+}
+
+.minutes-field {
+    display: grid;
+    gap: 1.15rem;
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+    padding: 1.15rem 0;
+}
+
+.minutes-field + .minutes-field {
+    border-top: 1px solid var(--minutes-line);
+}
+
+.minutes-field__editor {
+    display: grid;
+    gap: 0.9rem;
+    min-width: 0;
+}
+
+.minutes-field__control {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.minutes-field__control label,
+.pre-contract__field label {
+    color: var(--minutes-ink);
+    font-size: 0.88rem;
+    font-weight: 650;
+}
+
+.minutes-field__control input,
+.minutes-field__control textarea,
+.pre-contract__field select,
+.pre-contract__field textarea {
+    background: var(--minutes-surface);
+    border: 1px solid #9eacb3;
+    border-radius: 0.3rem;
+    color: var(--minutes-ink);
+    font: inherit;
+    min-height: 2.8rem;
+    padding: 0.65rem 0.75rem;
+    width: 100%;
+}
+
+.minutes-field__control textarea,
+.pre-contract__field textarea {
+    min-height: 6rem;
+    resize: vertical;
+}
+
+.minutes-field__control input:focus-visible,
+.minutes-field__control textarea:focus-visible,
+.pre-contract__field select:focus-visible,
+.pre-contract__field textarea:focus-visible,
+.minutes-button:focus-visible,
+.pre-contract-button:focus-visible,
+.pre-contract__back:focus-visible {
+    outline: 3px solid var(--minutes-focus);
+    outline-offset: 2px;
+}
+
+.minutes-field__control input:disabled,
+.minutes-field__control textarea:disabled {
+    background: #f3f5f7;
+    color: #52616b;
+}
+
+.minutes-field__rail {
+    align-content: start;
+    border-left: 1px solid var(--minutes-line);
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.1rem 0 0.1rem 1rem;
+}
+
+.minutes-field__rail dl {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+}
+
+.minutes-field__rail dl div {
+    display: grid;
+    gap: 0.1rem;
+}
+
+.minutes-field__rail dt {
+    color: var(--minutes-muted);
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.minutes-field__rail dd {
+    font-size: 0.83rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.minutes-field__change {
+    color: var(--minutes-warning);
+    font-size: 0.8rem;
+    margin: 0;
+}
+
+.minutes-editor__add-row {
+    border-top: 1px solid var(--minutes-line);
+    padding: 0.9rem 0;
+}
+
+.minutes-review__follow-up {
+    align-items: center;
+    border-block: 1px solid var(--minutes-line);
+    color: var(--minutes-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    justify-content: space-between;
+    margin: 0.7rem 0 0;
+    padding: 0.85rem 0;
+}
+
+.minutes-review__follow-up a {
+    color: var(--minutes-brand);
+    font-weight: 700;
+    text-underline-offset: 0.18em;
+}
+
+.minutes-actions {
+    border-top: 1px solid var(--minutes-line);
+    display: grid;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    padding-top: 1rem;
+}
+
+.minutes-actions__note {
+    color: var(--minutes-muted);
+    font-size: 0.84rem;
+    margin: 0;
+}
+
+.minutes-actions__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    justify-content: flex-end;
+}
+
+.minutes-button,
+.pre-contract-button {
+    align-items: center;
+    border: 1px solid transparent;
+    border-radius: 0.3rem;
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    font-weight: 650;
+    justify-content: center;
+    min-height: 2.8rem;
+    padding: 0.6rem 0.9rem;
+    text-align: center;
+}
+
+.minutes-button:disabled,
+.pre-contract-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+}
+
+.minutes-button--primary,
+.pre-contract-button--primary {
+    background: var(--minutes-teal);
+    border-color: var(--minutes-teal);
+    color: #ffffff;
+}
+
+.minutes-button--primary:hover:not(:disabled),
+.pre-contract-button--primary:hover:not(:disabled) {
+    background: #056a75;
+    border-color: #056a75;
+}
+
+.minutes-button--secondary,
+.minutes-button--quiet,
+.pre-contract-button--secondary {
+    background: var(--minutes-surface);
+    border-color: var(--minutes-line);
+    color: var(--minutes-brand);
+}
+
+.minutes-button--secondary:hover:not(:disabled),
+.minutes-button--quiet:hover:not(:disabled),
+.pre-contract-button--secondary:hover:not(:disabled) {
+    background: #f7f9fa;
+    border-color: #9eacb3;
+}
+
+.minutes-button--quiet {
+    font-size: 0.78rem;
+    justify-self: start;
+    min-height: 2rem;
+    padding: 0.25rem 0.45rem;
+}
+
+@media (max-width: 48rem) {
+    .minutes-review__header {
+        align-items: start;
+        flex-direction: column;
+        gap: 0.8rem;
+    }
+
+    .minutes-review__attendance {
+        text-align: left;
+    }
+
+    .minutes-field {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .minutes-field__rail {
+        border-left: 0;
+        border-top: 1px solid var(--minutes-line);
+        padding: 0.8rem 0 0;
+    }
+
+    .minutes-actions__buttons {
+        justify-content: stretch;
+    }
+
+    .minutes-actions__buttons .minutes-button {
+        flex: 1 1 100%;
+    }
+}

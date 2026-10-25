@@ -14,7 +14,7 @@ EXPOSE 8080
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Justina.Api.dll"]
 
-FROM mcr.microsoft.com/dotnet/runtime:11.0.0-rc.2 AS worker
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-rc.2 AS worker
 WORKDIR /app
 COPY --from=publish /app/publish .
 RUN mkdir -p /var/lib/justina/keyring && chown -R "$APP_UID:$APP_UID" /var/lib/justina

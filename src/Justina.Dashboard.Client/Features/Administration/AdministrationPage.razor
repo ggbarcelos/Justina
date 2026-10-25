@@ -1,0 +1,277 @@
+@page "/administration"
+@using Justina.Dashboard.Client.Features.Administration
+@using Justina.Ui.Shared.Administration
+
+<PageTitle>Partner access · Justina</PageTitle>
+<HeadContent>
+    <link href="Justina.Dashboard.Client.styles.css" rel="stylesheet" />
+</HeadContent>
+
+<main class="admin-page">
+    <header class="admin-page__header">
+        <div>
+            <p class="admin-page__eyebrow">Administration</p>
+            <h1>Partner access</h1>
+            <p>Register a partner, define the maximum scope, then configure each contact separately.</p>
+        </div>
+        <span class="admin-page__mark" aria-hidden="true">J</span>
+    </header>
+
+    @if (_isLoading)
+    {
+        <p class="admin-state admin-state--loading" role="status" aria-live="polite">Loading the access catalog…</p>
+    }
+    else if (_initialCatalog is null && _partner is null)
+    {
+        <section class="admin-state admin-state--error" role="alert">
+            <h2>Access catalog unavailable</h2>
+            <p>@_pageError</p>
+            <button class="admin-button admin-button--secondary" type="button" @onclick="LoadCatalogAsync">Try again</button>
+        </section>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(_pageError))
+        {
+            <div class="admin-state admin-state--error" role="alert">@_pageError</div>
+        }
+        @if (!string.IsNullOrWhiteSpace(_pageSuccess))
+        {
+            <div class="admin-state admin-state--success" role="status">@_pageSuccess</div>
+        }
+
+        @if (_partner is null)
+        {
+            <section class="admin-workspace" aria-labelledby="partner-heading">
+                <div class="admin-main-column">
+                    <section class="admin-section">
+                        <div class="admin-section__heading">
+                            <div>
+                                <h2 id="partner-heading">Partner details</h2>
+                                <p>Identification and address belong to the partner record.</p>
+                            </div>
+                        </div>
+
+                        <div class="admin-field-grid admin-field-grid--two" @oninput="ClearPartnerErrors" @onchange="ClearPartnerErrors">
+                            <div class="admin-field">
+                                <label for="partner-kind">Partner type</label>
+                                <select id="partner-kind" value="@_partnerKind" @onchange="ChangePartnerKind">
+                                    <option value="individual">Person</option>
+                                    <option value="company">Company</option>
+                                </select>
+                            </div>
+                            <div class="admin-field">
+                                <label for="partner-name">@(_partnerKind == "individual" ? "Full name" : "Legal name")</label>
+                                <input id="partner-name" @bind="_partnerName" @bind:event="oninput" autocomplete="@(_partnerKind == "individual" ? "name" : "organization")" aria-describedby="@PartnerValidationId" />
+                            </div>
+                            @if (_partnerKind == "individual")
+                            {
+                                <div class="admin-field">
+                                    <label for="partner-cpf">CPF</label>
+                                    <input id="partner-cpf" @bind="_cpf" @bind:event="oninput" inputmode="numeric" autocomplete="off" aria-describedby="@PartnerValidationId" />
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="admin-field">
+                                    <label for="partner-cnpj">CNPJ</label>
+                                    <input id="partner-cnpj" @bind="_cnpj" @bind:event="oninput" inputmode="numeric" autocomplete="off" aria-describedby="@PartnerValidationId" />
+                                </div>
+                            }
+                        </div>
+
+                        <div class="admin-section__subheading">
+                            <h3>Address</h3>
+                            <p>Use the address registered for this partner.</p>
+                        </div>
+                        <div class="admin-field-grid admin-field-grid--three" @oninput="ClearPartnerErrors" @onchange="ClearPartnerErrors">
+                            <div class="admin-field admin-field--wide">
+                                <label for="partner-street">Street and number</label>
+                                <input id="partner-street" @bind="_street" @bind:event="oninput" autocomplete="street-address" aria-describedby="@PartnerValidationId" />
+                            </div>
+                            <div class="admin-field">
+                                <label for="partner-city">City</label>
+                                <input id="partner-city" @bind="_city" @bind:event="oninput" autocomplete="address-level2" aria-describedby="@PartnerValidationId" />
+                            </div>
+                            <div class="admin-field admin-field--state">
+                                <label for="partner-state">State</label>
+                                <input id="partner-state" @bind="_state" @bind:event="oninput" autocomplete="address-level1" maxlength="32" aria-describedby="@PartnerValidationId" />
+                            </div>
+                        </div>
+
+                        @if (_partnerErrors.Count > 0)
+                        {
+                            <div id="partner-validation" class="admin-validation" role="alert">
+                                <p>Review these fields before creating the partner:</p>
+                                <ul>
+                                    @foreach (var error in _partnerErrors)
+                                    {
+                                        <li @key="error">@error</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </section>
+
+                    <section class="admin-section admin-section--scope" aria-labelledby="scope-heading">
+                        <div class="admin-section__heading">
+                            <div>
+                                <h2 id="scope-heading">Maximum partner scope</h2>
+                                <p>Contacts can receive only actions selected here. You can narrow this further for each person.</p>
+                            </div>
+                        </div>
+                        <AccessActionList AriaLabel="Maximum partner scope" IdPrefix="partner-scope" Actions="PartnerScopeActions" ActionChanged="TogglePartnerScopeAsync" />
+                    </section>
+
+                    <div class="admin-actions">
+                        <button class="admin-button admin-button--primary" type="button" disabled="@_creatingPartner" @onclick="CreatePartnerAsync">
+                            @(_creatingPartner ? "Creating partner…" : "Create partner and continue")
+                        </button>
+                    </div>
+                </div>
+
+                <aside class="admin-side-rail" aria-label="Next step">
+                    <p class="admin-side-rail__label">After this step</p>
+                    <h2>Configure each contact</h2>
+                    <p>Add multiple named contacts, choose a reusable level, adjust actions and menus, then review the server’s effective access before saving.</p>
+                    <p class="admin-side-rail__note">A menu only changes navigation. It does not grant permission to an action or record.</p>
+                </aside>
+            </section>
+        }
+        else
+        {
+            <section class="admin-created-partner" aria-label="Created partner" role="status">
+                <div>
+                    <p class="admin-page__eyebrow">Partner created</p>
+                    <h2>@_partner.Name</h2>
+                    <p>@(_partner.Kind == "individual" ? "Person" : "Company") · @_partner.Address.City, @_partner.Address.State</p>
+                </div>
+                <span class="admin-revision">Scope revision @_partner.AccessRevision</span>
+            </section>
+
+            @if (_partnerCatalog is null)
+            {
+                <section class="admin-state admin-state--error" role="alert">
+                    <h2>Contact access catalog unavailable</h2>
+                    <p>@_catalogError</p>
+                    <button class="admin-button admin-button--secondary" type="button" @onclick="ReloadPartnerCatalogAsync">Try again</button>
+                </section>
+            }
+            else
+            {
+                <div class="admin-contact-heading">
+                    <div>
+                        <h2>Contacts</h2>
+                        <p>Each person gets an individual account and access snapshot.</p>
+                    </div>
+                    <button class="admin-button admin-button--secondary" type="button" @onclick="AddContact">Add contact</button>
+                </div>
+
+                @if (_contacts.Count == 0)
+                {
+                    <section class="admin-state admin-state--empty">
+                        <h3>No contacts added yet</h3>
+                        <p>Add the first contact to configure their sign-in email and access.</p>
+                    </section>
+                }
+
+                @foreach (var contact in _contacts)
+                {
+                    <article class="admin-contact-card" @key="contact.Id" aria-labelledby="contact-heading-@contact.Id">
+                        <header class="admin-contact-card__header">
+                            <div>
+                                <p class="admin-page__eyebrow">Individual access</p>
+                                <h3 id="contact-heading-@contact.Id">@(string.IsNullOrWhiteSpace(contact.Name) ? "New contact" : contact.Name)</h3>
+                            </div>
+                            @if (!contact.Saved && _contacts.Count > 1)
+                            {
+                                <button class="admin-text-button" type="button" disabled="@contact.IsSaving" @onclick="() => RemoveContact(contact)">Remove contact</button>
+                            }
+                            @if (contact.Saved)
+                            {
+                                <span class="admin-badge admin-badge--success">@contact.SavedState</span>
+                            }
+                        </header>
+
+                        @if (!contact.Saved)
+                        {
+                            <div class="admin-contact-card__grid" @oninput="() => InvalidatePreview(contact)" @onchange="() => InvalidatePreview(contact)">
+                                <section class="admin-contact-card__setup" aria-label="Contact and access configuration">
+                                    <div class="admin-field-grid admin-field-grid--two">
+                                        <div class="admin-field">
+                                            <label for="contact-name-@contact.Id">Full name</label>
+                                            <input id="contact-name-@contact.Id" @bind="contact.Name" @bind:event="oninput" autocomplete="name" disabled="@contact.IsSaving" aria-describedby="@ContactValidationId(contact)" />
+                                        </div>
+                                        <div class="admin-field">
+                                            <label for="contact-email-@contact.Id">Sign-in email</label>
+                                            <input id="contact-email-@contact.Id" type="email" @bind="contact.Email" @bind:event="oninput" autocomplete="email" disabled="@contact.IsSaving" aria-describedby="@ContactValidationId(contact)" />
+                                        </div>
+                                    </div>
+
+                                    <div inert="@contact.IsSaving" aria-disabled="@contact.IsSaving">
+                                        <AccessLevelSelector InputId="@LevelInputId(contact)"
+                                                             Levels="LevelOptions"
+                                                             SelectedLevelId="contact.AccessLevelId"
+                                                             SelectedLevelChanged="level => ChangeLevelAsync(contact, level)" />
+                                    </div>
+
+                                    <div class="admin-editor-block">
+                                        <div class="admin-section__subheading">
+                                            <h4>Actions for this contact</h4>
+                                            <p>Choose the actions this contact can use within the partner’s maximum scope.</p>
+                                        </div>
+                                        <AccessActionList AriaLabel="Contact actions" IdPrefix="@ContactActionIdPrefix(contact)" Actions="ContactActions(contact)" CanEdit="@(!contact.IsSaving)" ActionChanged="change => ToggleContactActionAsync(contact, change)" />
+                                    </div>
+
+                                    <div class="admin-editor-block">
+                                        <MenuSelector IdPrefix="@ContactMenuIdPrefix(contact)"
+                                                      Guidance="Menu visibility changes navigation only. It does not grant access to actions or records."
+                                                      Menus="ContactMenus(contact)"
+                                                      CanEdit="@(!contact.IsSaving)"
+                                                      MenuChanged="change => ToggleContactMenuAsync(contact, change)" />
+                                    </div>
+
+                                    @if (contact.ValidationErrors.Count > 0)
+                                    {
+                                        <div id="contact-validation-@contact.Id" class="admin-validation" role="alert">
+                                            <p>Review the contact setup:</p>
+                                            <ul>
+                                                @foreach (var error in contact.ValidationErrors)
+                                                {
+                                                    <li @key="error">@error</li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
+
+                                    <div class="admin-actions admin-actions--contact">
+                                        <button class="admin-button admin-button--secondary" type="button" disabled="@(contact.IsPreviewing || contact.IsSaving)" @onclick="() => PreviewContactAsync(contact)">
+                                            @(contact.IsPreviewing ? "Checking access…" : "Review access")
+                                        </button>
+                                        <button class="admin-button admin-button--primary" type="button" disabled="@(!CanSaveContact(contact))" @onclick="() => SaveContactAsync(contact)">
+                                            @(contact.IsSaving ? "Saving contact…" : "Save and activate contact")
+                                        </button>
+                                    </div>
+                                </section>
+
+                                <aside class="admin-preview-rail" aria-label="Server access preview">
+                                    <EffectiveAccessSummary Title="Server preview"
+                                                            IsLoading="contact.IsPreviewing"
+                                                            ErrorMessage="contact.PreviewError"
+                                                            Preview="contact.Preview" />
+                                </aside>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="admin-contact-saved" role="status">
+                                <p>@contact.Name is saved as <strong>@contact.SavedState</strong>.</p>
+                                <p>@contact.SavedGrantCount effective actions · @contact.SavedMenuCount visible menus.</p>
+                            </div>
+                        }
+                    </article>
+                }
+            }
+        }
+    }
+</main>

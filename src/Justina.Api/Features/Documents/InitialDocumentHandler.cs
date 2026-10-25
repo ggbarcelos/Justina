@@ -1,0 +1,540 @@
+using System.Security.Cryptography;
+using Justina.AdminCore.Administration;
+using Justina.Api.Features.Access;
+using Justina.Api.Features.Leads;
+using Justina.Api.Infrastructure.Http;
+using Justina.Api.Infrastructure.Identity;
+using Justina.Api.Infrastructure.Persistence;
+using Justina.Api.Infrastructure.Storage;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Npgsql;
+
+namespace Justina.Api.Features.Documents;
+
+public sealed record InitialDocumentResponse(
+    Guid DocumentId,
+    Guid AttendanceId,
+    Guid? ItemId,
+    DateTimeOffset UploadedAt,
+    string ContentType,
+    long SizeBytes,
+    string State);
+
+/// <summary>Handles private initial-PDF upload, metadata listing, and authorized streaming.</summary>
+public sealed class InitialDocumentHandler(
+    JustinaDbContext dbContext,
+    JustinaAdministrationCatalog catalog,
+    JustinaPartnerAccessAuthorizationPolicy partnerAccessPolicy,
+    UserManager<AppIdentityUser> userManager,
+    IPrivateStorageClient storageClient,
+    DocumentObjectCleanupHandler cleanupHandler,
+    IConfiguration configuration,
+    TimeProvider timeProvider,
+    ILogger<InitialDocumentHandler> logger)
+{
+    private const long DefaultMaximumUploadBytes = 10 * 1024 * 1024;
+    private const long MultipartEnvelopeBytes = 64 * 1024;
+    private static readonly PermissionGrant DocumentUploadGrant = new(
+        JustinaAdministrationCatalog.ModuleKeys.Documents,
+        JustinaAdministrationCatalog.ResourceKeys.Document,
+        JustinaAdministrationCatalog.ActionKeys.UploadDocument);
+    private static readonly PermissionGrant DocumentReadGrant = new(
+        JustinaAdministrationCatalog.ModuleKeys.Documents,
+        JustinaAdministrationCatalog.ResourceKeys.Document,
+        JustinaAdministrationCatalog.ActionKeys.ReadDocument);
+
+    public async Task<IResult> UploadAsync(
+        HttpContext context,
+        Guid attendanceId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (actor.Audience == PublicAudience.Internal
+            && !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser).ConfigureAwait(false))
+        {
+            return Results.Forbid();
+        }
+
+        if (actor.Audience == PublicAudience.Partner
+            && !await IsPartnerActionAllowedAsync(actor, DocumentUploadGrant, cancellationToken).ConfigureAwait(false))
+        {
+            return Results.Forbid();
+        }
+
+        var attendanceQuery = dbContext.Attendances.AsNoTracking().Where(item => item.Id == attendanceId);
+        if (actor.Audience == PublicAudience.Partner)
+        {
+            attendanceQuery = attendanceQuery.Where(item => item.PartnerId == actor.PartnerId);
+        }
+
+        var attendance = await attendanceQuery.SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (attendance is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (!TryGetStorageSettings(out var bucketName)
+            || !TryGetMaximumUploadBytes(out var maximumUploadBytes))
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        if (!context.Request.HasFormContentType)
+        {
+            return InvalidField("file", "Upload a PDF using multipart/form-data.");
+        }
+
+        if (context.Request.ContentLength is long requestLength
+            && requestLength > maximumUploadBytes + MultipartEnvelopeBytes)
+        {
+            return InvalidField("file", "PDF exceeds the configured upload size limit.");
+        }
+
+        try
+        {
+            context.Features.Set<IFormFeature>(new FormFeature(
+                context.Request,
+                new FormOptions
+                {
+                    MultipartBodyLengthLimit = checked(maximumUploadBytes + MultipartEnvelopeBytes)
+                }));
+        }
+        catch (OverflowException)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        IFormCollection form;
+        try
+        {
+            form = await context.Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidDataException)
+        {
+            return InvalidField("file", "Upload a valid multipart PDF file.");
+        }
+        catch (BadHttpRequestException)
+        {
+            return InvalidField("file", "Upload a valid multipart PDF file.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(form["itemId"]))
+        {
+            return InvalidField("itemId", "Initial documents are not linked to a checklist item.");
+        }
+
+        var file = form.Files.GetFile("file");
+        if (file is null || file.Length <= 0 || file.Length > maximumUploadBytes)
+        {
+            return InvalidField("file", "A non-empty PDF within the configured size limit is required.");
+        }
+
+        if (!string.Equals(file.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            return InvalidField("file", "Only application/pdf uploads are accepted.");
+        }
+
+        if (!TryReadIdempotencyKey(context.Request, out var idempotencyKey))
+        {
+            return InvalidField("Idempotency-Key", "A single non-empty Idempotency-Key header is required.");
+        }
+
+        var idempotencyKeyHash = DocumentEntity.HashIdempotencyKey(idempotencyKey);
+        await using var signatureStream = file.OpenReadStream();
+        var signature = new byte[5];
+        var signatureLength = await signatureStream.ReadAsync(signature.AsMemory(), cancellationToken).ConfigureAwait(false);
+        if (signatureLength != signature.Length
+            || !signature.AsSpan().SequenceEqual("%PDF-"u8))
+        {
+            return InvalidField("file", "The uploaded file does not have a PDF signature.");
+        }
+
+        await using var checksumStream = file.OpenReadStream();
+        var checksum = Convert.ToHexStringLower(await SHA256.HashDataAsync(checksumStream, cancellationToken).ConfigureAwait(false));
+        var requestFingerprint = DocumentEntity.ComputeRequestFingerprint(
+            attendanceId,
+            "application/pdf",
+            file.Length,
+            checksum);
+
+        var existing = await dbContext.Documents.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.UploadedByUserId == actor.AdminUserId
+                && item.IdempotencyKeyHash == idempotencyKeyHash, cancellationToken)
+            .ConfigureAwait(false);
+        if (existing is not null)
+        {
+            if (existing.AttendanceId != attendanceId)
+            {
+                return Results.Conflict(new { code = "idempotency_key_reused" });
+            }
+
+            return existing.RequestFingerprint == requestFingerprint
+                ? Created(existing)
+                : Results.Conflict(new { code = "idempotency_key_reused" });
+        }
+
+        var documentId = Guid.NewGuid();
+        var objectKey = $"initial/{attendanceId:N}/{documentId:N}.pdf";
+        var cleanupIntent = new DocumentObjectCleanupEntity(
+            documentId,
+            bucketName,
+            objectKey,
+            timeProvider.GetUtcNow());
+        dbContext.DocumentObjectCleanupIntents.Add(cleanupIntent);
+        try
+        {
+            // Commit a non-sensitive cleanup intent before any Storage side effect. A later
+            // database outage cannot erase the worker's ability to find the possible object.
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (IsPersistenceFailure(exception, cancellationToken))
+        {
+            dbContext.ChangeTracker.Clear();
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        try
+        {
+            await using var uploadStream = file.OpenReadStream();
+            await storageClient.UploadAsync(objectKey, uploadStream, "application/pdf", cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (IsStorageFailure(exception, cancellationToken))
+        {
+            try
+            {
+                cleanupIntent.ScheduleImmediately(timeProvider.GetUtcNow(), "upload_failed");
+                await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception persistenceException) when (IsPersistenceFailure(persistenceException, cancellationToken))
+            {
+                // The reserved intent is still durable and becomes eligible after its lease.
+                logger.LogWarning(
+                    "Private document cleanup could not be accelerated with category {FailureCategory}.",
+                    "document_cleanup.schedule_unavailable");
+            }
+
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        var uploadedAt = timeProvider.GetUtcNow();
+        var document = new DocumentEntity(
+            documentId,
+            attendanceId,
+            itemId: null,
+            actor.AdminUserId,
+            uploadedAt,
+            bucketName,
+            objectKey,
+            "application/pdf",
+            file.Length,
+            checksum,
+            idempotencyKeyHash,
+            requestFingerprint);
+        dbContext.Documents.Add(document);
+        cleanupIntent.MarkCompleted();
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return Created(document);
+        }
+        catch (Exception exception) when (IsPersistenceFailure(exception, cancellationToken))
+        {
+            return await ReconcileFailedMetadataWriteAsync(document, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    public async Task<IResult> ListAsync(HttpContext context, Guid attendanceId, CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (actor.Audience == PublicAudience.Internal
+            && !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser).ConfigureAwait(false))
+        {
+            return Results.Forbid();
+        }
+
+        if (actor.Audience == PublicAudience.Partner
+            && !await IsPartnerActionAllowedAsync(actor, DocumentReadGrant, cancellationToken).ConfigureAwait(false))
+        {
+            return Results.Forbid();
+        }
+
+        if (!await dbContext.Attendances.AsNoTracking()
+                .AnyAsync(item => item.Id == attendanceId
+                    && (actor.Audience != PublicAudience.Partner || item.PartnerId == actor.PartnerId), cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return Results.NotFound();
+        }
+
+        var documents = await dbContext.Documents.AsNoTracking()
+            .Where(item => item.AttendanceId == attendanceId)
+            .OrderBy(item => item.UploadedAt)
+            .ThenBy(item => item.Id)
+            .Select(item => ToResponse(item))
+            .ToArrayAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(documents);
+    }
+
+    public async Task<IResult> DownloadAsync(
+        HttpContext context,
+        Guid attendanceId,
+        Guid documentId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (actor.Audience == PublicAudience.Internal
+            && !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser).ConfigureAwait(false))
+        {
+            return Results.Forbid();
+        }
+
+        if (actor.Audience == PublicAudience.Partner
+            && !await IsPartnerActionAllowedAsync(actor, DocumentReadGrant, cancellationToken).ConfigureAwait(false))
+        {
+            return Results.Forbid();
+        }
+
+        if (actor.Audience == PublicAudience.Partner
+            && !await dbContext.Attendances.AsNoTracking()
+                .AnyAsync(item => item.Id == attendanceId && item.PartnerId == actor.PartnerId, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return Results.NotFound();
+        }
+
+        var document = await dbContext.Documents.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == documentId && item.AttendanceId == attendanceId, cancellationToken)
+            .ConfigureAwait(false);
+        if (document is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (!TryGetStorageSettings(out var bucketName)
+            || !string.Equals(document.BucketName, bucketName, StringComparison.Ordinal))
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        PrivateStorageDownload download;
+        try
+        {
+            download = await storageClient.DownloadAsync(document.ObjectKey, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (IsStorageFailure(exception, cancellationToken))
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        if (download.ContentType is not null
+            && !string.Equals(download.ContentType.Split(';')[0].Trim(), "application/pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            await download.DisposeAsync().ConfigureAwait(false);
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return new PrivatePdfStreamResult(download);
+    }
+
+    private async Task<IResult> ReconcileFailedMetadataWriteAsync(
+        DocumentEntity attemptedDocument,
+        CancellationToken cancellationToken)
+    {
+        dbContext.ChangeTracker.Clear();
+        try
+        {
+            var persistedById = await dbContext.Documents.AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == attemptedDocument.Id, cancellationToken)
+                .ConfigureAwait(false);
+            if (persistedById is not null)
+            {
+                return Created(persistedById);
+            }
+
+            var persistedByKey = await dbContext.Documents.AsNoTracking()
+                .SingleOrDefaultAsync(item => item.UploadedByUserId == attemptedDocument.UploadedByUserId
+                    && item.IdempotencyKeyHash == attemptedDocument.IdempotencyKeyHash, cancellationToken)
+                .ConfigureAwait(false);
+            await QueueOrphanCleanupAsync(attemptedDocument.Id, cancellationToken).ConfigureAwait(false);
+            if (persistedByKey is not null)
+            {
+                return persistedByKey.RequestFingerprint == attemptedDocument.RequestFingerprint
+                    ? Created(persistedByKey)
+                    : Results.Conflict(new { code = "idempotency_key_reused" });
+            }
+        }
+        catch (Exception exception) when (IsPersistenceFailure(exception, cancellationToken))
+        {
+            // The database outcome is uncertain. The pre-upload reservation remains durable,
+            // and the worker checks committed metadata before every delete attempt.
+            logger.LogWarning(
+                "Document metadata reconciliation remains scheduled with category {FailureCategory}.",
+                "document_cleanup.metadata_reconciliation_pending");
+        }
+
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    private async Task QueueOrphanCleanupAsync(Guid cleanupId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var intent = await dbContext.DocumentObjectCleanupIntents
+                .SingleAsync(item => item.Id == cleanupId, cancellationToken)
+                .ConfigureAwait(false);
+            intent.ScheduleImmediately(timeProvider.GetUtcNow(), "metadata_write_failed");
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await cleanupHandler.ProcessOneAsync(cleanupId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (IsPersistenceFailure(exception, cancellationToken))
+        {
+            // The pre-upload intent remains durable even if immediate reconciliation is unavailable.
+            logger.LogWarning(
+                "Private document cleanup remains durably scheduled with category {FailureCategory}.",
+                "document_cleanup.reconciliation_deferred");
+        }
+    }
+
+    private bool TryGetStorageSettings(out string bucketName)
+    {
+        bucketName = configuration["Storage:DocumentsBucket"]?.Trim() ?? string.Empty;
+        return bucketName.Length is > 0 and <= 128
+            && bucketName.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
+    }
+
+    private bool TryGetMaximumUploadBytes(out long maximumUploadBytes)
+    {
+        var configured = configuration.GetValue<long?>("Storage:MaxDocumentUploadBytes");
+        maximumUploadBytes = configured ?? DefaultMaximumUploadBytes;
+        return maximumUploadBytes > 0 && maximumUploadBytes <= int.MaxValue - MultipartEnvelopeBytes;
+    }
+
+    private static bool TryReadIdempotencyKey(HttpRequest request, out string key)
+    {
+        var values = request.Headers["Idempotency-Key"];
+        key = values.Count == 1 ? values[0]?.Trim() ?? string.Empty : string.Empty;
+        return key.Length is > 0 and <= 512 && !key.Any(char.IsControl);
+    }
+
+    private static bool TryGetActor(HttpContext context, out DocumentActor actor)
+    {
+        actor = default!;
+        var audience = context.Features.Get<PublicRequestContext>()?.Audience;
+        if (audience is not (PublicAudience.Internal or PublicAudience.Partner)
+            || context.Items[SessionValidator.ValidatedSessionItemKey] is not ValidatedSession validated
+            || validated.User.AdminUserId == Guid.Empty)
+        {
+            return false;
+        }
+
+        if (audience == PublicAudience.Internal
+            && (validated.Session.Audience != IdentityAudiences.Internal || validated.Session.PartnerId is not null))
+        {
+            return false;
+        }
+
+        if (audience == PublicAudience.Partner
+            && (validated.Session.Audience != IdentityAudiences.Partner
+                || validated.Session.PartnerId is not Guid partnerId
+                || validated.PartnerIdentity?.PartnerId != partnerId))
+        {
+            return false;
+        }
+
+        actor = new DocumentActor(
+            validated.User.AdminUserId,
+            audience.Value,
+            audience == PublicAudience.Partner ? validated.PartnerIdentity!.PartnerId : null,
+            validated.User);
+        return true;
+    }
+
+    private async Task<bool> IsPartnerActionAllowedAsync(
+        DocumentActor actor,
+        PermissionGrant grant,
+        CancellationToken cancellationToken)
+    {
+        if (actor.Audience != PublicAudience.Partner)
+        {
+            return true;
+        }
+
+        return actor.PartnerId is not null
+            && catalog.CanGrantToPartner(grant)
+            && await partnerAccessPolicy.IsAllowedAsync(actor.AdminUserId, grant, cancellationToken)
+                .ConfigureAwait(false);
+    }
+
+    private static bool IsStorageFailure(Exception exception, CancellationToken cancellationToken) =>
+        !cancellationToken.IsCancellationRequested
+        && exception is HttpRequestException or IOException or InvalidOperationException or TaskCanceledException;
+
+    private static bool IsPersistenceFailure(Exception exception, CancellationToken cancellationToken) =>
+        !cancellationToken.IsCancellationRequested
+        && exception is DbUpdateException or DbUpdateConcurrencyException or NpgsqlException or InvalidOperationException;
+
+    private static IResult Created(DocumentEntity document) =>
+        Results.Json(ToResponse(document), statusCode: StatusCodes.Status201Created, contentType: "application/json");
+
+    private static InitialDocumentResponse ToResponse(DocumentEntity document) => new(
+        document.Id,
+        document.AttendanceId,
+        document.ItemId,
+        document.UploadedAt,
+        document.ContentType,
+        document.SizeBytes,
+        document.State);
+
+    private static IResult InvalidField(string field, string message) =>
+        Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
+
+    private sealed record DocumentActor(
+        Guid AdminUserId,
+        PublicAudience Audience,
+        Guid? PartnerId,
+        AppIdentityUser IdentityUser);
+
+    private sealed class PrivatePdfStreamResult(PrivateStorageDownload download) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext context)
+        {
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            context.Response.ContentType = "application/pdf";
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers.ContentDisposition = "inline";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            if (download.ContentLength is long contentLength)
+            {
+                context.Response.ContentLength = contentLength;
+            }
+
+            try
+            {
+                await download.Content.CopyToAsync(context.Response.Body, context.RequestAborted).ConfigureAwait(false);
+            }
+            finally
+            {
+                await download.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+}

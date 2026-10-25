@@ -1,0 +1,136 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<section class="pwa-status" aria-label="Estado da aplicação">
+    <div class="pwa-status__messages">
+        <p class="pwa-status__connection" role="status" aria-live="polite">@ConnectionText</p>
+        @if (_updateReady)
+        {
+            <p class="pwa-status__update" role="status" aria-live="polite">
+                Uma atualização da área parceira está pronta. Feche as abas do Justina para concluir a atualização; seus dados não serão enviados offline.
+            </p>
+        }
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <p class="pwa-status__feedback" role="status" aria-live="polite">@_message</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <p class="pwa-status__error" role="alert">@_error</p>
+        }
+    </div>
+    <div class="pwa-status__actions" aria-label="Ações da aplicação">
+        @if (_canInstall)
+        {
+            <button type="button" class="pwa-status__button" data-pwa-allow-offline="true" @onclick="InstallAsync">Instalar o Justina</button>
+        }
+        <button type="button" class="pwa-status__button pwa-status__button--quiet" data-pwa-allow-offline="true" @onclick="CheckForUpdateAsync" disabled="@_checkingUpdate">
+            @(_checkingUpdate ? "Verificando…" : "Verificar atualização")
+        </button>
+    </div>
+    <details class="pwa-status__install-help">
+        <summary>Como instalar o Justina</summary>
+        <p>Se o botão de instalação não aparecer, use o menu do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”. No iPhone ou iPad, abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</p>
+    </details>
+</section>
+
+@code {
+    private DotNetObjectReference<PwaStatus>? _selfReference;
+    private bool _isOnline = true;
+    private bool _canInstall;
+    private bool _updateReady;
+    private bool _checkingUpdate;
+    private string? _message;
+    private string? _error;
+
+    private string ConnectionText => _isOnline
+        ? "Conexão disponível. As ações que dependem do servidor podem ser usadas."
+        : "Sem conexão. Os dados de atendimento não ficam disponíveis offline; comandos do servidor estão bloqueados. Navegação e saída continuam disponíveis.";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _selfReference = DotNetObjectReference.Create(this);
+        try
+        {
+            await JS.InvokeVoidAsync("justinaPwaStatus.initialize", _selfReference);
+        }
+        catch (JSException)
+        {
+            _error = "Não foi possível iniciar os recursos de instalação e atualização. Use o menu do navegador para instalar e recarregue quando a conexão voltar.";
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    [JSInvokable]
+    public Task OnBrowserStatusChanged(bool isOnline, bool canInstall, bool updateReady)
+    {
+        var wasOffline = !_isOnline;
+        _isOnline = isOnline;
+        _canInstall = canInstall;
+        _updateReady = updateReady;
+        if (isOnline && wasOffline)
+        {
+            _message = "Conexão restabelecida. Tente novamente as ações que precisam do servidor.";
+        }
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public Task OnInstallMessage(string message, bool isError)
+    {
+        _message = isError ? null : message;
+        _error = isError ? message : null;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public Task OnOfflineCommandBlocked()
+    {
+        _message = "Comando não enviado: conecte-se à internet para concluir esta ação. Nenhuma operação foi colocada em fila.";
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private async Task InstallAsync()
+    {
+        _error = null;
+        try
+        {
+            await JS.InvokeVoidAsync("justinaPwaStatus.install");
+        }
+        catch (JSException)
+        {
+            _error = "Não foi possível abrir a instalação. Use o menu do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”.";
+        }
+    }
+
+    private async Task CheckForUpdateAsync()
+    {
+        _checkingUpdate = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            await JS.InvokeVoidAsync("justinaPwaStatus.checkForUpdate");
+        }
+        catch (JSException)
+        {
+            _error = "Não foi possível verificar atualizações. Confira a conexão e tente novamente.";
+        }
+        finally
+        {
+            _checkingUpdate = false;
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _selfReference?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

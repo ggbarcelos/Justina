@@ -1,26 +1,57 @@
 using Justina.Api.Infrastructure.Http;
+using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Persistence;
+using Justina.Api.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
+using Justina.Api.Features.Access;
+using Justina.Api.Features.Documents;
+using Justina.Api.Features.Meetings;
+using Justina.Api.Features.Leads;
+using Justina.Api.Features.Minutes;
+using Justina.Api.Features.PreContracts;
+using Justina.Api.Features.OfflineSummaries;
 
 var migrationMode = args.Length == 1 && string.Equals(args[0], "--migrate", StringComparison.Ordinal);
-var builder = WebApplication.CreateBuilder(migrationMode ? [] : args);
+var bootstrapMode = args.Length == 1 && string.Equals(args[0], "--bootstrap-admin", StringComparison.Ordinal);
+var resendBootstrapMode = args.Length == 1 && string.Equals(args[0], "--resend-bootstrap-admin", StringComparison.Ordinal);
+var builder = WebApplication.CreateBuilder(migrationMode || bootstrapMode || resendBootstrapMode ? [] : args);
 var connectionString = builder.Configuration.GetConnectionString("Justina");
 
-if (migrationMode && string.IsNullOrWhiteSpace(connectionString))
+if ((migrationMode || bootstrapMode || resendBootstrapMode) && string.IsNullOrWhiteSpace(connectionString))
 {
-    throw new InvalidOperationException("ConnectionStrings:Justina must be configured to run database migrations.");
+    throw new InvalidOperationException("ConnectionStrings:Justina must be configured for this one-shot job.");
 }
 
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
     builder.Services.AddDbContext<JustinaDbContext>(options => options.UseNpgsql(connectionString));
+
+    if (!migrationMode)
+    {
+        builder.Services.AddJustinaIdentity(builder.Configuration);
+        builder.Services.AddJustinaAdministration();
+    }
+}
+
+if (bootstrapMode || resendBootstrapMode)
+{
+    builder.Services.AddScoped<BootstrapAdminJob>();
 }
 
 builder.Services.AddApiDefaults();
+builder.Services.AddJustinaAccessSecurity();
+builder.Services.AddResourceAuthorization();
+builder.Services.AddAccessEndpointHandlers();
 if (!migrationMode)
 {
+    builder.Services.AddLeadFeature();
+    builder.Services.AddDocumentFeature(builder.Configuration);
+    builder.Services.AddMinutesFeature();
+    builder.Services.AddMinutesEndpointHandlers();
+    builder.Services.AddPreContractsFeature();
     builder.Services.AddTrustedProxy(builder.Configuration);
 }
+builder.Services.AddScoped<GetOfflineSummariesHandler>();
 
 var app = builder.Build();
 
@@ -32,14 +63,36 @@ if (migrationMode)
     return;
 }
 
+if (bootstrapMode || resendBootstrapMode)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var job = scope.ServiceProvider.GetRequiredService<BootstrapAdminJob>();
+    await job.ExecuteAsync(builder.Configuration, reissue: resendBootstrapMode, CancellationToken.None);
+    return;
+}
+
 app.UseApiDefaults();
 app.UseTrustedProxy();
 app.UseHttpsRedirection();
+app.UseRouting();
+app.UseClientVersionFilter();
+app.UseAuthentication();
+app.UseSessionValidation();
+app.UseCsrfProtection();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi("/api/openapi/{documentName}.json");
 }
+
+app.MapAccessEndpoints();
+app.MapLeadEndpoints();
+app.MapDocumentEndpoints();
+app.MapMeetingOccurrenceEndpoints();
+app.MapMinutesEndpoints();
+app.MapPreContractEndpoints();
+app.MapOfflineSummaryEndpoints();
 
 app.Run();
 

@@ -1,13 +1,12 @@
 <!--
 Sync Impact Report
-- Version change: 1.1.0 -> 1.2.0 (Supabase provider and integration-test requirements).
-- Modified principles: III. Persistência isolada com Entity Framework Core;
-  V. Testes proporcionais ao comportamento;
-  IX. Administração de usuários reutilizável e integrada ao produto.
-- Added principles: none.
+- Version change: 1.2.0 -> 1.3.0 (user-testable increments and notification requirements).
+- Modified principles: none.
+- Added principles: X. Incrementos testáveis pelo usuário.
+- Modified sections: Fluxo de desenvolvimento e qualidade.
 - Added sections: none.
 - Removed sections: none.
-- Follow-up TODOs: none.
+- Follow-up TODOs: entregar primeiro a fatia testável de gestão de usuários e cadastro de parceiros descrita na US1.
 -->
 # Constituição do Justina
 
@@ -123,6 +122,22 @@ hospedeiro, sem criar dependência do núcleo reutilizável com esse provedor. E
 fronteiras permitem reutilização sem impor uma aparência, infraestrutura ou política
 de acesso única aos produtos que adotarem o sistema.
 
+### X. Incrementos testáveis pelo usuário
+
+Cada capacidade que possa ser exercitada de ponta a ponta DEVE poder ser liberada
+para teste do usuário assim que seu próprio escopo estiver utilizável, sem esperar
+por funcionalidades posteriores ou pelo aceite global da história. Só pode receber
+o marcador **Pronto para teste do usuário** quando o fluxo incluído funcionar em um
+ambiente identificável, os testes automatizados pertinentes passarem e o
+`quickstart.md` explicar como iniciar, acessar e percorrer os cenários. O registro
+DEVE indicar escopo incluído, itens ainda fora do teste, branch e commit ou endereço
+do ambiente, evidências de validação, limitações conhecidas e data. O marcador não
+equivale a tarefa concluída, história aceita ou gate externo aprovado: esses estados
+continuam dependentes de seus próprios critérios e evidências. Quando um incremento
+receber esse marcador pela primeira vez, o usuário DEVE ser avisado com instruções
+práticas para testá-lo; incrementos testáveis seguintes também DEVEM gerar aviso,
+sem repetir avisos enquanto o escopo não mudar.
+
 ## Restrições técnicas
 
 - O alvo da aplicação é .NET 11, com Blazor para a interface, Minimal API para HTTP,
@@ -164,6 +179,12 @@ de acesso única aos produtos que adotarem o sistema.
 - O fluxo de branches, commits, push e PR segue a convenção global em
   `/Users/banana/.codex/memories/gitflow.md`, salvo regra explícita do repositório.
   A abertura de PR continua a cargo do usuário, exceto quando ele pedir sua criação.
+- O estado de teste do usuário DEVE ser registrado no `quickstart.md` da feature,
+  sem marcar tarefas como concluídas nem alterar status remotos para simular aceite.
+  A verificação recorrente do repositório DEVE avisar neste chat quando identificar
+  um novo incremento testável; quando nada mudar, deve permanecer silenciosa. O
+  primeiro incremento acompanhado é a gestão de usuários da US1, começando pelo
+  cadastro de parceiros, sem incluir os fluxos comerciais ou jurídicos posteriores.
 
 ## Governance
 
@@ -180,4 +201,4 @@ normativa. A data de alteração DEVE ser atualizada em cada emenda; a data de
 ratificação original permanece. Regras de negócio e decisões de implementação de
 uma feature não alteram esta constituição por si só.
 
-**Version**: 1.2.0 | **Ratified**: 2026-10-20 | **Last Amended**: 2026-10-20
+**Version**: 1.3.0 | **Ratified**: 2026-10-20 | **Last Amended**: 2026-10-21

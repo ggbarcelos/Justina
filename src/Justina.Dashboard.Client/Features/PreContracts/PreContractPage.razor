@@ -1,0 +1,182 @@
+@page "/attendances/{AttendanceId:guid}/pre-contract/{MinuteVersion:int}"
+@namespace Justina.Dashboard.Client.Features.PreContracts
+
+<PageTitle>Acompanhamento do pré-contrato — Justina</PageTitle>
+
+<section class="pre-contract" aria-labelledby="pre-contract-title">
+    <header class="pre-contract__header">
+        <div>
+            <p class="pre-contract__eyebrow">Atendimento · ata versão @MinuteVersion</p>
+            <h1 id="pre-contract-title">Acompanhamento do pré-contrato</h1>
+            <p>A ata permanece confirmada enquanto o servidor verifica se a geração pode avançar.</p>
+        </div>
+        <a class="pre-contract__back" href="@MinutesUrl">Voltar à revisão da ata</a>
+    </header>
+
+    @if (_isLoading)
+    {
+        <div class="pre-contract__notice pre-contract__notice--loading" role="status" aria-live="polite">
+            Carregando o estado da operação…
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(_loadError))
+    {
+        <div class="pre-contract__notice pre-contract__notice--error" role="alert">
+            <p>@_loadError</p>
+            <button class="pre-contract-button pre-contract-button--secondary" @onclick="ReloadAsync">Carregar novamente</button>
+        </div>
+    }
+    else if (_review is not null)
+    {
+        <div class="pre-contract__summary" aria-live="polite">
+            <span class="pre-contract__summary-state @StateClass">@StateLabel</span>
+            @if (_review.OperationRevision is long revision)
+            {
+                <span>Revisão da operação @revision</span>
+            }
+            @if (_review.OperationState == "processing")
+            {
+                <span class="pre-contract__polling" role="status">Acompanhando o processamento</span>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <div class="pre-contract__notice @MessageClass" role="@(_isError ? "alert" : "status")" aria-live="@(_isError ? "assertive" : "polite")">
+                <p>@_message</p>
+                @if (_conflict || _resumeOutcomeUnknown)
+                {
+                    <button class="pre-contract-button pre-contract-button--secondary" @onclick="ReloadAsync">Recarregar estado do servidor</button>
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_statusRefreshError))
+        {
+            <div class="pre-contract__notice pre-contract__notice--error" role="status">
+                <p>@_statusRefreshError</p>
+            </div>
+        }
+
+        @if (_review.State == "generated")
+        {
+            <section class="pre-contract__generated" aria-labelledby="generated-title">
+                <p class="pre-contract__eyebrow">Versão gerada</p>
+                <h2 id="generated-title">Pré-contrato versão @_review.GeneratedVersion</h2>
+                @if (_review.GeneratedAt is DateTimeOffset generatedAt)
+                {
+                    <p>Gerado em <time datetime="@generatedAt.ToString("O")">@generatedAt.ToLocalTime().ToString("g")</time>.</p>
+                }
+                <p>O conteúdo jurídico não está disponível nesta resposta. A tela não exibe a referência privada do artefato como texto da minuta.</p>
+
+                @if (_review.Gaps.Count == 0)
+                {
+                    <div class="pre-contract__gap-state pre-contract__gap-state--clear">Nenhuma lacuna foi registrada para esta versão.</div>
+                }
+                else
+                {
+                    <div class="pre-contract__gaps">
+                        <h3>Lacunas registradas</h3>
+                        <ul>
+                            @foreach (var gap in _review.Gaps)
+                            {
+                                <li>
+                                    <strong>@gap.FieldKey</strong>
+                                    <span>@GapReasonLabel(gap.ReasonCode)</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </section>
+        }
+        else if (_review.State == "not_requested")
+        {
+            <div class="pre-contract__notice pre-contract__notice--empty" role="status">
+                Esta versão da ata foi confirmada sem solicitar um pré-contrato.
+            </div>
+        }
+        else if (IsUnknown)
+        {
+            <section class="pre-contract__unknown" aria-labelledby="unknown-title">
+                <h2 id="unknown-title">Resultado externo não confirmado</h2>
+                <p>O servidor registrou um resultado desconhecido para esta operação. Ela não será reenviada. Peça a reconciliação do resultado antes de iniciar qualquer novo processamento.</p>
+            </section>
+        }
+        else if (_review.State is "pending" or "processing")
+        {
+            <section class="pre-contract__pending" aria-labelledby="pending-title">
+                <h2 id="pending-title">@PendingHeading</h2>
+                <p>@PendingDescription</p>
+
+                @if (NeedsTemplateChoice)
+                {
+                    @if (_review.Choices.Count > 1)
+                    {
+                        <div class="pre-contract__choice-form">
+                            <div class="pre-contract__field">
+                                <label for="template-choice">Modelo aprovado ativo</label>
+                                <select id="template-choice" @bind="_selectedChoice" disabled="@IsCommandLocked">
+                                    <option value="">Selecione um modelo</option>
+                                    @foreach (var choice in _review.Choices)
+                                    {
+                                        <option value="@ChoiceValue(choice)">@choice.TemplateName — versão @choice.TemplateVersion</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="pre-contract__field">
+                                <label for="selection-reason">Motivo da escolha</label>
+                                <textarea id="selection-reason"
+                                          @bind="_selectionReason"
+                                          @bind:event="oninput"
+                                          maxlength="256"
+                                          rows="3"
+                                          disabled="@IsCommandLocked"></textarea>
+                                <small>Explique a escolha para registrá-la na operação.</small>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(_choiceError))
+                            {
+                                <p class="pre-contract__validation" role="alert">@_choiceError</p>
+                            }
+                            <button class="pre-contract-button pre-contract-button--primary"
+                                    type="button"
+                                    @onclick="ResumeWithChoiceAsync"
+                                    disabled="@(!CanSubmitChoice)">
+                                @(_isSubmitting ? "Registrando escolha…" : "Registrar escolha e retomar a operação")
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="pre-contract__notice pre-contract__notice--empty" role="status">
+                            A API não retornou mais de uma opção ativa e aprovada para escolha. A operação continua pendente; nenhuma opção foi criada no navegador.
+                        </div>
+                    }
+                }
+                else if (CanResume)
+                {
+                    <button class="pre-contract-button pre-contract-button--primary"
+                            type="button"
+                            @onclick="ResumeSameOperationAsync"
+                            disabled="@IsCommandLocked">
+                        @(_isSubmitting ? "Retomando…" : "Retomar esta operação")
+                    </button>
+                }
+            </section>
+        }
+        else
+        {
+            <div class="pre-contract__notice pre-contract__notice--error" role="alert">
+                O servidor retornou o estado “@_review.State”. Não há comando de retomada disponível para essa operação.
+            </div>
+        }
+    }
+
+    @if (_review is not null && _review.State != "not_requested")
+    {
+        <footer class="pre-contract__footer">
+            <span>Atendimento <code>@AttendanceId</code></span>
+            <span>Versão da ata @MinuteVersion</span>
+        </footer>
+    }
+</section>

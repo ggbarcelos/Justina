@@ -1,0 +1,94 @@
+@page "/attendances"
+@namespace Justina.Dashboard.Client.Features.Leads
+
+<PageTitle>Fila de atendimentos — Justina</PageTitle>
+
+<main class="lead-page lead-queue">
+    <header class="lead-page__header">
+        <div>
+            <p class="lead-page__eyebrow">Operação interna · registros recentes</p>
+            <h1 id="lead-queue-title">Fila de atendimentos</h1>
+            <p>Consulte etapa, estado e pendências retornados pelo servidor.</p>
+        </div>
+        <nav class="lead-page__links" aria-label="Ações da fila">
+            <a class="lead-button lead-button--primary" href="/leads/internal">Registrar atendimento</a>
+        </nav>
+    </header>
+
+    <form class="lead-filter" @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault aria-label="Filtros da fila">
+        <div class="lead-field">
+            <label for="queue-stage">Etapa</label>
+            <input id="queue-stage" @bind="_stageFilter" @bind:event="oninput" autocomplete="off" />
+        </div>
+        <div class="lead-field">
+            <label for="queue-status">Estado</label>
+            <input id="queue-status" @bind="_statusFilter" @bind:event="oninput" autocomplete="off" />
+        </div>
+        <button class="lead-button lead-button--secondary" type="submit" disabled="@_isLoading">Aplicar filtros</button>
+        <button class="lead-text-button" type="button" @onclick="ClearFiltersAsync" disabled="@_isLoading">Limpar</button>
+    </form>
+
+    @if (!string.IsNullOrWhiteSpace(_loadError))
+    {
+        <div class="lead-notice lead-notice--error" role="alert" aria-live="assertive">
+            <p>@_loadError</p>
+            <button class="lead-button lead-button--secondary" type="button" @onclick="ReloadAsync">Carregar novamente</button>
+        </div>
+    }
+    else if (_isLoading)
+    {
+        <p class="lead-notice lead-notice--loading" role="status" aria-live="polite">Carregando a fila…</p>
+    }
+    else if (_queue is { Items.Count: 0 })
+    {
+        <section class="lead-notice lead-notice--empty" role="status">
+            <h2>Nenhum atendimento nesta página</h2>
+            <p>Revise os filtros ou registre um novo atendimento.</p>
+            <a href="/leads/internal">Registrar atendimento</a>
+        </section>
+    }
+    else if (_queue is not null)
+    {
+        <div class="lead-queue__summary" role="status" aria-live="polite">
+            <span><strong>@_queue.TotalCount</strong> atendimentos encontrados</span>
+            <span>Página @_queue.Page</span>
+        </div>
+        <ol class="lead-queue__list" aria-label="Atendimentos">
+            @foreach (var item in _queue.Items)
+            {
+                <li @key="item.Id">
+                    <article class="lead-queue-row" aria-labelledby="queue-item-@item.Id">
+                        <div class="lead-queue-row__main">
+                            <p class="lead-queue-row__label">Atendimento</p>
+                            <h2 id="queue-item-@item.Id"><a href="/attendances/@item.Id">@item.Id</a></h2>
+                        </div>
+                        <dl class="lead-queue-row__facts">
+                            <div>
+                                <dt>Estado</dt>
+                                <dd><span class="lead-status">@item.Status</span></dd>
+                            </div>
+                            <div>
+                                <dt>Etapa</dt>
+                                <dd>@item.Stage</dd>
+                            </div>
+                            <div>
+                                <dt>Pendências</dt>
+                                <dd>@item.PendingCount</dd>
+                            </div>
+                            <div>
+                                <dt>Responsável</dt>
+                                <dd>@(item.AssignedTo?.ToString() ?? "Não atribuído")</dd>
+                            </div>
+                        </dl>
+                        <a class="lead-queue-row__open" href="/attendances/@item.Id">Abrir atendimento</a>
+                    </article>
+                </li>
+            }
+        </ol>
+        <nav class="lead-pagination" aria-label="Paginação da fila">
+            <button class="lead-button lead-button--secondary" type="button" @onclick="PreviousPageAsync" disabled="@(_queue.Page <= 1 || _isLoading)">Página anterior</button>
+            <span>Página @_queue.Page de @PageCount</span>
+            <button class="lead-button lead-button--secondary" type="button" @onclick="NextPageAsync" disabled="@(_queue.Page >= PageCount || _isLoading)">Próxima página</button>
+        </nav>
+    }
+</main>

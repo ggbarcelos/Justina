@@ -20,27 +20,62 @@
     "US1": {
       "number": 3,
       "url": "https://github.com/ggbarcelos/Justina/issues/3",
-      "sprintIterationId": null
+      "sprintIterationId": null,
+      "semanticState": "in_progress",
+      "issueState": "open",
+      "projectStatus": "In Progress",
+      "projectItemId": 277873463,
+      "lastVerifiedAt": "2026-10-21T22:33:44Z"
     },
     "US2": {
       "number": 4,
-      "url": "https://github.com/ggbarcelos/Justina/issues/4"
+      "url": "https://github.com/ggbarcelos/Justina/issues/4",
+      "sprintIterationId": null,
+      "semanticState": "in_progress",
+      "issueState": "open",
+      "projectStatus": "In Progress",
+      "projectItemId": 277873467,
+      "lastVerifiedAt": "2026-10-22T10:40:55Z"
     },
     "US3": {
       "number": 5,
-      "url": "https://github.com/ggbarcelos/Justina/issues/5"
+      "url": "https://github.com/ggbarcelos/Justina/issues/5",
+      "sprintIterationId": null,
+      "semanticState": "in_progress",
+      "issueState": "open",
+      "projectStatus": "In Progress",
+      "projectItemId": 277873477,
+      "lastVerifiedAt": "2026-10-22T08:06:35Z"
     },
     "US4": {
       "number": 6,
-      "url": "https://github.com/ggbarcelos/Justina/issues/6"
+      "url": "https://github.com/ggbarcelos/Justina/issues/6",
+      "sprintIterationId": null,
+      "semanticState": "in_progress",
+      "issueState": "open",
+      "projectStatus": "In Progress",
+      "projectItemId": 277873481,
+      "lastVerifiedAt": "2026-10-22T08:19:41Z"
     },
     "US5": {
       "number": 7,
-      "url": "https://github.com/ggbarcelos/Justina/issues/7"
+      "url": "https://github.com/ggbarcelos/Justina/issues/7",
+      "sprintIterationId": null,
+      "semanticState": "in_progress",
+      "issueState": "open",
+      "projectStatus": "In Progress",
+      "projectItemId": 277873489,
+      "lastVerifiedAt": "2026-10-22T09:02:45Z"
     },
     "US9": {
       "number": 8,
-      "url": "https://github.com/ggbarcelos/Justina/issues/8"
+      "url": "https://github.com/ggbarcelos/Justina/issues/8",
+      "semanticState": "in_progress",
+      "issueState": "open",
+      "projectStatus": "In Progress",
+      "projectItemId": 277873493,
+      "sprintIterationId": null,
+      "lastVerifiedAt": "2026-10-22T10:40:55Z"
     },
     "US6": {
       "number": 9,
@@ -146,10 +181,10 @@
       "number": 16,
       "url": "https://github.com/ggbarcelos/Justina/issues/16",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T004",
@@ -167,7 +202,9 @@
       ],
       "issueId": "5950729736",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-24T23:13:00Z",
+      "implementationStatus": "Done: isolated Docker runner executed every configured test group, propagated failing-suite exit code, and removed only justina-test resources.",
+      "evidence": "2026-10-24: Docker runner: UnitTests 174/174; Api.IntegrationTests 319 passed/34 failed; ReferenceHostTests 3/3; BrowserTests 18 passed/23 failed. All services started; cleanup removed justina-test containers, networks, and volumes. Graph/push physical gates NOT RUN — UNVERIFIED. Product failures remain in their functional tasks. https://github.com/ggbarcelos/Justina/issues/16#issuecomment-6390740651"
     },
     "001-T006": {
       "number": 17,
@@ -212,16 +249,16 @@
       "number": 19,
       "url": "https://github.com/ggbarcelos/Justina/issues/19",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T098",
         "001-T013"
       ],
-      "scopeHash": "16892c9dd4661ef1898d132d990bc1eb16b8ed03be7f03e7f4fb8910adf120e2",
+      "scopeHash": "29f9618022510396b135dac2d5ea27b15b9dc71ec7f53184d5b426d3c2ff9920",
       "syncStatus": "verified",
       "projectItemId": 277873560,
       "scopeHistory": [
@@ -234,25 +271,30 @@
           "date": "2026-10-21",
           "previousScope": "Implementar endpoints próprios de login/logout/session/csrf delegando a handlers Identity e validação de AuthSession/stamp/usuário/parceiro em toda requisição em `src/Justina.Api/Features/Access/AuthEndpoints.cs` e `src/Justina.Api/Infrastructure/Identity/SessionValidator.cs`; cookies __Host-Justina.Dashboard/Partner host-only, Secure/HttpOnly/Lax, ticket absoluto de 8 h sem sliding/lembrar-me, origem confiável e público separados; logout revoga sessão e vínculos push associados quando existentes. Bloquear comandos JSON/upload e pré-login sem CSRF antes de mutar em `src/Justina.Api/Infrastructure/Http/CsrfEndpointFilter.cs`; senha incorreta/conta invited/blocked geram falha genérica, 5 falhas bloqueiam por 5 min e 429 inclui Retry-After. Não publicar MapIdentityApi/register/bearer.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous scope combined internal and partner session validation, partner contact/partner/revision checks, and push-link logout revocation in T008.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
         }
       ],
       "issueId": "5950730360",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z"
+      "lastVerifiedAt": "2026-10-21T22:01:04Z"
     },
     "001-T009": {
       "number": 20,
       "url": "https://github.com/ggbarcelos/Justina/issues/20",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T008"
       ],
-      "scopeHash": "f34a6f8c0e338d62f6c15e05894bbf1bda2e0d447e62ee2cc6051eb87ed91a85",
+      "scopeHash": "f3d86612e8fbbdc8b5ec74597bb00b78f1c2108e7adeade51414f6f06813c83b",
       "syncStatus": "verified",
       "projectItemId": 277873565,
       "scopeHistory": [
@@ -260,20 +302,25 @@
           "date": "2026-10-21",
           "previousScope": "Implementar autenticação de recurso e política de decisão por ação, parceiro, atendimento e usuário bloqueado em `src/Justina.Api/Infrastructure/Security/ResourceAuthorization.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous scope included partner active-state, permission-revision, and attendance authorization before the partner model/session work existed.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
         }
       ],
       "issueId": "5950730614",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T22:07:06Z"
     },
     "001-T010": {
       "number": 21,
       "url": "https://github.com/ggbarcelos/Justina/issues/21",
       "story": null,
-      "semanticState": "in-progress",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "In Progress",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T006"
@@ -290,16 +337,16 @@
       ],
       "issueId": "5950730819",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T18:44:52Z"
+      "lastVerifiedAt": "2026-10-21T20:45:22Z"
     },
     "001-T011": {
       "number": 22,
       "url": "https://github.com/ggbarcelos/Justina/issues/22",
       "story": null,
-      "semanticState": "in-progress",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "In Progress",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T006"
@@ -316,16 +363,16 @@
       ],
       "issueId": "5950731043",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T18:44:55Z"
+      "lastVerifiedAt": "2026-10-21T20:35:10Z"
     },
     "001-T012": {
       "number": 23,
       "url": "https://github.com/ggbarcelos/Justina/issues/23",
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T007",
@@ -334,7 +381,7 @@
         "001-T010",
         "001-T011"
       ],
-      "scopeHash": "8f819bf3361af15f8c033ea753f9d9b242ff34747a7f32e06c7bdb15aa2b28ad",
+      "scopeHash": "2fe858690f1938301ab078f459edcd76e0328b1d42a952f247e44932828ccb24",
       "syncStatus": "verified",
       "projectItemId": 277873881,
       "scopeHistory": [
@@ -342,20 +389,25 @@
           "date": "2026-10-21",
           "previousScope": "Criar fixture HTTP/PostgreSQL/Supabase Storage local e testar isolamento, CSRF em POST/PUT/PATCH/DELETE e respostas de erro em `tests/Justina.Api.IntegrationTests/Infrastructure/JustinaWebApplicationFactory.cs` e `tests/Justina.Api.IntegrationTests/Infrastructure/SecurityPipelineTests.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous scope used one fixture with pre-registered partner contacts and combined internal lifecycle with partner OTP/session HTTP checks.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
         }
       ],
       "issueId": "5950731351",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T22:23:45Z"
     },
     "001-T013": {
       "number": 24,
       "url": "https://github.com/ggbarcelos/Justina/issues/24",
       "story": null,
-      "semanticState": "in-progress",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "In Progress",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": "9dffaa26",
       "dependencies": [
         "001-T004"
@@ -372,26 +424,27 @@
       ],
       "issueId": "5950731616",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T18:44:58Z"
+      "lastVerifiedAt": "2026-10-21T20:35:15Z"
     },
     "001-T014": {
       "number": 25,
       "url": "https://github.com/ggbarcelos/Justina/issues/25",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
-        "001-T012"
+        "001-T012",
+        "001-T105"
       ],
       "scopeHash": "8c4721af0743a7c24d7bf219448d06ef61e5bed4d705df27aea69e4227e627dd",
       "syncStatus": "verified",
       "projectItemId": 277873511,
       "issueId": "5950731851",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-21T22:46:08Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
@@ -404,25 +457,40 @@
       "number": 26,
       "url": "https://github.com/ggbarcelos/Justina/issues/26",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
-        "001-T012"
+        "001-T012",
+        "001-T019",
+        "001-T020"
       ],
-      "scopeHash": "3b3b5979d5425b83dac733b4c2343c7897bc470d848b0dc23e37c6a243ba2b9c",
+      "scopeHash": "7745850f25151e18755afdc1b6c0e1da8d53be4b6c4852d9041a729ab4b73048",
       "syncStatus": "verified",
       "projectItemId": 277873516,
       "issueId": "5950732119",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-22T03:07:39Z",
+      "implementationStatus": "test-first suite completed; current failures document unmapped T021/T022 routes",
+      "functionalValidation": "Release builds for UnitTests and Api.IntegrationTests passed serially with 0 errors; encrypted key-ring persistence/reuse passed 1/1. AccessEndpointsTests: 1 passed, 10 failed at missing T021 route assertions (404). TemplateEndpointsTests: 1 passed, 12 failed at missing T022 route assertions (404). Tests used fresh justina_t015_auth_test; postgres and T113 databases were preserved.",
+      "externalGates": "T015 is complete as test-first; route implementation and green route assertions remain assigned to T021/T022.",
       "scopeHistory": [
         {
           "date": "2026-10-21",
           "previousScope": "Escrever testes HTTP por rota/verbo de `contracts/access.md` e das rotas de modelos em `contracts/initial-api.md`, incluindo POST de novas versões e PATCH de metadados/desativação de contrato e parecer, 400/401/403/404/409, CSRF, concorrência, concessão separada por ação de IA, aprovação imutável e bloqueio após redução de escopo em `tests/Justina.Api.IntegrationTests/Features/Access/AccessEndpointsTests.cs` e `tests/Justina.Api.IntegrationTests/Features/Access/TemplateEndpointsTests.cs`.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous scope depended only on T012, although its access tests include partner and OTP scenarios that need the T019/T020 model.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
+        },
+        {
+          "date": "2026-10-22",
+          "previousScope": "Escrever testes HTTP por rota/verbo de `contracts/access.md` e rotas de modelos em `contracts/initial-api.md`: cadastro PF/PJ, contatos múltiplos, seleção/ajuste/prévia de acesso, teto do parceiro, OTP e autorização por link direto; manter POST de novas versões/PATCH de metadados e desativação de contrato/parecer, erros 400/401/403/404/409, CSRF, concorrência, ações de IA e aprovação imutável em `tests/Justina.Api.IntegrationTests/Features/Access/AccessEndpointsTests.cs` e `tests/Justina.Api.IntegrationTests/Features/Access/TemplateEndpointsTests.cs`. A aceitação de sessão/código parceiro ocorre após T100 em T105.",
+          "reason": "Ajuste aprovado do grafo: T015 cobre testes HTTP administrativos e de modelos; OTP/sessão/reautorização de parceiro fica em T105 após T019/T020/T100 e navegação por link direto em T025 após T105. Escopo, dependências e status foram sincronizados via GitHub MCP; issue e Project ainda permanecem In Progress no Product Backlog, sem sprint."
         }
       ]
     },
@@ -449,10 +517,10 @@
       "number": 28,
       "url": "https://github.com/ggbarcelos/Justina/issues/28",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T014"
@@ -474,31 +542,36 @@
       ],
       "issueId": "5950732562",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z"
+      "lastVerifiedAt": "2026-10-21T22:48:42Z"
     },
     "001-T018": {
       "number": 29,
       "url": "https://github.com/ggbarcelos/Justina/issues/29",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T017"
       ],
-      "scopeHash": "e75d7976f02699e14da8d394a959b68919445bbe69f7417f9bb4e326b6a4fff1",
+      "scopeHash": "b6ec25ed9fe455b8823cd56d33aedc23d20131712c1a1cb662cf8eedc08905fb",
       "syncStatus": "verified",
       "projectItemId": 277873538,
       "issueId": "5950732816",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-22T00:14:23Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
           "previousScope": "Implementar casos de uso de parceiro, usuário, concessão, bloqueio e incremento de revisão em `src/Justina.AdminCore/Administration/AdministrationService.cs`.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Implementar casos de uso AdminCore de cadastro/edição de parceiro, inclusão de contatos, seleção de nível, ajustes individuais, prévia efetiva, bloqueio e incremento de revisão em `src/Justina.AdminCore/Administration/AdministrationService.cs`; exigir configuração de acesso antes de ativar e manter mudanças de um contato isoladas dos demais.",
+          "reason": "Refinamento aprovado após revisão independente: exigir autoria e histórico append-only transacional para bloqueio/desbloqueio, conforme FR-001/FR-007 e modelo de dados."
         }
       ]
     },
@@ -506,17 +579,17 @@
       "number": 30,
       "url": "https://github.com/ggbarcelos/Justina/issues/30",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T006",
         "001-T017",
         "001-T098"
       ],
-      "scopeHash": "d33b1ce7206cbf512ae0268384b8ca4d6d8821059bc899f4177cb1a36ebfb99d",
+      "scopeHash": "c7b6a7b28f77dd8bb78265a7a9f2bc77ada94b62409708a3e16294b72286d66b",
       "syncStatus": "verified",
       "projectItemId": 277873545,
       "scopeHistory": [
@@ -529,20 +602,25 @@
           "date": "2026-10-21",
           "previousScope": "Persistir parceiros, identidades administrativas, concessões e AccessRevision concorrente em `src/Justina.Api/Features/Access/AccessEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`; manter vínculo opaco com AppIdentityUser de T098, público e parceiro obrigatório para conta partner, sem duplicar hash de senha ou identidade de cliente final.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Persistir parceiros PF/PJ, contatos, identidades administrativas, teto do parceiro, níveis/snapshots, concessões individuais, menus e AccessRevision concorrente em `src/Justina.Api/Features/Access/AccessEntities.cs` e `src/Justina.Api/Infrastructure/Persistence/Migrations/`; vínculo Identity opaco do host conforme T098, e-mail normalizado único, FK parceiro obrigatória e nenhuma senha no contato/sem identidade de cliente final.",
+          "reason": "Refinamento aprovado após revisão independente: exigir actor obrigatório em cada revisão de concessão e migração incremental que não fabrique identidade para histórico legado."
         }
       ],
       "issueId": "5950733018",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z"
+      "lastVerifiedAt": "2026-10-22T00:14:23Z"
     },
     "001-T020": {
       "number": 31,
       "url": "https://github.com/ggbarcelos/Justina/issues/31",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T018",
@@ -565,23 +643,23 @@
       ],
       "issueId": "5950733350",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z"
+      "lastVerifiedAt": "2026-10-22T00:14:23Z"
     },
     "001-T021": {
       "number": 32,
       "url": "https://github.com/ggbarcelos/Justina/issues/32",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T015",
         "001-T020",
         "001-T100"
       ],
-      "scopeHash": "4ebe0df8550e5ab665b223598bcd7d4b926037853fc31e23bf1bd5bab54fb3ef",
+      "scopeHash": "5cc9d50d5c16c433ae34e496115ba9296a3ec68c4a90dd1c5f7866f7d986e04a",
       "syncStatus": "verified",
       "projectItemId": 277873553,
       "scopeHistory": [
@@ -594,20 +672,27 @@
           "date": "2026-10-21",
           "previousScope": "Mapear rotas administrativas de parceiros/usuários/permissões/catalog conforme `contracts/access.md` para handlers de aplicação em `src/Justina.Api/Features/Access/AdministrationEndpoints.cs`; criar usuário invited pelo fluxo de T100, preservar público/parceiro/autoria e revogar convites/sessões no bloqueio, sem senha padrão, token no retorno ou cadastro público.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-22",
+          "previousScope": "Escopo anterior registrado pelo scopeHash 4ebe0df8550e5ab665b223598bcd7d4b926037853fc31e23bf1bd5bab54fb3ef.",
+          "reason": "Concluído o escopo revisado de provisionamento e bloqueio; sincronizados issue #32 closed/completed e Project Done após build, testes e revisão independente."
         }
       ],
       "issueId": "5950734003",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z"
+      "lastVerifiedAt": "2026-10-22T06:49:33Z",
+      "implementationStatus": "completed",
+      "functionalValidation": "Release build of Justina.Api.IntegrationTests passed with 0 errors (four NU1900 warnings because the NuGet vulnerability feed was unavailable). AccessEndpointsTests passed 22/22 against disposable PostgreSQL 16.13, with no failures or skips. Coverage includes authorization for all routes, no-role provisioning denial, invitation/block lifecycle, blocked login, session invalidation, optimistic revision, and preview without persistence. The independent review P2 coverage gap for POST /users was fixed and all 22 tests passed afterward. git diff --check and whitespace checks passed."
     },
     "001-T022": {
       "number": 33,
       "url": "https://github.com/ggbarcelos/Justina/issues/33",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "completed",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T014",
@@ -619,16 +704,17 @@
       "projectItemId": 277873558,
       "issueId": "5950734254",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T04:00:30Z",
+      "implementationStatus": "implementation and focused verification complete"
     },
     "001-T023": {
       "number": 34,
       "url": "https://github.com/ggbarcelos/Justina/issues/34",
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T021",
@@ -639,7 +725,9 @@
       "projectItemId": 277873563,
       "issueId": "5950734499",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-22T13:02:32Z",
+      "implementationStatus": "Done: admin access and template UI implemented, stale-preview race fixed, independent review found no remaining issue, and serial Dashboard Release build passed with 0 errors. T025 visual acceptance and exact-version navigation remain in their own downstream tasks.",
+      "evidence": "Dashboard Release build with --no-restore, UseSharedCompilation=false and BuildInParallel=false passed: 2 projects, 0 errors, 2 NU1900 warnings because the NuGet vulnerability feed was unreachable. Independent review confirmed the draft context guard. git diff --check and trailing-whitespace scan passed. There is no component test harness; visual/browser acceptance is tracked in T025. GitHub issue #34 was closed as completed, Project item 277873563 set Done, and both were freshly verified.",
       "scopeHistory": [
         {
           "date": "2026-10-21",
@@ -652,10 +740,10 @@
       "number": 35,
       "url": "https://github.com/ggbarcelos/Justina/issues/35",
       "story": "US1",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T008",
@@ -678,16 +766,18 @@
       ],
       "issueId": "5950734856",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z"
+      "lastVerifiedAt": "2026-10-23T18:33:50Z",
+      "implementationStatus": "In Progress: secure return navigation and per-origin cross-tab session signals implemented; partner OTP now publishes session-changed immediately after HTTP 200. The Playwright multi-tab acceptance remains pending because its URLs and endpoint are unset; the post-fix client build stalled during WebAssembly asset generation.",
+      "evidence": "Earlier Dashboard and Partner Release builds passed serially: 2 projects each, 0 errors, 2 NU1900 warnings per build because the NuGet vulnerability feed was unreachable. The 11 PartnerAccessReturnNavigationTests passed via xUnit v3 in-process; both session-change.js files passed node --check. The post-fix Partner Release build was interrupted after more than 60 seconds without output during ComputeWasmBuildAssets. SessionChangeSignalTests was discovered but skipped because the PWA URLs and Playwright endpoint are unset. GitHub #35 and Project item 277873567 were freshly verified open/In Progress in Product Backlog, with no sprint."
     },
     "001-T025": {
       "number": 36,
       "url": "https://github.com/ggbarcelos/Justina/issues/36",
       "story": "US1",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T016",
@@ -695,7 +785,7 @@
         "001-T024",
         "001-T105"
       ],
-      "scopeHash": "fc65a309616e0a2fddae4ab64c6a18382d00c736a83889e8aaedaa702b3ad272",
+      "scopeHash": "ff1e017be2b10aa18d28a67c653c7e76e1ab4c65c8396e35959c5ec738627175",
       "syncStatus": "verified",
       "projectItemId": 277873572,
       "scopeHistory": [
@@ -708,25 +798,31 @@
           "date": "2026-10-21",
           "previousScope": "Validar a história com teste de acesso entre parceiros e navegação por teclado em `tests/Justina.Pwa.BrowserTests/Access/AccessJourneyTests.cs`; renderizar a UI administrativa no host de referência e verificar em navegador a aplicação de seus tokens, componentes e identidade visual sem cópia ou alteração do núcleo em `tests/Justina.Pwa.BrowserTests/Access/ReferenceHostVisualTests.cs`. Usar contas provisionadas e ativadas pelo Identity do host; aceite de US1 também requer T099–T105, sem simular autenticação para encerrar a história.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-22",
+          "previousScope": "Validar no navegador criação PF/PJ, múltiplos contatos, nível reutilizável, ajuste de recursos/ações/menus, prévia, isolamento entre contatos/parceiros, OTP enviado pelo Mailpit no primeiro e novo acesso, código expirado/substituído/reutilizado, link direto negado e navegação por teclado em `tests/Justina.Pwa.BrowserTests/Access/AccessJourneyTests.cs`; renderizar a UI administrativa no host de referência em `tests/Justina.Pwa.BrowserTests/Access/ReferenceHostVisualTests.cs`. Manter aceite dependente do ciclo real T099–T105.",
+          "reason": "Revisão de escopo aprovada em 2026-10-22: a navegação por link direto fica aceita após T105, que depende do modelo e do fluxo parceiro de T019/T020/T100; status, issue, pai e backlog preservados."
         }
       ],
       "issueId": "5950735223",
       "parentIssueNumber": 3,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z"
+      "lastVerifiedAt": "2026-10-22T02:39:05Z"
     },
     "001-T026": {
       "number": 37,
       "url": "https://github.com/ggbarcelos/Justina/issues/37",
       "story": "US2",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "completed",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
-        "001-T012"
+        "001-T012",
+        "001-T105"
       ],
-      "scopeHash": "0b7e45b482137b566c5c923875fd10c8da8a713a0dbc37273dfdd8b1e26be12f",
+      "scopeHash": "4fb052841b5a0ac01b45aec5c67dbaf1ec40566b0bdff25561c0ce58f8d52665",
       "syncStatus": "verified",
       "projectItemId": 277873792,
       "scopeHistory": [
@@ -734,11 +830,18 @@
           "date": "2026-10-21",
           "previousScope": "Escrever testes unitários xUnit para validação e invariantes da atribuição manual/rodízio, inclusive ausência de comercial elegível e concorrência, em `tests/Justina.UnitTests/Leads/AssignmentRulesTests.cs`; escrever testes HTTP por rota/verbo de lead, fila, atribuição e envio/consulta autorizada de PDF inicial sem item de lista, incluindo validação de assinatura/MIME/tamanho, vínculo ao atendimento, Storage privado e falha parcial, em `tests/Justina.Api.IntegrationTests/Features/Leads/LeadFlowTests.cs` e `tests/Justina.Api.IntegrationTests/Features/Documents/InitialDocumentTests.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-22",
+          "previousScope": "Escrever testes unitários de parceiro obrigatório, autoria distinta, atribuição manual/rodízio com/sem elegível e concorrência em `tests/Justina.UnitTests/Leads/AssignmentRulesTests.cs`; testar cada rota/verbo de lead/fila/atribuição/PDF inicial no pipeline real em `tests/Justina.Api.IntegrationTests/Features/Leads/LeadFlowTests.cs` e `tests/Justina.Api.IntegrationTests/Features/Documents/InitialDocumentTests.cs`: 400 sem parceiro e sem registro parcial, usuário interno em nome do parceiro mantendo CreatedByUserId, parceiro alheio 403/404, anônimo 401, PDF inválido/Storage/falha parcial. Provar ausência de register/ClientAccess/resgate/jornada pública em `tests/Justina.Api.IntegrationTests/Features/Access/NoClientAccessTests.cs`.",
+          "reason": "Revisão aprovada do grafo: T026 usa a fixture interna sem sessão de parceiro; o isolamento HTTP autenticado entre parceiros foi movido para T105 após T019/T020/T100 e a rota de lead de T029."
         }
       ],
       "issueId": "5950736454",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T03:59:41Z",
+      "implementationStatus": "test-first implementation complete; downstream T028/T029 behavior remains expected-red",
+      "evidence": "Release builds of UnitTests and Api.IntegrationTests passed with 0 errors (NU1900 feed warning). AssignmentRulesTests: 6 expected failures because T028 AttendanceEntity/AssignmentRules are absent. LeadFlowTests: 12 expected failures at missing T029 routes/registration (404). InitialDocumentTests: 4 expected failures at missing T029 lead registration (404) before document routes. NoClientAccessTests: 15/15 passed without a database. Independent review found no actionable issues. T022 follow-up: explicit FromServices handler binding fixed no-database host startup; TemplateEndpointsTests passed 19/19 against disposable PostgreSQL."
     },
     "001-T027": {
       "number": 38,
@@ -769,10 +872,10 @@
       "number": 39,
       "url": "https://github.com/ggbarcelos/Justina/issues/39",
       "story": "US2",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T026",
@@ -790,16 +893,18 @@
       ],
       "issueId": "5950737351",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T04:20:08Z",
+      "implementationStatus": "implemented; Release builds passed, AssignmentRulesTests 6/6, fresh PostgreSQL migration and integrity checks passed, EF snapshot current",
+      "evidence": "API, UnitTests and Api.IntegrationTests Release builds passed with 0 errors (NU1900 vulnerability-feed warning). AssignmentRulesTests passed 6/6. Applied all migrations, including 20261022040709_T028LeadAttendanceDocuments, to a fresh disposable PostgreSQL database; confirmed the global manual policy, six restrictive assignment FKs, and append-only trigger. UPDATE to assignment history was rejected; an unknown assignment-policy cursor was rejected by FK. EF reported no pending model changes. Independent review P2 was corrected and validated by rebuilding and reapplying from zero; partner creator/uploader FKs to AdminUserEntity are valid for both audiences because partner session users map to AdminUserEntity."
     },
     "001-T029": {
       "number": 40,
       "url": "https://github.com/ggbarcelos/Justina/issues/40",
       "story": "US2",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T026",
@@ -820,7 +925,9 @@
       ],
       "issueId": "5950737641",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T18:37:08Z",
+      "implementationStatus": "In Progress. Business decisions are resolved: only administrators assign/remove explicit lawyer and commercial profiles and control manual assignment; only active internal commercial users enter rotation. Internal admins/lawyers may manage leads and send/read PDFs; partners may do so only in their own scope with active grants. No extra rights are inferred from 'and similar'; document classification remains fail-closed because no explicit grant was given and is outside T029's authorized lead/PDF actions. Release API and integration builds passed (NU1900 feed warnings). AccessEndpointsTests: 13 passed/11 skipped; LeadFlowTests: 8 passed/9 skipped because JUSTINA_TEST_POSTGRES is unset. Assignment locks identity rows before admin-user rows and revalidates within the transaction; newly eligible users are deferred until the next rotation unless included in the locked candidate set. Partner lead creation derives PartnerId from the authenticated partner session and rejects a supplied foreign ID. PostgreSQL race scenarios remain the acceptance gate.",
+      "evidence": "The final integration-project Release build passed with 0 errors and NU1900 feed warnings. Independent reviews confirmed lock ordering/revalidation, the newly eligible candidate filter and regression test, and partner-scope derivation with no remaining actionable P1/P2 findings. PostgreSQL race tests were not executed because JUSTINA_TEST_POSTGRES is unset. The earlier 27/27 LeadFlowTests + InitialDocumentTests PostgreSQL run predates the profile/assignment changes and does not validate these scenarios. GitHub #40 and Project item 277873817 remain open/In Progress in Product Backlog with Sprint unset."
     },
     "001-T030": {
       "number": 41,
@@ -876,10 +983,10 @@
       "number": 43,
       "url": "https://github.com/ggbarcelos/Justina/issues/43",
       "story": "US2",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T029",
@@ -897,16 +1004,18 @@
       ],
       "issueId": "5950738429",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T18:36:08Z",
+      "implementationStatus": "In Progress: internal lead registration, optional initial PDF upload, filterable/paginated queue, attendance detail, history and authorized PDF access implemented. Release client build stalled during ComputeWasmBuildAssets without compiler diagnostics; compilation and UI acceptance remain pending.",
+      "evidence": "Dashboard task files were inspected and scoped to the assigned Leads feature folder. The serial Release build exceeded 60 seconds without output during WebAssembly asset generation; prior worker attempts fixed two captured compile errors but did not finish validation. GitHub #43 and Product Development item 277873845 remain open/In Progress; no sprint is assigned."
     },
     "001-T033": {
       "number": 44,
       "url": "https://github.com/ggbarcelos/Justina/issues/44",
       "story": "US2",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T029",
@@ -924,7 +1033,9 @@
       ],
       "issueId": "5950738642",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T18:37:08Z",
+      "implementationStatus": "In Progress: authenticated partner lead form, session-scope indication, field errors, authorship confirmation, optional private PDF upload, retry after upload failure, and replacement after HTTP 400 implemented. Upload retry retains the same idempotency key; a replacement file starts a new operation. Retry/replacement controls remain visible in the lead confirmation. Request omits PartnerId and relies on the T029 server derivation. Release client build stalled during WebAssembly asset generation before compiler diagnostics.",
+      "evidence": "The Partner feature files were inspected; request contains only name, contact, email, and reason, with no browser-supplied PartnerId. PDF retry preserves its idempotency key, and replacement file selection clears it. The serial Release build exceeded 60 seconds without output during WebAssembly asset generation. GitHub #44 and Product Development item 277873851 remain open/In Progress; no sprint is assigned."
     },
     "001-T034": {
       "number": 45,
@@ -957,15 +1068,15 @@
       "number": 46,
       "url": "https://github.com/ggbarcelos/Justina/issues/46",
       "story": "US3",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T012"
       ],
-      "scopeHash": "2b1eb36993020d3a8d13a19c93c17eeba4021776f9a6b9766043e8a44deeabef",
+      "scopeHash": "e588d7bdeefcabd26d174c22605d92c350795d41e8c4f7b0b2774cb7ba34f4a7",
       "syncStatus": "verified",
       "projectItemId": 277873779,
       "scopeHistory": [
@@ -973,11 +1084,18 @@
           "date": "2026-10-21",
           "previousScope": "Escrever testes unitários xUnit para revalidação do horário, estado de confirmação e idempotência em `tests/Justina.UnitTests/Scheduling/SchedulingRulesTests.cs`; escrever testes HTTP por rota/verbo de agenda, conflito 409, retry idempotente e falha Graph sem confirmação em `tests/Justina.Api.IntegrationTests/Features/Scheduling/SchedulingTests.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-22",
+          "previousScope": "Cobrir cada rota/verbo de scheduling.md com 202 + Location sem diferenciar POST aceito de PUT aceito; a fixture ainda não semeia reunião confirmada.",
+          "reason": "Revisão Luna Max confirmou que não há entidades de reunião/operação nem seam de seed. T035 mantém auth/CSRF e erros de PUT; o caminho aceito e replay foram atribuídos a T039, depois de T037/T106/T107/T038."
         }
       ],
       "issueId": "5950739063",
       "parentIssueNumber": 5,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T11:46:46Z",
+      "implementationStatus": "Done as a test-first task on 2026-10-22. The required test sources are authored and the Release unit-test build passed. At the initial baseline before T037/T106/T107 implementation, six focused SchedulingRules tests were discovered and all six failed on the then-missing production rules/entities; this records the red baseline, not passing functional behavior. Accepted PUT/replay remains in T039.",
+      "evidence": "Release build of tests/Justina.UnitTests passed with 0 errors and 1 NU1900 warning. At the initial baseline before T037/T106/T107 implementation, focused VSTest discovered 6 SchedulingRulesTests and all 6 failed on the then-missing SchedulingRules/MeetingEntity/SchedulingOperationEntity. Rerun after T106/T107; API integration/PostgreSQL assertions remain unverified. GitHub #46 is closed/completed and Project item 277873779 is Done; Sprint unset, freshly read back via MCP at 2026-10-22T11:46:46Z."
     },
     "001-T036": {
       "number": 47,
@@ -1002,10 +1120,10 @@
       "number": 48,
       "url": "https://github.com/ggbarcelos/Justina/issues/48",
       "story": "US3",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T035",
@@ -1023,16 +1141,18 @@
       ],
       "issueId": "5950739516",
       "parentIssueNumber": 5,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T12:03:54Z",
+      "implementationStatus": "In Progress. Meeting/MeetingRevision/Participant entities and the additive T037 migration are implemented. PostgreSQL application validation remains pending because no test PostgreSQL endpoint is available.",
+      "evidence": "API Release build passed after the final CHECK-constraint correction (0 errors; NU1900 vulnerability-feed warning). `dotnet ef migrations has-pending-model-changes` reported no model changes; independent review confirmed the migration/designer/current snapshot match and corrected the confirmed-state check to require nonblank Graph event ID and Teams URL. `git diff --check` passed. The T037 migration has not been applied to a database: JUSTINA_TEST_POSTGRES is unset and localhost:5432 does not respond; attempts to initialize a disposable PostgreSQL cluster failed creating shared memory (`shmget`). T035 (#46) is closed/completed as a test-first task and T028 is complete. GitHub #48 remains open/In Progress and Project item 277873788 is In Progress; Sprint unset."
     },
     "001-T038": {
       "number": 49,
       "url": "https://github.com/ggbarcelos/Justina/issues/49",
       "story": "US3",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T035"
@@ -1049,7 +1169,9 @@
       ],
       "issueId": "5950739816",
       "parentIssueNumber": 5,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T18:30:26Z",
+      "implementationStatus": "Done. GraphCalendarAdapter implements the scoped getSchedule/calendarView, Teams event marker/transactionId, paginated marker lookup, and guarded reschedule workflow. Release UnitTests build passed; GraphCalendarAdapterTests passed 8/8 with the xUnit v3 in-process runner; independent review found no actionable gaps. Real tenant behavior and invitation delivery remain the separate T036 gate.",
+      "evidence": "T038 acceptance for implementation is complete. Release UnitTests build passed with 0 errors (NU1900 feed warning); GraphCalendarAdapterTests passed 8/8, 0 failed/skipped; independent read-only review found no actionable gaps. GitHub issue #49 is closed as completed and Project #5 item 277873795 is Done; both were verified by fresh reads. Product Backlog, no sprint. Tenant Graph behavior and invitation delivery remain unverified under T036."
     },
     "001-T039": {
       "number": 50,
@@ -1064,7 +1186,7 @@
         "001-T107",
         "001-T038"
       ],
-      "scopeHash": "16617be3cdde15b8be756e989d85df249974a359b71bc04d90ca14091a366749",
+      "scopeHash": "48fe4d09ab7cf782f988b267941d395ab82d6ca8d1be6d3de7b8462a6b3ead84",
       "syncStatus": "verified",
       "projectItemId": 277873805,
       "scopeHistory": [
@@ -1072,11 +1194,16 @@
           "date": "2026-10-21",
           "previousScope": "Implementar opções, confirmação, reagendamento e alteração de participantes com revalidação e histórico em `src/Justina.Api/Features/Scheduling/SchedulingEndpoints.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-22",
+          "previousScope": "Mapear opções, POST/PUT e GET de operações; sem teste explícito do PUT aceito com reunião confirmada semeada.",
+          "reason": "Recebe o teste HTTP do PUT aceito e replay, pois suas dependências transitivas T037/T106/T107 fornecem reunião confirmada e coordenação; issue e Project continuam Todo."
         }
       ],
       "issueId": "5950740042",
       "parentIssueNumber": 5,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T11:25:20Z"
     },
     "001-T040": {
       "number": 51,
@@ -1162,49 +1289,67 @@
       "number": 54,
       "url": "https://github.com/ggbarcelos/Justina/issues/54",
       "story": "US4",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T012"
       ],
-      "scopeHash": "36badf31a52abc337189bfb551869d150a606e4f0be0cfb1da7bfcde15f25aeb",
+      "scopeHash": "16824ba2f4988c1d0653a4e85cfb47921793ca5a40226d668b3feef3c09554c2",
       "syncStatus": "verified",
       "projectItemId": 277873576,
       "issueId": "5950741058",
       "parentIssueNumber": 6,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T15:42:38Z",
+      "implementationStatus": "Done: T043 test-first authorship is complete. Release builds passed and the in-process runner recorded the expected red baseline before production routes/rules exist; PostgreSQL behavior remains unverified in downstream implementation tasks.",
+      "evidence": "Release builds for UnitTests and Api.IntegrationTests passed (0 errors; one and two NU1900 warnings). The focused T043/T044 xUnit v3 in-process run executed 19 unit tests against the expected missing T045/T049 rules and 19 integration cases: 9 routes returned 404 before T045/T048 and 10 PostgreSQL-dependent cases were skipped without JUSTINA_TEST_POSTGRES. The T043 manual-save HTTP 200 assertion compiles but its database-backed execution is pending. Worker post-enqueue revocation is owned by T047. This closes test authorship only; no functional route behavior is claimed.",
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "Tests in T043 included a worker test that revokes authorization or AI permission after enqueue and before processing.",
+          "reason": "Move the queued-worker revocation acceptance to T047 after T045/T046 to remove the dependency cycle. Specify the manual PUT DTO so its success test can be written without guessing. Synthetic authorization does not approve business policy."
+        }
+      ]
     },
     "001-T044": {
       "number": 55,
       "url": "https://github.com/ggbarcelos/Justina/issues/55",
       "story": "US4",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T012",
         "001-T022"
       ],
-      "scopeHash": "a52eabeb07c1859e5d58b7da99ddb701e3da4a96e5e6ce7ce058d8a7088aede0",
+      "scopeHash": "04d3dffed33c7004f6a26b09231ef903b0850c99b68cfce873d2ed4b53d5fe73",
       "syncStatus": "verified",
       "projectItemId": 277873582,
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "The test task described confirmation with and without advancement but did not require an explicit request flag.",
+          "reason": "User decision: add required advanceToProposal boolean; tests assert false/no intent, true/unique intent, and missing field rejection."
+        }
+      ],
       "issueId": "5950741257",
       "parentIssueNumber": 6,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T15:42:40Z",
+      "implementationStatus": "Done: T044 test-first authorship is complete, including the user-approved required advanceToProposal request field. Production confirmation, persistence, model selection, resume, and generation remain unimplemented or unverified.",
+      "evidence": "Release builds for UnitTests and Api.IntegrationTests passed (0 errors; one and two NU1900 warnings). The focused T043/T044 xUnit v3 in-process run executed 19 unit tests against the expected missing T045/T049 rules and 19 integration cases: 9 routes returned 404 before T045/T048 and 10 PostgreSQL-dependent cases were skipped without JUSTINA_TEST_POSTGRES. The required advanceToProposal assertion compiles; enforcement and atomic persistence are not proven. The worker revocation test uses synthetic compatibility and remains PostgreSQL-dependent; fixtures do not approve the business matrix. This closes test authorship only."
     },
     "001-T045": {
       "number": 56,
       "url": "https://github.com/ggbarcelos/Justina/issues/56",
       "story": "US4",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T043",
@@ -1217,16 +1362,18 @@
       "projectItemId": 277873589,
       "issueId": "5950741479",
       "parentIssueNumber": 6,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T18:09:28Z",
+      "implementationStatus": "In Progress: T045 entities, migration and append-only triggers are implemented. Minute-generation rules now require separate role/purpose approval, and the worker revalidates persisted scope, evidence, authorization time/revocation and exact transcript provenance immediately before transport; independent review found no actionable findings. PostgreSQL migration application and persistence behavior remain unverified.",
+      "evidence": "API, Worker, UnitTests and Api.IntegrationTests Release builds passed with 0 errors (NU1900 warnings because NuGet vulnerability data was unreachable). The focused MinuteRulesTests run passed 8/8 with the xUnit v3 in-process runner, including role denial, and independent static review found no actionable findings. The integration runner could not load required ASP.NET Identity assemblies; `dotnet test` aborted before discovery while binding NamedPipe (SocketException 13, Permission denied). No PostgreSQL migration/runtime verification was possible and no real AI transport was called; production role/purpose policies remain fail-closed, so T045 remains In Progress."
     },
     "001-T046": {
       "number": 57,
       "url": "https://github.com/ggbarcelos/Justina/issues/57",
       "story": "US4",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T043",
@@ -1237,76 +1384,98 @@
       "projectItemId": 277873865,
       "issueId": "5950741787",
       "parentIssueNumber": 6,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T19:08:30Z",
+      "implementationStatus": "Done: The Graph adapter records provider/origin and request provenance, returns pending on empty transcript collections and Graph 404s from transcript list/content requests, and discards partial content on a missing artifact. Tenant transcript-access disablement remains a hard error; speaker attribution retains the documented fallback. T051 owns real Graph/Teams tenant validation.",
+      "evidence": "Release build of Justina.UnitTests passed (3 projects, 0 errors, 1 NU1900 warning because NuGet vulnerability data was unavailable). The xUnit v3 in-process runner passed GraphTranscriptAdapterTests 10/10 with no failures or skips. Coverage includes UTC retrieval timestamp/source provider, empty collection and 404 pending paths, partial-result discard, disabled-tenant error, speaker fallback, off-host and out-of-/v1.0 nextLink rejection, and 503 propagation. git diff --check and whitespace inspection passed. Fresh MCP reads at 2026-10-22T19:08:29Z/19:08:30Z verified issue #57 closed as completed and Project #5 item 277873865 Done in Product Backlog with no sprint. Real tenant validation remains unverified in T051."
     },
     "001-T047": {
       "number": 58,
       "url": "https://github.com/ggbarcelos/Justina/issues/58",
       "story": "US4",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T045",
         "001-T046"
       ],
-      "scopeHash": "cdc99919b3e94bb963469ad44daaa3ff4756cf4971cc4516a1cea52f2fd8535a",
+      "scopeHash": "a87c12787db024108285e93013c97524b6f29a9010a02b1b9cd0410292388924",
       "syncStatus": "verified",
       "projectItemId": 277873878,
       "issueId": "5950742057",
       "parentIssueNumber": 6,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T19:11:08Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "Implement worker-side revalidation of content authorization and AI permission immediately before sending meeting content to the AI integration.",
+          "reason": "Add the post-enqueue revocation acceptance here, after T045/T046 provide the persisted authorization and worker seams. Use only synthetic test authorization/permission; do not approve production roles, purpose, or derived-artifact policy."
+        }
+      ],
+      "implementationStatus": "In Progress: durable minutes-generation handler/worker and synthetic authorization acceptance are implemented. Release builds passed for API, Worker, and Api.IntegrationTests; focused WorkerAuthorizationTests ran with 1 pass and 11 PostgreSQL-dependent skips.",
+      "evidence": "The handler queues idempotent ExternalOperation work and revalidates the current GenerateMinutes permission, persisted meeting/source authorization, verified and eligible actor role, and approved purpose after meeting/actor lookups immediately before the AI transport. AI transport, role policy, and purpose policy deny by default; AI fields are stored as proposed, never confirmed. Synthetic tests cover post-enqueue revocation of authorization, action permission, and role eligibility, reject an unverified authorizing role, and assert fail-closed defaults. Release builds passed for API (0 errors, 1 NU1900 warning), Worker (0 errors, 1 NU1900 warning), and Api.IntegrationTests (0 errors, 2 NU1900 warnings). WorkerAuthorizationTests ran through the in-process xUnit v3 runner: 12 cases, 1 passed and 11 skipped because JUSTINA_TEST_POSTGRES is unset; PostgreSQL acceptance paths remain unverified. git diff --check passed; independent read-only review found no actionable issues. T047 remains In Progress while PostgreSQL acceptance is unverified and T045 remains pending. Production meeting-role/purpose/derived-artifact policy remains unapproved. GitHub issue #58 is open and Project #5 is In Progress in Product Backlog with no sprint."
     },
     "001-T048": {
       "number": 59,
       "url": "https://github.com/ggbarcelos/Justina/issues/59",
       "story": "US4",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T045",
         "001-T047"
       ],
-      "scopeHash": "04ae81238459a48b7cd9f47cf2843e0d1b24e401bdafaaae1cb00b708949b869",
+      "scopeHash": "27e81416253664d14e519011024844d66be908ab9eda89ef4de09a5c94bec42e",
       "syncStatus": "verified",
       "projectItemId": 277873890,
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "Confirmation persisted an intent when there was an advancement but did not specify how the request declared advancement.",
+          "reason": "User decision: require advanceToProposal boolean; false confirms only and creates no intent, true persists the unique intent in the confirmation transaction."
+        }
+      ],
       "issueId": "5950742289",
       "parentIssueNumber": 6,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T17:09:25Z",
+      "implementationStatus": "In Progress: occurrence, content-authorization, manual-minutes, correction, and explicit confirmation routes are implemented with separate default-deny write authorization, approved-role revocation, server-side provenance resolution, and durable idempotent receipts. Independent review found no actionable issues after correction. Live write/content association remain fail-closed pending approved access and source configuration.",
+      "evidence": "The user approved required advanceToProposal semantics: false confirms only; true persists the unique pre-contract intent in the same transaction. T048 fixes use disabled/non-partner-assignable ManageMeetingRecords for mutations, require an approved role for revocation, verify the exact server-side (meetingId, contentId, reference) tuple before association, and atomically persist a confirmation receipt for both request variants. False receipts do not reference or create an ExternalOperation; stale-version races now recheck the receipt. New tests cover consultation-only denial, unapproved-role denial, exact provenance/default-deny behavior, sequential and concurrent false replays, changed fingerprints, and no intent for false. API Release build passed with 0 errors and 1 NU1900 warning; `rtk git diff --check` passed; `dotnet ef migrations has-pending-model-changes` reported no model drift. Independent focused review found no actionable issues and confirmed the narrow T048 receipt migration leaves T045 unchanged. Api.IntegrationTests Release build was silent for 30 seconds and interrupted; no tests or PostgreSQL migration/application were executed. ManageMeetingRecords and production content provenance remain fail-closed pending approved configuration. GitHub issue #59 and Project #5 remain In Progress in Product Backlog with no sprint. T047 Worker/integration builds and tests remain unverified."
     },
     "001-T049": {
       "number": 60,
       "url": "https://github.com/ggbarcelos/Justina/issues/60",
       "story": "US4",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T044",
         "001-T048"
       ],
-      "scopeHash": "baa632f03e4ae2078597f1b879dfec759d32c53b4e729999b83c90b839b9dcc9",
+      "scopeHash": "2690f41bcab9244f0d68089737e819acae62b326546b361bb86ccc6ad414acc9",
       "syncStatus": "verified",
       "projectItemId": 277873895,
       "issueId": "5950742575",
       "parentIssueNumber": 6,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T17:45:57Z",
+      "implementationStatus": "In Progress: T049 worker, resume route, durable idempotency receipts, T049 migration, and tests are implemented and independently reviewed. Production compatibility and transport remain fail-closed pending business approval.",
+      "evidence": "The handler revalidates the persisted internal actor, active lease, and GeneratePreContract permission against AiWorkflow immediately before the replaceable transport. Production compatibility defaults to deny; tests use only synthetic policy/transport. Resume requires Idempotency-Key and stores a durable actor/key hash/request fingerprint receipt; exact replay returns the current operation/generated version, changed payload or concurrent choice conflicts, and selection requests during Processing/Unknown return 409 without a receipt. Unknown transport outcomes and recovered expired leases are not resent. T049 schema/migration adds resume receipts and explicit non-null selection-tuple guards; EF reports no pending model changes. Independent final review found no actionable findings. Release builds passed for API, Worker, UnitTests, and Api.IntegrationTests (0 errors; NU1900 warnings because the vulnerability feed is unavailable); git diff --check passed. Focused tests did not start: .NET failed before discovery while binding the test NamedPipe (SocketException 13, Permission denied). Migration was generated but not applied to PostgreSQL; no real AI provider was called. A one-line fixture visibility correction in WorkerAuthorizationTests.cs resolved the IntegrationTests compile error. Issue #60 and Project #5 remain In Progress in Product Backlog/no sprint."
     },
     "001-T050": {
       "number": 61,
       "url": "https://github.com/ggbarcelos/Justina/issues/61",
       "story": "US4",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T048",
@@ -1317,7 +1486,16 @@
       "projectItemId": 277873904,
       "issueId": "5950742882",
       "parentIssueNumber": 6,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T18:52:49Z",
+      "implementationStatus": "In Progress: minutes editor/review and pre-contract status UI/routes are implemented. Per user decision, the UI exposes only status and gaps until artifact retrieval is defined; T048/T049 acceptance, production compatibility approval, generated-draft availability, DB/runtime validation, and Dashboard compilation remain open.",
+      "evidence": "Internal review queries validate the session and ConsultMeeting scope before protected reads, reject partner audience, and set Cache-Control: no-store. The UI sends explicit advanceToProposal and does not expose GeneratedContentReference or a download route. Independent review found two P2 issues, both fixed: polling requests a render; failed post-write refresh locks writes and requests a server reload. A focused follow-up found that a syntactically valid response with missing/incomplete Fields could throw before locking; payload identity, meeting, state, version, and 1-64 non-empty required fields are now checked before applying any refreshed state, and invalid responses route through the uncertain-outcome lock. API, Api.IntegrationTests, and Worker Release builds passed with NU1900 warnings; route tests compile but were not run. PostgreSQL and HTTP integration behavior remain unverified. A focused Dashboard Release build produced Justina.Ui.Shared, reported NU1900 because the NuGet vulnerability feed was unavailable, then emitted no further output for 120 seconds and was canceled; Dashboard compilation remains unverified. git diff --check and focused no-index whitespace checks passed. Issue #61 and Project #5 remain In Progress in Product Backlog/no sprint.",
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "A UI acompanha andamento, pendência, escolha de modelo ambíguo, retomada e minuta gerada com lacunas.",
+          "reason": "Clarificação aprovada pelo usuário: até definir contrato de recuperação do arquivo, a interface mostra somente estado e lacunas, sem conteúdo gerado, referência opaca ou rota de download."
+        }
+      ]
     },
     "001-T051": {
       "number": 62,
@@ -1344,29 +1522,38 @@
       "number": 63,
       "url": "https://github.com/ggbarcelos/Justina/issues/63",
       "story": "US5",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
-        "001-T012"
+        "001-T012",
+        "001-T105"
       ],
       "scopeHash": "76f038ec8e6caeb6335a6f0dc2585cc2479cf296964165c76dfe8f4c7cbebee6",
       "syncStatus": "verified",
       "projectItemId": 277873568,
       "issueId": "5950744285",
       "parentIssueNumber": 7,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "Cobrir em T052 também o acesso HTTP do parceiro ao rascunho e a falha real/repetição do provedor.",
+          "reason": "Revisão aprovada do grafo: a aceitação HTTP de sessão parceira aguarda T105; T052 mantém a regra unitária de não reverter publicação e T059 cobre falha/repetição real após T055/T092, sem dependência circular."
+        }
+      ],
+      "lastVerifiedAt": "2026-10-22T09:02:45Z",
+      "implementationStatus": "Test-first coverage authored in ChecklistRulesTests.cs and DocumentsTests.cs for approved service/version, internal draft and adjustment, stale revision 409, send/replay idempotency, one durable intent tied to the sent revision and request idempotency-key hash, private linked PDF upload/list/download, later classification, received-versus-sufficient, all 10 route/verbo auth cases, mutation CSRF, and administrator-only template routes. The partner-session HTTP assertion remains to be added after T105 supplies the accepted fixture; unit rules cover publication after notification failure, while real provider failure/retry integration belongs to downstream T059 after T055/T092. Static review and git diff --check passed; build and tests have not run. Keep issue #63 and parent US5 #7 open/In Progress in Product Backlog with no sprint."
     },
     "001-T053": {
       "number": 64,
       "url": "https://github.com/ggbarcelos/Justina/issues/64",
       "story": "US5",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T012"
@@ -1376,7 +1563,8 @@
       "projectItemId": 277873587,
       "issueId": "5950744614",
       "parentIssueNumber": 7,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T09:30:02Z",
+      "implementationStatus": "PrivateStorageTests.cs adds local-only real Storage round-trip checks (bytes, content type/length, unauthenticated public read denied) and a metadata-save failure case checking durable cleanup completion and object/document absence. Independent review findings were corrected: public denial requires 4xx (5xx cannot pass), post-cleanup download requires HTTP 404, and finally falls back to the tracked object key. Release integration build passed with 0 errors and 2 NU1900 warnings. Focused test execution failed before discovery with SocketException (13) binding NamedPipe; no assertions ran. Docker is unavailable, and no live local Supabase Storage round-trip was verified. In Progress"
     },
     "001-T054": {
       "number": 65,
@@ -1499,16 +1687,16 @@
       "projectItemId": 277873636,
       "issueId": "5950746123",
       "parentIssueNumber": 7,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T09:02:45Z"
     },
     "001-T060": {
       "number": 71,
       "url": "https://github.com/ggbarcelos/Justina/issues/71",
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T012"
@@ -1525,55 +1713,73 @@
       ],
       "issueId": "5950746427",
       "parentIssueNumber": 8,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T18:47:05Z",
+      "implementationStatus": "In Progress. PwaLifecycleTests covers both origins, installation metadata, controlled worker, same-origin shell-only cache, offline fallback, auth/API bypass and distinct login surfaces without sending credentials. Added per-origin failed offline update retention and successful synthetic assets-manifest version update, verifying waiting/active worker transitions and stale cache removal. Release browser project build passed (0 errors; NU1900 from unavailable vulnerability feed); browser runtime was not run because the dashboard, partner, and Playwright endpoint environment variables are unset. Provisioned-account authorization remains unverified."
     },
     "001-T061": {
       "number": 72,
       "url": "https://github.com/ggbarcelos/Justina/issues/72",
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T012"
       ],
-      "scopeHash": "127c93180b26841d82abd8e0fa47ff4a083cc285fb7f458f5562a4b991066ea1",
+      "scopeHash": "df3436ddab3713179ac2e16d8f87b1b31247a3225092718cfc25c7c983094d63",
       "syncStatus": "verified",
       "projectItemId": 277874619,
       "issueId": "5950746657",
       "parentIssueNumber": 8,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T19:15:10Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "Unit tests for eligible fields, 24-hour expiry, and authorization revision; browser tests for opt-in, ciphertext, eligible payload/no attendance ID, TTL, secret, revocation, logout, account switch, and IndexedDB failure.",
+          "reason": "Separate test-first behavior by production seam: keep T061 independent of routes/storage/UI introduced by its successors; move HTTP payload/expiry to T062, ciphertext to T065, and consent/lifecycle to T066."
+        }
+      ],
+      "implementationStatus": "In Progress. Unit coverage tests the existing authorization-revision primitive; browser coverage exercises the anonymous offline-summary Cache API boundary and accepts 401 or 404 until T062 adds the route. Missing browser URLs or Playwright endpoint now produce explicit xUnit skips before URI construction or browser startup. Release builds of Justina.UnitTests and Justina.Pwa.BrowserTests passed with 0 errors (NU1900 vulnerability-feed warning). OfflineSummaryPolicyTests passed 1/1 through the in-process xUnit v3 runner; OfflineSummaryTests was discovered and executed with 2 explicit skips because the browser environment is unset. Live browser runtime remains pending. Exact 401/no-store/payload/24h acceptance belongs to T062; ciphertext to T065; consent and lifecycle to T066."
     },
     "001-T062": {
       "number": 73,
       "url": "https://github.com/ggbarcelos/Justina/issues/73",
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T061",
         "001-T019"
       ],
-      "scopeHash": "b0657726d13e8c3ea13be6dc24d97fa21ace024dd91a279a23c8a337a2d5fd24",
+      "scopeHash": "f31e3e884b36b8f4eb48c65b88fdab31ca8e14617f3adcf55e4ce30df3040054",
       "syncStatus": "verified",
       "projectItemId": 277874653,
       "issueId": "5950746864",
       "parentIssueNumber": 8,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T23:37:04Z",
+      "implementationStatus": "In Progress: fixed PublicAudience test import, extracted GetOfflineSummariesHandler, explicit service binding, scoped registration and feature architecture updated. Final integration Release build passed (3 projects, 0 errors, 3 NU1900/xUnit1051 warnings).",
+      "evidence": "2026-10-23: final OfflineSummaryEndpointsTests 10 total, 9 passed, 1 PostgreSQL skip, 0 failed; combined focused suite 42 total, 39 passed, 3 skipped, 0 failed. Independent scoped review found no actionable defects. Relational payload/alias/TTL/revocation acceptance remains unverified. Verified comment: https://github.com/ggbarcelos/Justina/issues/73#issuecomment-6376891899",
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "Test HTTP routes for GET /offline-summaries, GET /client-policy, and outdated-client 426; implement minimal alias payload, authorization revision, and client-version filter.",
+          "reason": "Own the exact server response assertions that cannot be completed before the route exists: 401/no-store, FR-047 allowlist, stable alias/no persisted attendance ID, 24-hour expiry, and permission revision after revocation."
+        }
+      ]
     },
     "001-T063": {
       "number": 74,
       "url": "https://github.com/ggbarcelos/Justina/issues/74",
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T060"
@@ -1590,16 +1796,18 @@
       ],
       "issueId": "5950747133",
       "parentIssueNumber": 8,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T19:18:48Z",
+      "implementationStatus": "In Progress: Dashboard manifest, worker registration, allowlisted shell cache, safe navigational fallback, API/auth/file bypass, and generic transient push/click handlers are implemented. JS syntax/manifest checks pass; Release build stalled silently at 60 seconds and was interrupted.",
+      "evidence": "`node --check`, manifest JSON parsing, and `git diff --check` passed. Dashboard Release build emitted no output after 60 seconds and was interrupted (130). Browser runtime remains unverified. GitHub issue #74 is open and Product Development project item 277874589 is In Progress, Sprint unset."
     },
     "001-T064": {
       "number": 75,
       "url": "https://github.com/ggbarcelos/Justina/issues/75",
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T060"
@@ -1616,28 +1824,39 @@
       ],
       "issueId": "5950747407",
       "parentIssueNumber": 8,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T19:18:48Z",
+      "implementationStatus": "In Progress: Partner manifest, worker registration, isolated allowlisted shell cache, safe navigational fallback, API/auth/file bypass, and generic transient push/click handlers are implemented. JS syntax/manifest checks pass; Release build stalled silently at 60 seconds and was interrupted.",
+      "evidence": "`node --check`, manifest JSON parsing, and `git diff --check` passed. Partner Release build emitted no output after 60 seconds and was interrupted (130). Browser runtime remains unverified. GitHub issue #75 is open and Product Development project item 277874631 is In Progress, Sprint unset."
     },
     "001-T065": {
       "number": 76,
       "url": "https://github.com/ggbarcelos/Justina/issues/76",
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T061",
         "001-T063",
         "001-T064"
       ],
-      "scopeHash": "86426ef9dbf2625040ae86c5f04de5bb032a09869c3e659caa10b8b644481964",
+      "scopeHash": "b7fcdeb8cf2880b82ba6a0f0a99e5b89934c34fafe34e7a1287b2543036f178e",
       "syncStatus": "verified",
       "projectItemId": 277874679,
       "issueId": "5950747645",
       "parentIssueNumber": 8,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T19:30:00Z",
+      "implementationStatus": "In Progress: Dashboard and Partner stores now require a SHA-256-derived per-user namespace without persisting raw user IDs, and reject weak offline secrets. BrowserTests Release build passed (0 errors, 6 existing/feed warnings); runtime remains unverified.",
+      "evidence": "Independent review confirmed per-user namespace and raw-ID separation; weak predictable-secret finding corrected, with reviewer confirmation of no remaining P1/P2. Browser runtime remains unverified.",
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "Implement Web Crypto AES-GCM/IndexedDB with a memory-only secret and versioned envelope in the dashboard and partner stores.",
+          "reason": "Keep the crypto tests with the first production store seam: verify memory-only secret, ciphertext-only IndexedDB, versioned envelope, successful/failed decryption, and storage errors before implementing the stores."
+        }
+      ]
     },
     "001-T066": {
       "number": 77,
@@ -1650,23 +1869,31 @@
       "sprintIterationId": null,
       "dependencies": [
         "001-T062",
-        "001-T065"
+        "001-T065",
+        "001-T105"
       ],
-      "scopeHash": "ed961035040b2397c4c50c0f500823ab9d2b98d41079499f014ae1d72fd561f8",
+      "scopeHash": "7ca49afddf33d8830bb58743d56b7f842d3c111fc0cefa9afe706e42a8e69c30",
       "syncStatus": "verified",
       "projectItemId": 277874725,
       "issueId": "5950747917",
       "parentIssueNumber": 8,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T15:25:17Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "Create consent, unlock, expiry/cleanup, and revalidation before showing summaries in both areas.",
+          "reason": "Add the browser acceptance for default-off consent, authenticated opt-in, secret/unlock, 24-hour expiry, logout/account switch, local/remote revocation, cleanup-before-display, and IndexedDB/secret failures; require T105 for the partner session fixture."
+        }
+      ]
     },
     "001-T067": {
       "number": 78,
       "url": "https://github.com/ggbarcelos/Justina/issues/78",
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T063",
@@ -1677,7 +1904,7 @@
       "projectItemId": 277874696,
       "issueId": "5950748282",
       "parentIssueNumber": 8,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T19:23:18Z"
     },
     "001-T068": {
       "number": 79,
@@ -1896,7 +2123,7 @@
       ],
       "issueId": "5950751812",
       "parentIssueNumber": 10,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-21T22:35:43Z"
     },
     "001-T078": {
       "number": 89,
@@ -2203,19 +2430,21 @@
       "number": 103,
       "url": "https://github.com/ggbarcelos/Justina/issues/103",
       "story": null,
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T011",
         "001-T012",
+        "001-T020",
+        "001-T100",
         "001-T113",
         "001-T114",
         "001-T115"
       ],
-      "scopeHash": "8ade99f5e5e913e1673206745173d69eefe7e9f94b082916e826edf7c29d902f",
+      "scopeHash": "caabdd1d81f608c5db63329267a38d165780e26b311a1b3f099658415a1e1664",
       "syncStatus": "verified",
       "projectItemId": 277873949,
       "scopeHistory": [
@@ -2223,11 +2452,18 @@
           "date": "2026-10-21",
           "previousScope": "Escrever primeiro testes unitários xUnit de preferência, idempotência e repetição em `tests/Justina.UnitTests/Notifications/NotificationRulesTests.cs`, testes HTTP por rota/verbo de `GET/PUT /notifications/preferences` em `tests/Justina.Api.IntegrationTests/Features/Notifications/NotificationEndpointsTests.cs` e teste integrado de reinício do worker com intenção pendente sem envio duplicado em `tests/Justina.Api.IntegrationTests/Infrastructure/WorkerRecoveryTests.cs`; depois completar notificações genéricas push/Teams, preferências, tentativas e falhas rastreáveis em `src/Justina.Api/Features/Notifications/NotificationEndpoints.cs`, `src/Justina.Api/Infrastructure/Messaging/NotificationDispatcher.cs` e `src/Justina.Worker/Program.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous scope and dependencies allowed partner session/grant reauthorization before T020/T100 supplied those capabilities.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
         }
       ],
       "issueId": "5950756215",
       "parentIssueNumber": 2,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-25T00:56:22Z",
+      "implementationStatus": "In Progress: scoped notification endpoints, durable dispatch/retry/recovery, per-send authorization, push outcome mapping, and preference/TTL tests are implemented. Concurrent first preference writes map unique-key races to 409; a PostgreSQL-gated interceptor barrier ensures both requests read no row before insert. Notifications:Delivery:TimeToLiveSeconds configures intent and Web Push TTL, defaults to 3600 seconds, bounds 60..86400. UnitTests and Api.IntegrationTests Release builds pass; NotificationRulesTests passes 6/6 with direct xUnit in-process execution. PostgreSQL-backed endpoint and worker-recovery verification is blocked by a containerd image-blob I/O error; Private Teams delivery needs a configured sender.",
+      "evidence": "Independent T092 review findings were corrected; follow-up review found no P1/P2. Release builds of UnitTests (3 projects, 0 errors, NU1900) and Api.IntegrationTests (3 projects, 0 errors, NU1900/analyzer warnings) passed. `rtk proxy dotnet tests/Justina.UnitTests/bin/Release/net11.0/Justina.UnitTests.dll -class '*NotificationRulesTests' -noColor` passed 6/6 with no skips. PostgreSQL-backed `NotificationEndpointsTests` and `WorkerRecoveryTests` could not run because Docker/containerd failed to open a test image blob with I/O error; the existing isolated `justina-test` database has no host-published port. Host `dotnet test` failed before discovery (MTP handshake, exit 5; zero cases). No Docker resources or data were changed. GitHub #103 comment 6391663313 read back; Project item 277873949 freshly read as In Progress in Product Backlog, Sprint unset at 2026-10-25T00:56:22Z. T092 remains open."
     },
     "001-T093": {
       "number": 104,
@@ -2394,10 +2630,10 @@
     },
     "001-T098": {
       "story": null,
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T001",
@@ -2413,7 +2649,7 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/110",
       "issueId": "5961500130",
       "projectItemId": 278585261,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-21T20:37:10Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
@@ -2424,38 +2660,50 @@
     },
     "001-T099": {
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
-        "001-T012"
+        "001-T012",
+        "001-T098"
       ],
-      "scopeHash": "45b41a3edbc4c2c273f5f523eb2af55e753eb90cff5e8ed627d92bc3a60b0843",
+      "scopeHash": "d98d78824c728742b754f79ed6f493ff0376399460da5d245c34a6ebc1f45c1a",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 111,
       "url": "https://github.com/ggbarcelos/Justina/issues/111",
       "issueId": "5961508373",
       "projectItemId": 278585809,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-22T00:24:58Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
           "previousScope": "Escrever testes xUnit de ativação/reemissão/consumo único e ciclo de credenciais em `tests/Justina.UnitTests/Access/AccountLifecycleRulesTests.cs`; cobrir por rota/verbo provisionamento, activation, activate, password-recovery/reset e auth/session em `tests/Justina.Api.IntegrationTests/Features/Access/IdentityEndpointsTests.cs`, incluindo CSRF pré-login, senha real correta/incorreta, invited/blocked, e-mail normalizado, público errado, token expirado/revogado/reutilizado, duas ativações concorrentes, lockout, enumeração e ausência de registro público. SMTP/reinício/replay são aprofundados em T105.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous scope covered partner OTP/session HTTP checks alongside internal lifecycle tests and depended only on T012.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escopo anterior reunia regras de código parceiro e ciclo de ativação/recuperação interna, com dependências T012/T017/T019/T020.",
+          "reason": "Revisão baseada na auditoria de testabilidade: T099 fica restrita ao ciclo interno e às rotas test-first; as regras de PartnerAccessCode passam para T100 junto do modelo de produção, evitando lógica duplicada de teste e removendo dependências de parceiro de T099."
         }
       ]
     },
     "001-T100": {
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
+        "001-T009",
         "001-T099",
         "001-T017",
         "001-T018",
@@ -2463,28 +2711,41 @@
         "001-T020",
         "001-T098"
       ],
-      "scopeHash": "7bbb886ba4df67326310fb66c03813efaf4e18b7e9768325cd89b2bd8593871d",
+      "scopeHash": "9eaa417aece78e7b04c4c94313062b3a9925f434e6afa67eb37173d2d4867348",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 112,
       "url": "https://github.com/ggbarcelos/Justina/issues/112",
       "issueId": "5961522004",
       "projectItemId": 278586653,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-22T05:10:23Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
           "previousScope": "Implementar adaptador neutro do AdminCore com UserManager/SignInManager em `src/Justina.Api/Infrastructure/Identity/HostIdentityAdapter.cs` e handlers de conta invited, emissão/reemissão e ativação em `src/Justina.Api/Features/Access/ProvisionUserHandler.cs` e `src/Justina.Api/Features/Access/ActivateAccountHandler.cs`; expor activation/activate em `src/Justina.Api/Features/Access/AccountEndpoints.cs`. Token RNG de 32 bytes, digest SHA-256, validade de 24 h, reemissão revoga anterior, GET não consome e POST atômico define senha/confirma e-mail/ativa uma vez sem sessão. Administrador cria conta preexistente ao convite; não retornar token/senha nem conceder atendimento pelo link.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous scope implemented partner code entry but did not explicitly own per-request contact/partner/grant/AccessRevision revalidation.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Escopo anterior implementava sessão/código parceiro e revalidação de grants; não explicitava a propriedade dos testes unitários para as regras do código.",
+          "reason": "Revisão baseada na auditoria de testabilidade: T099 fica restrita ao ciclo interno e às rotas test-first; as regras de PartnerAccessCode passam para T100 junto do modelo de produção, evitando lógica duplicada de teste e removendo dependências de parceiro de T099."
         }
-      ]
+      ],
+      "implementationStatus": "completed",
+      "functionalValidation": "Release builds for API, UnitTests, and Api.IntegrationTests passed; 27 focused unit tests passed. The mixed-case partner email regression passed against disposable PostgreSQL 16.13 database justina_t100_resume3, covering lowercase contact versus uppercase Identity normalization, encrypted outbox/code issuance, neutral reissue behavior, successful verification, and authenticated partner session creation. git diff --check passed; independent review found no actionable findings.",
+      "externalGates": "T105 retains broader acceptance for partner-session replay, grant revocation/reduction, SMTP, and session persistence across restarts. Internal password recovery/reset PostgreSQL cases belong to T101."
     },
     "001-T101": {
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T099",
@@ -2497,21 +2758,24 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/113",
       "issueId": "5961524658",
       "projectItemId": 278586843,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-22T05:32:44Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
           "previousScope": "Implementar password-recovery/reset em `src/Justina.Api/Features/Access/PasswordRecoveryHandler.cs`, `src/Justina.Api/Features/Access/PasswordResetHandler.cs` e `src/Justina.Api/Features/Access/RecoveryEndpoints.cs`; usar token Identity com propósito/validade de 1 h, 202 neutro para e-mail inexistente/estado inelegível, CSRF/rate limit e falha genérica 400; consumo invalida stamp/sessões sem login automático ou criação de conta.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
-      ]
+      ],
+      "implementationStatus": "completed",
+      "functionalValidation": "Release builds for Api.IntegrationTests and Worker passed with zero errors (NU1900 feed warning). IdentityEndpointsTests passed 17/17 and DeliverIdentityMessageHandlerTests passed 4/4 against a fresh disposable PostgreSQL database. Coverage includes neutral recovery/rate limits, password reset/security-stamp and session invalidation, token replay, concurrent recovery, and worker continuation after an in-flight delivery changes. Independent final review found no concrete issues; git diff --check passed.",
+      "externalGates": "T102 still owns actual SMTP/Mailpit success/failure/retry runtime acceptance; T105 retains broad partner-session, grant-revocation, SMTP, and restart acceptance."
     },
     "001-T102": {
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T099",
@@ -2525,48 +2789,58 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/114",
       "issueId": "5961534703",
       "projectItemId": 278587536,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-24T23:13:14Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
           "previousScope": "Implementar SMTP MailKit/TLS e outbox de identidade em `src/Justina.Api/Infrastructure/Identity/SmtpIdentityMessageSender.cs` e `src/Justina.Api/Features/Access/DeliverIdentityMessageHandler.cs`, registrando worker em `src/Justina.Worker/Program.cs`; outbox genérica guarda referência, convite/reset vivem só em envelope Data Protection cifrado para repetir mesma mensagem, eliminado após aceitação SMTP/expiração. Registrar falha consultável sem token/URL/credencial nos logs e sem afirmar entrega final; usar Mailpit dev/test, nunca produção.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
         }
-      ]
+      ],
+      "implementationStatus": "Done: MailKit SMTP delivery, protected identity outbox retry, and worker registration validated with local Mailpit.",
+      "functionalValidation": "2026-10-24 Docker execution: integration assembly had 353 cases, 319 passed, 34 failures in other functional areas, and 0 skips; SmtpIdentityDeliveryTests was not among failures. UnitTests 174/174 passed. Prior focused validation: 11 unit tests and 4 PostgreSQL handler tests passed, covering acceptance, failure/retry without secret logging, expiry, and in-flight cancellation. SMTP acceptance does not assert recipient delivery.",
+      "externalGates": "None for T102; recipient delivery confirmation remains outside the SMTP acceptance contract."
     },
     "001-T103": {
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T100",
         "001-T102"
       ],
-      "scopeHash": "85e3ca7d1bf0d5583d30b7c38a4a3ab04e08a5633c30067fc2ced2a0fb2129a5",
+      "scopeHash": "0747803f85df66900dcdb75ada651772cfa77e31e21f0461e23252ed6f33d111",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 115,
       "url": "https://github.com/ggbarcelos/Justina/issues/115",
       "issueId": "5961536086",
       "projectItemId": 278587616,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-24T23:13:46Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
           "previousScope": "Implementar job explícito bootstrap-admin em `src/Justina.Api/Infrastructure/Identity/BootstrapAdminJob.cs` e `deploy/local/compose.yml`; após migrate, e-mail inicial secreto e marca única transacional impedem dois administradores sob concorrência. Sem rota/senha padrão/seed em startup; modo explícito de reenvio só rotaciona convite da mesma identidade invited da marca antes da primeira ativação, sem mudar e-mail/papel. Testar jobs concorrentes/reexecução/reenvio em `tests/Justina.Api.IntegrationTests/Features/Access/BootstrapAdminTests.cs`.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-22",
+          "previousScope": "O bootstrap inicializava a identidade, mas não declarava explicitamente a criação e atribuição inicial do papel Identity administrator (scopeHash anterior 85e3ca7d1bf0d5583d30b7c38a4a3ab04e08a5633c30067fc2ced2a0fb2129a5).",
+          "reason": "Escopo sincronizado com a issue #115: somente o bootstrap da primeira identidade atribui administrator; T021 não concede esse papel. Estado remoto continua Todo, sem sprint."
         }
-      ]
+      ],
+      "implementationStatus": "Done: explicit one-shot bootstrap creates the initial internal administrator, assigns the persisted administrator role, and restricts reissue to the same invited identity before activation.",
+      "evidence": "2026-10-24: Docker integration assembly executed 353 cases with 0 skips and 34 failures in other functional slices; BootstrapAdminTests was not among failures, so PostgreSQL concurrency/repeat passed. https://github.com/ggbarcelos/Justina/issues/115#issuecomment-6390748868"
     },
     "001-T104": {
       "story": "US1",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T008",
@@ -2580,7 +2854,9 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/116",
       "issueId": "5961537333",
       "projectItemId": 278587740,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-22T13:17:42Z",
+      "implementationStatus": "Done: internal password/activation/recovery and partner OTP forms implemented; Dashboard Release build passed after closing the token Referrer exposure; T105 retains end-to-end browser and SMTP acceptance.",
+      "evidence": "Independent read-only review found one P2: activation/reset token query strings could be sent as Referer to same-origin assets before Blazor removed them. Fixed with an early no-referrer meta in Dashboard index.html and Referrer-Policy no-referrer in pwa.conf, including / and /index.html where child add_header directives otherwise override inherited headers. Dashboard Release build after the fix passed (2 projects, 0 errors, 2 NU1900 vulnerability-feed warnings); prior serial Dashboard and Partner Release builds passed. The reviewer found no other P1/P2 issue. Full browser lifecycle and live SMTP remain assigned to T105. Issue #116 was closed/completed and Project item 278587740 set Done after fresh verification.",
       "scopeHistory": [
         {
           "date": "2026-10-21",
@@ -2597,36 +2873,49 @@
       "projectStatus": "Todo",
       "sprintIterationId": null,
       "dependencies": [
+        "001-T019",
+        "001-T020",
+        "001-T024",
+        "001-T029",
         "001-T099",
         "001-T100",
         "001-T101",
         "001-T102",
         "001-T103",
-        "001-T104",
-        "001-T024"
+        "001-T104"
       ],
-      "scopeHash": "8d5237280eafd6c233f533ebe96dfb45b15261281bca35873da55ec8e48492d2",
+      "scopeHash": "885393e0e93389193bb32084896573ee516ee66634ab83f4f309ea185de3d99a",
       "syncStatus": "verified",
       "parentIssueNumber": 3,
       "number": 117,
       "url": "https://github.com/ggbarcelos/Justina/issues/117",
       "issueId": "5961538589",
       "projectItemId": 278587831,
-      "lastVerifiedAt": "2026-10-21T14:30:20Z",
+      "lastVerifiedAt": "2026-10-22T03:45:29Z",
       "scopeHistory": [
         {
           "date": "2026-10-21",
           "previousScope": "Validar ciclo completo com Identity, PostgreSQL e Mailpit reais em `tests/Justina.Api.IntegrationTests/Features/Access/IdentityLifecycleTests.cs` e `tests/Justina.Pwa.BrowserTests/Access/AccountLifecycleTests.cs`: capturar convite, falhar SMTP/repetir envelope, ativar uma vez, recuperar senha, bloquear/reduzir escopo na chamada seguinte, replay após logout/reset, expirar ticket sem sliding e reiniciar API/worker mantendo key ring/sessões/envelopes válidos. Executar AdminCore/host de referência com adaptadores próprios e registrar evidências em `specs/001-gestao-atendimento-juridico/quickstart.md`; não marcar US1 Done sem esses gates.",
           "reason": "Escopo atualizado em 2026-10-21 para alinhar cadastro de parceiro/contato, concessão individual e autenticação correspondente; issue, estado, vínculo e iteração preservados."
+        },
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous acceptance described partner flows but did not explicitly gate HTTP session acceptance on T019/T020/T100 or cover cross-origin cookie rejection and failed remote push deletion.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
+        },
+        {
+          "date": "2026-10-22",
+          "previousScope": "Aceitar os ciclos completos separados com Identity, PostgreSQL e Mailpit em `tests/Justina.Api.IntegrationTests/Features/Access/IdentityLifecycleTests.cs` e `tests/Justina.Pwa.BrowserTests/Access/AccountLifecycleTests.cs`. A aceitação HTTP da sessão parceira ocorre somente após T019/T020/T100: parceiro recebe link+código, entra no primeiro e novo acesso, código expira em dez minutos, consumo/substituição/replay/limites e bloqueio atuam; email desconhecido não enumera; audiência errada ou contato/parceiro inativo não inicia sessão; redução de grants/revisão é reconsultada e afeta a autorização na próxima chamada. Verificar cookies host-only separados, rejeição entre hosts e que cookie ausente, inválido ou de outra audiência em rota protegida permanece fail-closed; cobrir CSRF e que logout invalida a sessão e revoga seu vínculo push mesmo se DELETE remoto falhar. Equipe interna ativa e recupera senha. Cobrir falha SMTP/retry de envelope, isolamento, replay após logout/reset, ticket sem sliding e reinício API/worker mantendo key ring/sessões/envelopes. Executar AdminCore/host de referência e registrar evidências em `specs/001-gestao-atendimento-juridico/quickstart.md`; não marcar US1 Done sem esses gates.",
+          "reason": "Revisão aprovada do grafo: adicionar o aceite HTTP autenticado de isolamento entre parceiros sobre as rotas reais de lead após T029, mantendo a sessão parceira após T019/T020/T100."
         }
       ]
     },
     "001-T106": {
       "story": "US3",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T035",
@@ -2639,7 +2928,8 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/118",
       "issueId": "5961539816",
       "projectItemId": 278587921,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-24T16:42:43Z",
+      "implementationStatus": "In Progress: organizer identity constraint corrected by additive migration after independent review; PostgreSQL whitespace/canonical uniqueness tests pass 4/4. Final regression verification in progress."
     },
     "001-T107": {
       "story": "US3",
@@ -2704,22 +2994,38 @@
     },
     "001-T110": {
       "story": "US3",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
-        "001-T012"
+        "001-T012",
+        "001-T037",
+        "001-T038",
+        "001-T039",
+        "001-T106",
+        "001-T107",
+        "001-T108",
+        "001-T109"
       ],
-      "scopeHash": "f9811d48b8693ba36630eff795073e2356c7f90bac4afc8adb2dab93a04fa047",
+      "scopeHash": "ab94bb77df6f2ad5ee80d56cd8732fce9eaacfd4876dd213593eff5a4226640d",
       "syncStatus": "verified",
       "parentIssueNumber": 5,
       "number": 122,
       "url": "https://github.com/ggbarcelos/Justina/issues/122",
       "issueId": "5961551344",
       "projectItemId": 278588662,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22 14:48:32 UTC",
+      "implementationStatus": "In Progress: partial API admission/replay tests exist, but most worker recovery criteria remain absent. Acceptance now depends on T037/T038/T039/T106-T109 and requires deterministic server-side lock contention plus scheduling-aware teardown.",
+      "scopeHistory": [
+        {
+          "date": "2026-10-22",
+          "previousScope": "T110 depended only on T012 and contained the full concurrency and worker-recovery matrix.",
+          "reason": "Independent review showed that acceptance depends on routes, persistence, coordination and worker tasks T037/T038/T039/T106–T109; explicitly require server-side contention and FK-safe teardown."
+        }
+      ],
+      "evidence": "Independent read-only review (2026-10-22): current tests cover overlapping admission, same-key replay and adjacent intervals only partially. Both hosts authenticate the same internal user; the barrier starts client sends but does not force concurrent reads at the server lock; terminal replay omits succeeded and stale-revision replay is same-host. No tests cover worker revocation, crash/lease fencing, timeout/reconciliation, current+proposed reservations, own/third-party Graph events, pagination/recurrence, or external edit races. Worker is not hosted and the Graph assertion permits 0..1 POSTs. Fixture teardown deletes attendance without scheduling records, conflicting with Meeting→Attendance Restrict. No tests/builds were run by the reviewer. PostgreSQL runtime remains unavailable under T037. Keep In Progress."
     },
     "001-T111": {
       "story": "US3",
@@ -2745,10 +3051,10 @@
     },
     "001-T112": {
       "story": "US9",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T012"
@@ -2760,14 +3066,14 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/124",
       "issueId": "5961554407",
       "projectItemId": 278588839,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T01:54:25Z"
     },
     "001-T113": {
       "story": "US9",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T112",
@@ -2780,36 +3086,47 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/125",
       "issueId": "5961565214",
       "projectItemId": 278589683,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T02:38:40Z"
     },
     "001-T114": {
       "story": "US9",
-      "semanticState": "todo",
-      "issueState": "open",
-      "stateReason": null,
-      "projectStatus": "Todo",
+      "semanticState": "done",
+      "issueState": "closed",
+      "stateReason": "completed",
+      "projectStatus": "Done",
       "sprintIterationId": null,
       "dependencies": [
         "001-T112",
         "001-T113",
         "001-T008",
-        "001-T009"
+        "001-T009",
+        "001-T020",
+        "001-T100"
       ],
-      "scopeHash": "4594f07f5871233a6a0bc435126167d85bc6913217fa609ff1746040e44dab65",
+      "scopeHash": "0f9db1271aab11ff456f102cf95440ad3779430fa853de4f9b6738903a6913cd",
       "syncStatus": "verified",
       "parentIssueNumber": 8,
       "number": 126,
       "url": "https://github.com/ggbarcelos/Justina/issues/126",
       "issueId": "5961566762",
       "projectItemId": 278589586,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-22T10:58:25Z",
+      "scopeHistory": [
+        {
+          "date": "2026-10-21",
+          "previousScope": "Previous scope depended on T008/T009 alone and did not wait for T020/T100 to integrate partner audience sessions.",
+          "reason": "Ajuste aprovado do grafo: separar fixture/autorização internas e aceitar sessão parceira somente após T019/T020/T100, preservando o gate em T105."
+        }
+      ],
+      "implementationStatus": "Done (2026-10-22). PostgreSQL-backed limiter and session-serialized registration/revocation implemented and reviewed.",
+      "evidence": "Build Release da API: 0 erros, 1 NU1900; Api.IntegrationTests: 0 erros, 2 NU1900. Contra PostgreSQL descartável, PushSubscriptionEndpointsTests, PushSubscriptionLifecycleTests e PushSubscriptionRateLimitTests passaram 17/17, 0 falhas/ignorados. Cobrem configuração/metadados, associação exclusiva, CSRF, logout/bloqueio, corrida de registro/logout e rate limit compartilhado entre instâncias. Revisão estática independente sem achados P1/P2. Issue #126 closed/completed e item Project Done no Product Backlog, sem sprint."
     },
     "001-T115": {
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in-progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T112",
@@ -2822,14 +3139,17 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/127",
       "issueId": "5961567995",
       "projectItemId": 278589664,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-25T01:00:49Z",
+      "implementationStatus": "In Progress: prior final integration Release build and focused WebPushTransportTests passed (31 total, 30 passed, 1 macOS VAPID skip); independent review found no actionable defects. Current Linux validation is blocked by Colima guest/storage I/O; no Docker state was changed.",
+      "functionalValidation": "2026-10-23: xUnit v3 in-process run on freshly compiled assembly, 31 total/30 passed/1 skipped/0 failed. Combined WebPush/offline/bootstrap run 42 total/39 passed/3 skipped/0 failed. 2026-10-24: Linux Compose profile corrected, then focused run failed before startup on a containerd blob I/O error; Sol read-only recovery confirmed guest `/bin/bash` startup also fails and host APFS is at 100% capacity with 2.5 GiB free. No containers, images, volumes, networks, or VM state changed. Comment: https://github.com/ggbarcelos/Justina/issues/127#issuecomment-6391700435",
+      "externalGates": "Linux VAPID remains unverified pending host disk headroom recovery and VM filesystem integrity assessment; focused Docker image blob is unreadable. Physical push and provider delivery gates not executed."
     },
     "001-T116": {
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T063",
@@ -2843,14 +3163,16 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/128",
       "issueId": "5961569526",
       "projectItemId": 278589784,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T20:03:26Z",
+      "implementationStatus": "Account takeover revokes only the session in the current cookie; offline logout retry and authorized notification click resolution are implemented. BrowserTests Release build passed (0 errors, 6 NU1900/xUnit1051 warnings); JS syntax and diff checks pass. Independent re-review confirms marker-clear race fixed but retains a P2 when localStorage, sessionStorage, and cookies all fail and remote logout also fails: the in-memory block cannot survive reload. Client/API integration builds stalled; browser runtime is unconfigured. Keep In Progress.",
+      "evidence": "Storage fallback/hard block and reload limitation reviewed. Pending re-review residual P2 under simultaneous failure of every persistence option plus remote logout; BrowserTests build passed (0 errors, 6 warnings), runtime unconfigured, client/API integration builds stalled."
     },
     "001-T117": {
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T064",
@@ -2864,14 +3186,16 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/129",
       "issueId": "5961570934",
       "projectItemId": 278589999,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T20:03:26Z",
+      "implementationStatus": "Account takeover revokes only the session in the current cookie; offline logout retry and authorized notification click resolution are implemented. BrowserTests Release build passed (0 errors, 6 NU1900/xUnit1051 warnings); JS syntax and diff checks pass. Independent re-review confirms marker-clear race fixed but retains a P2 when localStorage, sessionStorage, and cookies all fail and remote logout also fails: the in-memory block cannot survive reload. Client/API integration builds stalled; browser runtime is unconfigured. Keep In Progress.",
+      "evidence": "Storage fallback/hard block and reload limitation reviewed. Pending re-review residual P2 under simultaneous failure of every persistence option plus remote logout; BrowserTests build passed (0 errors, 6 warnings), runtime unconfigured, client/API integration builds stalled."
     },
     "001-T118": {
       "story": "US9",
-      "semanticState": "todo",
+      "semanticState": "in_progress",
       "issueState": "open",
       "stateReason": null,
-      "projectStatus": "Todo",
+      "projectStatus": "In Progress",
       "sprintIterationId": null,
       "dependencies": [
         "001-T116",
@@ -2885,7 +3209,9 @@
       "url": "https://github.com/ggbarcelos/Justina/issues/130",
       "issueId": "5961572302",
       "projectItemId": 278590016,
-      "lastVerifiedAt": "2026-10-21T13:47:09.276Z"
+      "lastVerifiedAt": "2026-10-23T20:10:14Z",
+      "implementationStatus": "Push lifecycle browser suite authored for both origins; focused BrowserTests Release build passed (0 errors; NU1900 and five xUnit1051 warnings), `git diff --check` passed. Covers gesture/permission, subscribe and rotation via getSubscription, offline/failed logout, account-switch guard, preference isolation, 401/404 click reauthorization, generic payload/storage privacy, external URL policy, and same-origin update/click paths. Runtime not executed because Dashboard/Partner URLs and Playwright WS endpoint are unset; T092 remains In Progress. Keep In Progress.",
+      "evidence": "Test source compiles in Release and diff check passes. Browser runtime unconfigured; no runtime assertions executed. T119 physical push remains separate."
     },
     "001-T119": {
       "story": "US9",
@@ -2989,20 +3315,22 @@
     "sprintCapacity": "pendente; estimativas e velocity não disponíveis. Sprint 01 mantém 10 tarefas; nenhuma tarefa do Product Backlog recebe sprint futura antes da estimativa de capacidade.",
     "source": "tasks.md",
     "verification": {
-      "checklist": "valid; checkbox/unique ID/story label/path",
-      "dependencyGraph": "acyclic; T019 depends on T098; T120 depends on T025/T105 and precedes T094; no canceled references; T092 precedes notification consumers",
-      "remoteReadback": "GitHub Project Product Development #5 verificado por paginação completa (3 páginas, 131 itens): 10 itens permanecem na Sprint 01 (T001–T004, T006–T007, T010–T011, T013 e T016); US1 #3 e T005, T008–T009, T012, T014–T015 e T017–T025 estão sem Sprint.",
+      "checklist": "valid; 116 task definitions, unique IDs, no missing/canceled dependencies, acyclic graph, unique Mermaid node IDs",
+      "dependencyGraph": "acyclic; T008/T009 are internal-only with partner fail-closed; T012 is internal fixture; T026 uses the internal fixture and does not require partner sessions; T099 covers internal lifecycle tests after T012/T098; T100 owns partner-code rules/session-grant revalidation after T099/T019/T020; T015 requires T019/T020; T105 accepts partner HTTP sessions after T019/T020/T100 and cross-partner lead isolation after T029; T092/T114 partner work waits on T020/T100",
+      "remoteReadback": "GitHub issues 19, 20, 23, 26, 103, 111, 112, 117, 126 updated and read back via MCP during graph correction. T008 (#19) and T009 (#20) are closed/completed with Project Status Done; T077 (#88) remains open/Todo pending business matrix. Sprint field remains unset for these Product Backlog tasks. T012 (#23) closed/completed and Project Status Done; comment and updated issue body read back at 2026-10-21T22:23:45Z. T099 (#111) e T100 (#112) tiveram escopo atualizado em 2026-10-22 via GitHub MCP; estados e Product Backlog/sem sprint preservados e lidos novamente. Após a conclusão test-first de T099, issue #111 foi fechada como completed e o item do Project lido como Done; T100 (#112) continua aberto/Todo, ambos sem sprint. T100 (#112) iniciado: issue aberta/In Progress e item Project In Progress lidos via MCP; Product Backlog sem sprint. T112 (#124) fechada como completed e item Project Done confirmados via MCP em 2026-10-22T01:52:31Z; Product Backlog sem sprint. T102 (#114) issue body updated with implementation/build/test evidence and read back at 2026-10-22T01:54:25Z; issue remains open and Project In Progress in Product Backlog, no sprint. T112 (#124) issue closed/completed and Project Done freshly read back at 2026-10-22T01:54:25Z, no sprint. T015 (#26) marcada In Progress via GitHub MCP; issue aberta, item Project In Progress e Sprint sem valor confirmados em 2026-10-22T01:57:36Z. T113 (#125) marcada In Progress via GitHub MCP; issue aberta, Project In Progress e Sprint sem valor confirmados em 2026-10-22T01:58:41Z. T015 (#26) escopo sincronizado conforme divisão aprovada; issue aberta/In Progress e Project In Progress, Sprint sem valor, corpo e comentário confirmados via MCP em 2026-10-22T02:32:16Z. T115 (#127) issue body/comment updated and freshly read back open/In Progress at 2026-10-22T03:11:53Z; Product Development item In Progress, Sprint unset, freshly verified via GitHub MCP. T022 (#33) issue body set In Progress / Product Backlog; issue and parent US #3 read back open, project item In Progress, Sprint unset at 2026-10-22T03:18:14Z. Fresh MCP readback at 2026-10-22T03:45:29Z confirmed issue #37 open/In Progress and issue #117 open/Todo; their updated scopes/dependencies and comments were written, both Product Backlog items retained their statuses and Sprint unset. T022 (#33) closed/completed; Project Status Done and Sprint unset; updated body/comment and issue/project readback confirmed at 2026-10-22T03:50:14Z. T026 (#37) closed/completed; issue body contains test-first evidence; Project Status Done and Sprint unset were freshly read back via MCP at 2026-10-22T03:59:41Z. US1 (#3) remains open/In Progress. T028 (#39) closed/completed; evidence body read back; Project item 277873807 Status Done and Sprint unset confirmed by fresh MCP read at 2026-10-22T04:20:08Z. 2026-10-22T05:10:23Z: T100 (#112) issue closed/completed and Project item 278586653 Status Done; Sprint unset; issue body, closure reason, and evidence read back via GitHub MCP. T029 (#40) issue body updated with durable cleanup evidence; fresh MCP readback confirms issue open/In Progress, Project item 277873817 In Progress, Sprint unset at 2026-10-22T05:20:25Z. 2026-10-22T09:48:31Z: US2 (#4) acceptance criterion 8 and T029 (#40) scope/body updated; comments #6337804325/#6337804036 read back. Both issues remain open/In Progress; Project items 277873467/277873817 remain In Progress, Sprint unset. 2026-10-22T09:51:58Z: US9 #8 and T114 #126, T110 #122 issues/comments read back open; Project items 277873493/278589586/278588662 In Progress with Sprint unset. 2026-10-22T10:40:55Z: T029 #40 body/comment updated and read back; issue open/In Progress, Project item 277873817 In Progress, Sprint unset. US2 #4 remains open/In Progress and Project item 277873467 remains In Progress, Sprint unset. T114 #126 body/comment and updated T020/T100 dependency text read back; issue open/In Progress, Project item 278589586 In Progress, Sprint unset. US9 #8 remains open/In Progress and Project item 277873493 remains In Progress, Sprint unset. 2026-10-22T14:27:06Z: T029 (#40) body and latest decision/evidence comment freshly read back after MCP sync; issue remains open/In Progress. Product Development project #5 item 277873817 is In Progress and Sprint unset. 2026-10-22T14:43:06Z: T043 (#54) title/body/comment updated via GitHub MCP and freshly read back; issue open/In Progress, Product Development #5 item 277873576 In Progress, Sprint unset. T047 (#58) body/comment updated via GitHub MCP and freshly read back; issue open/Todo, Project item 277873878 Todo, Sprint unset. 2026-10-22T14:48:19Z: T110 (#122) body/comment updated and freshly read back via GitHub MCP. Issue remains open/In Progress; Project item 278588662 is In Progress and Sprint unset. Scope now depends on T037/T038/T039/T106-T109 and records server-side contention, worker recovery, and FK-safe teardown requirements.",
+      "taskReadback": "2026-10-22T04:00:30Z: T026 (#37) issue closed/completed with test-first evidence in the body; Project item 277873792 Status Done and Sprint unset. T022 (#33) remains closed/completed, Project item 277873558 Done with Sprint unset; its body now records the explicit FromServices fix and the fresh route-fixture verification. 2026-10-22T04:03:22Z: T028 (#39) issue remains open/In Progress and Project item 277873807 is In Progress, Sprint unset; body says model and migration are in implementation. T105 (#117) issue remains open/Todo and Project item 278587831 is Todo, Sprint unset; remote body confirms partner-session acceptance follows T019/T020/T100 and cross-partner isolation follows T029. 2026-10-22T04:20:08Z: T028 (#39) closed/completed; body contains build, unit, fresh-PostgreSQL, FK, trigger and snapshot evidence; Project item 277873807 Status Done and Sprint unset. 2026-10-22T05:10:23Z: T100 (#112) issue closed/completed and Project item 278586653 Status Done; Sprint unset; issue body, closure reason, and evidence read back via GitHub MCP. 2026-10-22T05:20:25Z: T029 (#40) remains open/In Progress; Project item 277873817 remains In Progress with Sprint unset. Issue body records durable orphan cleanup evidence and leaves authorization/eligibility gates open. 2026-10-22T09:48:31Z: US2 (#4) and T029 (#40) body/comment readbacks confirmed the clarified permission matrix; both open/In Progress, Project In Progress, Sprint unset. 2026-10-22T09:51:58Z: US9/T114/T110 body and comment readbacks confirmed In Progress; Project In Progress, Sprint unset; acceptance not declared complete. 2026-10-22T10:40:55Z: T029/T114 issue bodies/comments freshly read after MCP writes; both tasks and US2/US9 remain open/In Progress in Product Backlog with Sprint unset. 2026-10-22T11:35:11Z: T035 (#46) closed/completed with test-first baseline in the issue body; Project item 277873779 Status Done and Sprint unset, freshly read back via GitHub MCP. Unit Release build passed; six focused scheduling rule tests are intentionally red until T037/T106/T107; no functional pass claimed. 2026-10-22T11:36:23Z: T037 (#48) open/In Progress, Project item 277873788 In Progress and Sprint unset, freshly read back via GitHub MCP after confirming T035/T028 dependencies. 2026-10-22T11:46:46Z: T035 (#46) issue body read back with the initial six-test red baseline explicitly dated before implementation; issue remains closed/completed and Project item 277873779 remains Done, Sprint unset. 2026-10-22T14:27:06Z: T029 (#40) issue body/comment refreshed via MCP and verified open/In Progress; Product Development #5 item 277873817 In Progress with Sprint unset. User profile/assignment decisions synchronized; PostgreSQL execution remains the only task gate. 2026-10-22T14:43:06Z: T043 (#54) title/body/comment updated via GitHub MCP and freshly read back; issue open/In Progress, Product Development #5 item 277873576 In Progress, Sprint unset. T047 (#58) body/comment updated via GitHub MCP and freshly read back; issue open/Todo, Project item 277873878 Todo, Sprint unset. 2026-10-22T14:48:19Z: T110 (#122) body/comment updated and freshly read back via GitHub MCP. Issue remains open/In Progress; Project item 278588662 is In Progress and Sprint unset. Scope now depends on T037/T038/T039/T106-T109 and records server-side contention, worker recovery, and FK-safe teardown requirements.",
       "projectRepositoryLink": "verified; ggbarcelos/Justina via github-project-link MCP",
       "sprintCalendar": "iteration 9dffaa26; 2026-10-26 through 2026-11-08, unchanged",
       "hooks": "no extensions.yml; no hooks registered",
-      "functionalValidation": "not executed; planning reconciliation only"
+      "functionalValidation": "T008: serial API/integration build passed with 0 warnings and 0 errors; direct xUnit v3 in-process execution passed 10 focused identity unit tests and all 5 AuthEndpoints HTTP integration tests (0 failed/skipped) against disposable PostgreSQL 16. Coverage includes CSRF before JSON parsing, generic login failures and lockout/Retry-After, host-only secure cookie and fixed 8-hour expiry, rejection of an internal cookie on the partner audience, session validation and logout revocation. T009: API/unit build passed with 0 warnings/errors; 9 xUnit unit tests passed for internal session/audience/stamp checks, action/resource policy decisions, default deny, and actor/operation reauthorization before external effects. The default resource policy intentionally denies all until a host attendance/grant policy is registered; no attendance endpoint/model exists yet. T012: integration project build passed with 0 warnings/errors; full API integration suite passed 57/57 against disposable PostgreSQL 16, including internal cookie isolation, four upload CSRF verbs, and deterministic private-storage upload/error checks. Live Supabase Storage and Mailpit were not started and remain unverified. T099: Release builds de UnitTests e Api.IntegrationTests concluíram sem erros (NU1900 por índice NuGet indisponível); seis AccountLifecycleRulesTests passaram. IdentityEndpointsTests: 10 casos, 3 passaram, 3 falharam com 404 esperado para rotas que T100/T101 implementarão, e 4 foram pulados sem JUSTINA_TEST_POSTGRES; repetir após essas tasks. T102: builds Release de API, Worker, UnitTests e Api.IntegrationTests passaram; 11 testes unitários focados passaram; 3 testes do handler foram skipped sem JUSTINA_TEST_POSTGRES; SMTP/Mailpit local não foi exercitado por ausência de Docker/PostgreSQL. T112: builds Release de UnitTests e Api.IntegrationTests passaram; runner in-process 3/3 unitários; integração 5 pass, 5 skipped sem JUSTINA_TEST_POSTGRES e 2×404 esperados até T113/T114; teste-first, com chaves VAPID determinísticas e casos negativos de DELETE. T022: API Release build passed (0 errors; NU1900 feed warning); in-process TemplateRulesTests 4/4 and TemplateEndpointsTests 19/19 against disposable PostgreSQL 16 passed; EF reported no pending model changes. UnitTests project build stalled, but the focused class ran against the rebuilt API assembly. T022 follow-up: the no-database HTTP fixture exposed service-binding inference on logout/template handlers; explicit FromServices fixed host startup. IntegrationTests Release build passed with one NU1900 warning; TemplateEndpointsTests passed 19/19 against disposable PostgreSQL and NoClientAccessTests passed 15/15 without a database. T026: Release builds of UnitTests and Api.IntegrationTests passed with zero errors (NU1900 feed warning); AssignmentRulesTests 6 expected failures for T028-missing types/rules; LeadFlowTests 12 expected 404 failures for T029-missing routes; InitialDocumentTests 4 expected 404s at lead registration; NoClientAccessTests 15/15 passed; independent review found no actionable findings. Assertions for T028/T029 must be rerun after implementation. T028: Release builds of API/UnitTests/Api.IntegrationTests passed with 0 errors (NU1900 feed warning); AssignmentRulesTests 6/6; all migrations applied to fresh disposable PostgreSQL; six restrictive assignment FKs, default manual policy and append-only trigger read back; trigger rejected UPDATE and policy cursor FK rejected an unknown user; EF confirmed no pending model changes. T100: API/UnitTests/Api.IntegrationTests Release builds passed; 27 focused unit tests passed; the mixed-case partner code request/reissue/verify/session regression passed against disposable PostgreSQL 16.13; independent review found no actionable findings. T029: API and Api.IntegrationTests Release builds passed with 0 errors (NU1900 feed warnings). AccessEndpointsTests had 13 passed/11 skipped and LeadFlowTests had 8 passed/9 skipped because JUSTINA_TEST_POSTGRES is unset. New profile, assignment, and rotation database scenarios compile but remain unexecuted; the earlier 27/27 PostgreSQL run predates these changes. Handlers recheck persisted internal administrator/lawyer roles or active partner grants/contact/session/resource scope; independent review found no implementation gap against the user's decisions. Durable cleanup tests passed 8/8 against disposable PostgreSQL and EF found no pending model changes. The only T029 gate is execution of the new database scenarios; document classification remains fail-closed without an explicit grant and outside T029's authorized lead/PDF actions. T114: API Release build passed with 0 errors/1 NU1900 warning; Api.IntegrationTests Release build passed with 0 errors/2 NU1900 warnings. Added shared-PostgreSQL rate-limit and concurrent-registration/logout integration tests; neither test ran because JUSTINA_TEST_POSTGRES/Docker are unavailable. deploy/local/test.sh stopped before Docker startup because IDENTITY_PARTNER_ACCESS_CODE_HMAC_KEY is absent from .env.test; no service/volume was touched. Independent static review found no P1/P2 findings.",
+      "externalGates": "T012: local Supabase Storage and Mailpit live-service checks not executed; remain unverified. T100: task-local PostgreSQL integration passed; T105 owns broader partner-session/revocation/SMTP acceptance. T102: three PostgreSQL handler tests and local SMTP/Mailpit remain unverified without PostgreSQL/Docker. T112: five PostgreSQL-dependent HTTP cases skipped; two 404 responses are expected until T113/T114 and must be rerun after those routes exist. T029: new profile/assignment/rotation authorization scenarios compile but remain unexecuted without PostgreSQL, the only remaining task gate. Document classification remains fail-closed without an explicit grant and is outside T029's authorized lead/PDF actions; no additional rights are inferred. T114: shared rate-limit and register/logout race integration tests remain unverified until PostgreSQL/Docker is available; .env.test also lacks IDENTITY_PARTNER_ACCESS_CODE_HMAC_KEY, which caused the runner to exit before Docker startup. No services or volumes were touched."
     },
-    "verifiedAt": "2026-10-21T16:57:23Z",
+    "verifiedAt": "2026-10-22T11:25:20Z",
     "existingIssuesReused": 108,
     "newIssuesCreated": 23,
     "projectItemCount": 131,
     "sprintItemCount": 10,
-    "history": "Histórico: a reconciliação anterior preservou IDs, URLs e relações, atualizou US1 #3 com SC-014/SC-015 e incluiu T120 no Product Backlog. Nesta revisão de 2026-10-21, a dependência sem capacidade estimada levou ao retorno de US1 #3 e 15 tarefas à Product Backlog; a Sprint 01 mantém 10 tarefas e o mesmo calendário/iteração. Nenhuma sprint futura foi atribuída. Não houve implementação nem validação funcional.",
+    "history": "Histórico: a reconciliação anterior preservou IDs, URLs e relações, atualizou US1 #3 com SC-014/SC-015 e incluiu T120 no Product Backlog. Nesta revisão de 2026-10-21, a dependência sem capacidade estimada levou ao retorno de US1 #3 e 15 tarefas à Product Backlog; a Sprint 01 mantém 10 tarefas e o mesmo calendário/iteração. Nenhuma sprint futura foi atribuída. Não houve implementação nem validação funcional. Ajuste aprovado em 2026-10-21: removido o ciclo efetivo entre autenticação, fixture HTTP e modelo de parceiro; escopos/dependências sincronizados nas issues #19, #20, #23, #26, #103, #111, #112, #117 e #126. Status e sprint preservados; sem novos critérios de aceite comprovados. T012 completed 2026-10-21 after 57/57 API integration tests passed against disposable PostgreSQL 16; live Supabase Storage and Mailpit checks remain unverified. Ajuste de 2026-10-21: T099 restrita a testes do ciclo interno com dependências T012/T098; regras de PartnerAccessCode e testes unitários atribuídos a T100, onde o modelo de produção é introduzido. Issues #111/#112 sincronizadas; estados preservados. T099 concluída como tarefa test-first em 2026-10-22; suíte unitária aprovada, suíte HTTP registrou rotas ainda ausentes e casos PostgreSQL pendentes de T100/T101. Issue #111 fechada/completed e Project Done; T100 permanece Todo. Ciclo 001-T100/#112 iniciado em 2026-10-22 após fechar T099 como test-first; issue e Project In Progress, sem sprint. T112 (#124) concluída como tarefa test-first em 2026-10-22 após revisão independente; issue fechada/completed e Project Done confirmados via MCP, sem sprint. Os testes de rotas ficaram em 2×404 esperados até T113/T114 e cinco casos com PostgreSQL permanecem sem execução. T102 (#114) implementation evidence synced to issue and local artifacts on 2026-10-22; 11 focused unit tests and Release builds passed, while three PostgreSQL tests and SMTP/Mailpit remain unverified. Issue and Project remain In Progress. T112 (#124) closed/completed and Project Done freshly confirmed. T100 (#112) concluded on 2026-10-22 with Release builds, 27 focused unit tests, a mixed-case partner request/reissue/verify/session PostgreSQL regression, and independent review without findings; issue closed/completed and Project Done verified, Product Backlog without sprint. T029 (#40) durable orphan cleanup implemented and independently reviewed on 2026-10-22; Release integration/Worker builds and 8 PostgreSQL tests pass, EF snapshot is current, issue body synchronized and read back open/In Progress with Project In Progress and Sprint unset. Authorization and commercial eligibility remain blocked on missing business decisions. 2026-10-22T06:53:45Z: T023 (#34) e T104 (#116) iniciadas; issues e Project #5 confirmados open/In Progress, sem sprint atribuída. 2026-10-22T09:48:31Z: user clarified T029 lead/document access for internal administrators/lawyers and partner contacts with own-partner scope and active grants; FR-055, contracts, US2 #4, and T029 #40 synchronized. “E afins” does not grant unlisted actions. Remaining authorization/profile/assignment gates keep T029 In Progress. 2026-10-22T09:51:58Z: T110 (#122) and T114 (#126) started after dependencies were verified; US3 #5 remains In Progress and US9 #8 was moved to In Progress. Issues/comments and Project status/Sprint read back via MCP. 2026-10-22T11:25Z: Luna Max confirmou ausência de seam/modelo para semear reunião confirmada em T035; o teste de PUT aceito/replay foi movido para T039 após T037/T106/T107/T038. Issues #46/#50, comentários e status do Project verificados via MCP; #46 In Progress e #50 Todo, sem sprint. Build Release prévio passa; teste sem execução por NamedPipe e ambiente sem JUSTINA_TEST_POSTGRES/Docker. 2026-10-22T11:35Z: T035 (#46) completed as a test-first task after Release unit-test build passed and six expected red scheduling rule tests were discovered. Issue body, closed/completed state, and Project Done verified via MCP; no Sprint assigned. Accepted PUT/replay remains in T039. 2026-10-22T11:36Z: T037 (#48) implementation started after T035 and T028 were confirmed done; issue body and Project In Progress status verified via MCP, with no sprint assigned. 2026-10-22T11:46Z: T035 (#46) evidence was clarified as the initial test-first baseline before T037/T106/T107 implementation; issue body, closed/completed state, and Project Done confirmed via MCP. 2026-10-22T14:48:19Z: T110 (#122) replanejada após revisão independente; dependências e critérios atualizados, issue/Project In Progress e sem sprint confirmados via MCP.",
     "sprintAssignmentsReplanned": true
   }
 }

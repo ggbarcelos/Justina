@@ -14,4 +14,12 @@
   <ItemGroup>
     <ProjectReference Include="../Justina.Api/Justina.Api.csproj" />
   </ItemGroup>
+
+  <!-- The API is a code dependency; the worker owns its host configuration. -->
+  <Target Name="ExcludeApiSettingsFromWorkerPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'Justina.Api', 'appsettings.json'))" />
+      <ResolvedFileToPublish Remove="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'Justina.Api', 'appsettings.Development.json'))" />
+    </ItemGroup>
+  </Target>
 </Project>
