@@ -110,7 +110,9 @@ public sealed class NotificationDeliveryProcessor(
     public async Task ProcessPendingAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        var interrupted = await db.Notifications.Where(x => x.Status == NotificationStates.Processing)
+        db.ChangeTracker.Clear();
+        var leaseCutoff = now - NotificationRules.AttemptLease;
+        var interrupted = await db.Notifications.Where(x => x.Status == NotificationStates.Processing && x.UpdatedAt <= leaseCutoff)
             .OrderBy(x => x.UpdatedAt).Take(BatchSize).ToArrayAsync(cancellationToken);
         foreach (var item in interrupted)
         {
@@ -122,9 +124,10 @@ public sealed class NotificationDeliveryProcessor(
                 item.CompleteAttempt(started, DeliveryAttemptStates.Failed, now, failureCode: "notification.retry.exhausted");
             else
                 item.CompleteAttempt(started, DeliveryAttemptStates.Unknown, now,
-                    retryAt < item.ExpiresAt ? retryAt : item.ExpiresAt, "notification.worker.interrupted");
+                    item.ExpiresAt <= now ? now : retryAt < item.ExpiresAt ? retryAt : item.ExpiresAt, "notification.worker.interrupted");
         }
-        await db.SaveChangesAsync(cancellationToken);
+        try { await db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); }
         var expired = await db.Notifications.Where(x => (x.Status == NotificationStates.Pending || x.Status == NotificationStates.Unknown)
             && x.ExpiresAt <= now).Take(BatchSize).ToArrayAsync(cancellationToken);
         foreach (var item in expired) item.MarkExpired(now);
@@ -132,7 +135,14 @@ public sealed class NotificationDeliveryProcessor(
         var due = await db.Notifications.AsNoTracking().Where(x => (x.Status == NotificationStates.Pending || x.Status == NotificationStates.Unknown)
                 && x.ExpiresAt > now && x.NextAttemptAt <= now)
             .OrderBy(x => x.NextAttemptAt).Select(x => x.Id).Take(BatchSize).ToArrayAsync(cancellationToken);
-        foreach (var id in due) await ProcessOneAsync(id, cancellationToken).ConfigureAwait(false);
+        foreach (var id in due)
+        {
+            db.ChangeTracker.Clear();
+            try { await ProcessOneAsync(id, cancellationToken).ConfigureAwait(false); }
+            // Claim/renewal/completion are fenced by the persisted version. A competing
+            // worker winning a claim must never cause this worker to send or overwrite it.
+            catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); }
+        }
     }
 
     private async Task ProcessOneAsync(Guid id, CancellationToken ct)
@@ -157,6 +167,7 @@ public sealed class NotificationDeliveryProcessor(
             && await db.NotificationPreferences.AnyAsync(x => x.UserId == item.RecipientUserId
                 && x.Audience == item.Audience && x.Origin == item.Origin && x.EventType == action
                 && x.Channel == item.Channel && x.IsEnabled, ct);
+        if (!await OwnsClaimAsync(item, attempt, clock.GetUtcNow(), ct)) return;
         if (!authorizedImmediatelyBeforeSend)
         {
             item.CompleteAttempt(attempt, DeliveryAttemptStates.Failed, clock.GetUtcNow(),
@@ -164,20 +175,32 @@ public sealed class NotificationDeliveryProcessor(
             await db.SaveChangesAsync(ct);
             return;
         }
+        var sendAt = clock.GetUtcNow();
+        if (!await OwnsClaimAsync(item, attempt, sendAt, ct)) return;
+        item.RenewAttempt(attempt, sendAt);
+        await db.SaveChangesAsync(ct);
+        if (!await OwnsClaimAsync(item, attempt, clock.GetUtcNow(), ct)
+            || clock.GetUtcNow() + NotificationRules.TransportTimeout >= item.UpdatedAt + NotificationRules.AttemptLease) return;
         WebPushDeliveryResult result;
+        using var transportCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        // Keep the entire transport (including endpoint resolution) below the lease.
+        // A true timeout/crash still has an unknown remote outcome; retries remain at-least-once.
+        transportCancellation.CancelAfter(NotificationRules.TransportTimeout);
         try
         {
-            result = item.Channel == NotificationChannels.Teams
+            var send = item.Channel == NotificationChannels.Teams
                 ? item.Audience == IdentityAudiences.Internal
-                    ? await teamsSender.SendPrivateAsync(item.RecipientUserId, "Há uma atualização disponível.", ct).ConfigureAwait(false)
-                    : new WebPushDeliveryResult(WebPushDeliveryOutcome.Failed, FailureCode: "teams.audience.rejected")
-                : await SendPushAsync(item, ct).ConfigureAwait(false);
+                    ? teamsSender.SendPrivateAsync(item.RecipientUserId, "Há uma atualização disponível.", transportCancellation.Token)
+                    : Task.FromResult(new WebPushDeliveryResult(WebPushDeliveryOutcome.Failed, FailureCode: "teams.audience.rejected"))
+                : SendPushAsync(item, transportCancellation.Token);
+            result = await send.WaitAsync(NotificationRules.TransportTimeout, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { result = new WebPushDeliveryResult(WebPushDeliveryOutcome.Unknown, FailureCode: "push.transport.error"); }
 
+        var authorized = await IsAuthorizedAsync(item, clock.GetUtcNow(), ct).ConfigureAwait(false);
         var completedAt = clock.GetUtcNow();
-        var authorized = await IsAuthorizedAsync(item, completedAt, ct).ConfigureAwait(false);
+        if (!await OwnsClaimAsync(item, attempt, completedAt, ct)) return;
         if (!authorized)
             item.CompleteAttempt(attempt, DeliveryAttemptStates.Failed, completedAt, failureCode: "notification.authorization.revoked");
         else if (result.Outcome == WebPushDeliveryOutcome.Accepted)
@@ -199,6 +222,12 @@ public sealed class NotificationDeliveryProcessor(
         else item.CompleteAttempt(attempt, DeliveryAttemptStates.Failed, completedAt, failureCode: result.FailureCode ?? "push.provider.rejected");
         await db.SaveChangesAsync(ct);
     }
+
+    private Task<bool> OwnsClaimAsync(Notification item, DeliveryAttempt attempt, DateTimeOffset now, CancellationToken ct) =>
+        item.OwnsActiveAttempt(attempt, now)
+            ? db.Notifications.AsNoTracking().AnyAsync(x => x.Id == item.Id && x.Version == item.Version
+                && x.Status == NotificationStates.Processing && x.AttemptCount == attempt.AttemptNumber, ct)
+            : Task.FromResult(false);
 
     private async Task CompleteWithoutSendAsync(Notification item, DateTimeOffset now, string failureCode, CancellationToken ct)
     {

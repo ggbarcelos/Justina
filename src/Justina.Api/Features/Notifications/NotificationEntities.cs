@@ -39,6 +39,9 @@ public static class NotificationRules
 {
     public const int DefaultTtlSeconds = NotificationDeliveryOptions.DefaultTimeToLiveSeconds;
     public const int MaximumAttempts = 8;
+    // Exceeds the transport request ceiling (two minutes), including a recovery margin.
+    public static readonly TimeSpan AttemptLease = TimeSpan.FromMinutes(3);
+    public static readonly TimeSpan TransportTimeout = TimeSpan.FromMinutes(2);
     public static bool IsSupportedEvent(string? eventType) => eventType is { Length: > 0 and <= 100 }
         && eventType.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or ':' or '-');
 
@@ -313,6 +316,22 @@ public sealed class Notification
         UpdatedAt = startedAt;
         Version = checked(Version + 1);
         return new DeliveryAttempt(Id, AttemptCount, startedAt);
+    }
+
+    public bool OwnsActiveAttempt(DeliveryAttempt attempt, DateTimeOffset now) =>
+        Status == NotificationStates.Processing
+        && attempt.NotificationId == Id
+        && attempt.AttemptNumber == AttemptCount
+        && attempt.Status == DeliveryAttemptStates.Started
+        && UpdatedAt + NotificationRules.AttemptLease > now;
+
+    public void RenewAttempt(DeliveryAttempt attempt, DateTimeOffset now)
+    {
+        now = NotificationValue.Utc(now);
+        if (!OwnsActiveAttempt(attempt, now) || now < UpdatedAt)
+            throw new InvalidOperationException("The delivery attempt no longer owns an active claim.");
+        UpdatedAt = now;
+        Version = checked(Version + 1);
     }
 
     public void CompleteAttempt(

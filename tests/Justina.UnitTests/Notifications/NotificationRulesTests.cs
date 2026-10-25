@@ -8,6 +8,30 @@ namespace Justina.UnitTests.Notifications;
 public sealed class NotificationRulesTests
 {
     [Fact]
+    public void AttemptLeaseExceedsTransportBudgetAndRejectsExpiredOrPreviousClaims()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var notification = new Notification(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, Guid.NewGuid(),
+            "internal", "https://dashboard.example", NotificationChannels.Teams, now, now.AddHours(1));
+        var first = notification.BeginAttempt(now);
+        Assert.True(NotificationRules.AttemptLease > NotificationRules.TransportTimeout);
+        Assert.True(notification.OwnsActiveAttempt(first, now + NotificationRules.TransportTimeout));
+        var expiredAt = now + NotificationRules.AttemptLease;
+        Assert.False(notification.OwnsActiveAttempt(first, expiredAt));
+        Assert.Throws<InvalidOperationException>(() => notification.RenewAttempt(first, expiredAt));
+        var retryAt = NotificationRules.NextAttemptAt(expiredAt, 1, null, 0);
+        notification.CompleteAttempt(first, DeliveryAttemptStates.Unknown, expiredAt, retryAt, "notification.worker.interrupted");
+        var second = notification.BeginAttempt(retryAt);
+        Assert.False(notification.OwnsActiveAttempt(first, retryAt));
+        Assert.Throws<InvalidOperationException>(() => notification.RenewAttempt(first, retryAt));
+        Assert.Throws<InvalidOperationException>(() => notification.CompleteAttempt(first, DeliveryAttemptStates.Accepted, retryAt));
+        var version = notification.Version;
+        notification.RenewAttempt(second, retryAt.AddSeconds(1));
+        Assert.Equal(version + 1, notification.Version);
+        Assert.True(notification.OwnsActiveAttempt(second, retryAt.AddSeconds(1) + NotificationRules.TransportTimeout));
+    }
+
+    [Fact]
     public void DefaultExpiryIsOneHourAndInvalidTtlIsRejected()
     {
         var created = new DateTimeOffset(2026, 10, 23, 12, 0, 0, TimeSpan.Zero);
