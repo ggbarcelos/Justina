@@ -1,0 +1,184 @@
+@page "/attendances/{AttendanceId:guid}/minutes"
+@namespace Justina.Dashboard.Client.Features.Minutes
+
+<PageTitle>Revisão da ata — Justina</PageTitle>
+
+<section class="minutes-review" aria-labelledby="minutes-title">
+    <header class="minutes-review__header">
+        <div>
+            <p class="minutes-review__eyebrow">Atendimento · reunião</p>
+            <h1 id="minutes-title">Revisão da ata</h1>
+            <p>Revise cada informação e sua origem antes de confirmar.</p>
+        </div>
+        <div class="minutes-review__attendance">
+            <span>Atendimento</span>
+            <code>@AttendanceId</code>
+        </div>
+    </header>
+
+    @if (_isLoading)
+    {
+        <div class="minutes-review__notice minutes-review__notice--loading" role="status" aria-live="polite">
+            Carregando a ata salva…
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(_loadError))
+    {
+        <div class="minutes-review__notice minutes-review__notice--error" role="alert">
+            <p>@_loadError</p>
+            <button class="minutes-button minutes-button--secondary" @onclick="ReloadAsync">Carregar novamente</button>
+        </div>
+    }
+    else if (_review is null)
+    {
+        <div class="minutes-review__notice minutes-review__notice--empty" role="status">
+            Não há uma reunião disponível para este atendimento.
+        </div>
+    }
+    else
+    {
+        <div class="minutes-review__summary" aria-live="polite">
+            <span class="minutes-review__version">@VersionLabel</span>
+            <span class="minutes-review__summary-state @VersionStateClass">@VersionStateLabel</span>
+            @if (HasUnsavedChanges)
+            {
+                <span class="minutes-review__unsaved">Alterações não salvas</span>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <div class="minutes-review__notice @MessageClass" role="@( _isError ? "alert" : "status")" aria-live="@( _isError ? "assertive" : "polite")">
+                <p>@_message</p>
+                @if (_confirmationOutcomeUnknown || _saveOutcomeUnknown || _writeConflict)
+                {
+                    <button class="minutes-button minutes-button--secondary" @onclick="ReloadAsync">Recarregar estado do servidor</button>
+                }
+            </div>
+        }
+
+        @if (_validationErrors.Count > 0)
+        {
+            <div class="minutes-review__notice minutes-review__notice--error" role="alert">
+                <p>Revise os campos antes de continuar:</p>
+                <ul>
+                    @foreach (var error in _validationErrors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @if (_review.Fields.Count == 0)
+        {
+            <div class="minutes-review__notice minutes-review__notice--empty">
+                <p>Ainda não há campos nesta ata. Adicione os fatos registrados na reunião para iniciar a revisão.</p>
+            </div>
+        }
+
+        <section class="minutes-editor" aria-label="Campos da ata">
+            @foreach (var field in _fields)
+            {
+                <article class="minutes-field" @key="field.Key">
+                    <div class="minutes-field__editor">
+                        <div class="minutes-field__control">
+                            <label for="field-name-@field.Key">Campo</label>
+                            <input id="field-name-@field.Key"
+                                   @bind="field.Name"
+                                   @bind:event="oninput"
+                                   maxlength="128"
+                                   autocomplete="off"
+                                   disabled="@IsWriteLocked" />
+                        </div>
+                        <div class="minutes-field__control">
+                            <label for="field-value-@field.Key">Informação registrada</label>
+                            <textarea id="field-value-@field.Key"
+                                      @bind="field.Value"
+                                      @bind:event="oninput"
+                                      maxlength="4000"
+                                      rows="3"
+                                      disabled="@IsWriteLocked"></textarea>
+                        </div>
+                    </div>
+
+                    <aside class="minutes-field__rail" aria-label="Origem e estado do campo">
+                        <span class="minutes-field__state @FieldStateClass(field)">@FieldStateLabel(field)</span>
+                        <dl>
+                            <div>
+                                <dt>Origem</dt>
+                                <dd>@SourceLabel(field)</dd>
+                            </div>
+                            @if (field.AuthoredAt is DateTimeOffset authoredAt)
+                            {
+                                <div>
+                                    <dt>Registrado</dt>
+                                    <dd><time datetime="@authoredAt.ToString("O")">@authoredAt.ToLocalTime().ToString("g")</time></dd>
+                                </div>
+                            }
+                            @if (field.ConfirmedAt is DateTimeOffset confirmedAt)
+                            {
+                                <div>
+                                    <dt>Confirmado</dt>
+                                    <dd><time datetime="@confirmedAt.ToString("O")">@confirmedAt.ToLocalTime().ToString("g")</time></dd>
+                                </div>
+                            }
+                        </dl>
+                        @if (field.IsDirty && field.HasServerRecord)
+                        {
+                            <p class="minutes-field__change">A alteração ainda não foi salva.</p>
+                        }
+                        @if (!field.HasServerRecord)
+                        {
+                            <p class="minutes-field__change">A origem e o estado serão registrados pelo servidor ao salvar.</p>
+                        }
+                        <button class="minutes-button minutes-button--quiet"
+                                type="button"
+                                @onclick="() => RemoveField(field.Key)"
+                                disabled="@IsWriteLocked">
+                            Remover campo
+                        </button>
+                    </aside>
+                </article>
+            }
+        </section>
+
+        <div class="minutes-editor__add-row">
+            <button class="minutes-button minutes-button--secondary" type="button" @onclick="AddField" disabled="@IsWriteLocked">
+                Adicionar campo
+            </button>
+        </div>
+
+        @if (_review.State == "confirmed")
+        {
+            <div class="minutes-review__follow-up">
+                <span>Consulte o estado do pré-contrato associado a esta versão confirmada.</span>
+                <a href="@PreContractUrl(_review.Version)">Abrir acompanhamento</a>
+            </div>
+        }
+
+        <footer class="minutes-actions">
+            <p class="minutes-actions__note">A confirmação define o estado dos campos no servidor. O navegador envia apenas nome e conteúdo.</p>
+            <div class="minutes-actions__buttons">
+                <button class="minutes-button minutes-button--secondary"
+                        type="button"
+                        @onclick="SaveDraftAsync"
+                        disabled="@(!CanSave)">
+                    @(_isSaving ? "Salvando…" : "Salvar rascunho")
+                </button>
+                <button class="minutes-button minutes-button--primary"
+                        type="button"
+                        @onclick="() => ConfirmAsync(advanceToProposal: true)"
+                        disabled="@(!CanConfirm)">
+                    @(_isConfirming && _advanceToProposal ? "Confirmando…" : "Confirmar e solicitar pré-contrato")
+                </button>
+                <button class="minutes-button minutes-button--secondary"
+                        type="button"
+                        @onclick="() => ConfirmAsync(advanceToProposal: false)"
+                        disabled="@(!CanConfirm)">
+                    @(_isConfirming && !_advanceToProposal ? "Confirmando…" : "Confirmar somente a ata")
+                </button>
+            </div>
+        </footer>
+    }
+</section>

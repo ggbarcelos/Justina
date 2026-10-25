@@ -1,0 +1,328 @@
+.pre-contract {
+    --precontract-paper: #f3f5f7;
+    --precontract-surface: #ffffff;
+    --precontract-ink: #17212b;
+    --precontract-brand: #123c5a;
+    --precontract-muted: #52616b;
+    --precontract-teal: #087e8b;
+    --precontract-line: #d8e0e4;
+    --precontract-focus: #b7791f;
+    --precontract-danger: #a33024;
+    --precontract-danger-wash: #fff5f3;
+    --precontract-success: #056a75;
+    --precontract-success-wash: #e8f4f3;
+    --precontract-warning: #75510a;
+    --precontract-warning-wash: #fff8e9;
+    --precontract-warning-line: #e5c988;
+    background: var(--precontract-paper);
+    color: var(--precontract-ink);
+    font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+    line-height: 1.5;
+    margin: 0 auto;
+    max-width: 74rem;
+    min-height: 100%;
+    padding: clamp(1rem, 3vw, 2.4rem);
+}
+
+.pre-contract *,
+.pre-contract *::before,
+.pre-contract *::after {
+    box-sizing: border-box;
+}
+
+.pre-contract__header {
+    align-items: end;
+    border-bottom: 1px solid var(--precontract-line);
+    display: flex;
+    gap: 1.4rem;
+    justify-content: space-between;
+    margin-bottom: 1.1rem;
+    padding-bottom: 1.25rem;
+}
+
+.pre-contract__eyebrow {
+    color: var(--precontract-teal);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    margin: 0 0 0.4rem;
+    text-transform: uppercase;
+}
+
+.pre-contract__header h1 {
+    color: var(--precontract-brand);
+    font-size: clamp(1.85rem, 4vw, 2.6rem);
+    letter-spacing: -0.04em;
+    line-height: 1.08;
+    margin: 0;
+}
+
+.pre-contract__header p:last-child {
+    color: var(--precontract-muted);
+    margin: 0.55rem 0 0;
+    max-width: 62ch;
+}
+
+.pre-contract__back {
+    color: var(--precontract-brand);
+    flex: 0 0 auto;
+    font-weight: 700;
+    text-underline-offset: 0.18em;
+}
+
+.pre-contract code {
+    color: var(--precontract-brand);
+    font-size: 0.83rem;
+    overflow-wrap: anywhere;
+}
+
+.pre-contract__notice {
+    align-items: start;
+    border-left: 3px solid var(--precontract-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    justify-content: space-between;
+    margin: 0 0 1rem;
+    padding: 0.8rem 1rem;
+}
+
+.pre-contract__notice p {
+    flex: 1 1 24rem;
+    margin: 0;
+}
+
+.pre-contract__notice--loading,
+.pre-contract__notice--empty {
+    background: var(--precontract-surface);
+    border-left-color: var(--precontract-line);
+    color: var(--precontract-muted);
+}
+
+.pre-contract__notice--error {
+    background: var(--precontract-danger-wash);
+    border-left-color: var(--precontract-danger);
+    color: var(--precontract-danger);
+}
+
+.pre-contract__notice--success {
+    background: var(--precontract-success-wash);
+    border-left-color: var(--precontract-teal);
+    color: var(--precontract-success);
+}
+
+.pre-contract__notice--conflict {
+    background: var(--precontract-warning-wash);
+    border-left-color: var(--precontract-warning);
+    color: var(--precontract-warning);
+}
+
+.pre-contract__summary {
+    align-items: center;
+    color: var(--precontract-muted);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.86rem;
+    gap: 0.55rem 0.85rem;
+    margin: 0.15rem 0 1rem;
+}
+
+.pre-contract__summary-state {
+    border-radius: 999px;
+    display: inline-flex;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.35;
+    padding: 0.2rem 0.6rem;
+}
+
+.pre-contract__summary-state--generated {
+    background: var(--precontract-success-wash);
+    color: var(--precontract-success);
+}
+
+.pre-contract__summary-state--pending,
+.pre-contract__summary-state--processing,
+.pre-contract__summary-state--unknown {
+    background: var(--precontract-warning-wash);
+    color: var(--precontract-warning);
+}
+
+.pre-contract__summary-state--neutral {
+    background: #edf1f3;
+    color: var(--precontract-muted);
+}
+
+.pre-contract__polling {
+    color: var(--precontract-teal);
+    font-weight: 650;
+}
+
+.pre-contract__pending,
+.pre-contract__generated,
+.pre-contract__unknown {
+    border-top: 1px solid var(--precontract-line);
+    margin-top: 0.55rem;
+    padding: 1.2rem 0 1rem;
+}
+
+.pre-contract__pending h2,
+.pre-contract__generated h2,
+.pre-contract__unknown h2 {
+    color: var(--precontract-brand);
+    font-size: 1.22rem;
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+.pre-contract__pending > p,
+.pre-contract__generated > p,
+.pre-contract__unknown p {
+    color: var(--precontract-muted);
+    margin: 0.5rem 0 0.8rem;
+    max-width: 76ch;
+}
+
+.pre-contract__unknown {
+    border-top-color: var(--precontract-warning-line);
+    border-bottom: 1px solid var(--precontract-warning-line);
+    background: var(--precontract-warning-wash);
+    padding: 1rem;
+}
+
+.pre-contract__unknown h2 {
+    color: var(--precontract-warning);
+}
+
+.pre-contract__choice-form {
+    border-top: 1px solid var(--precontract-line);
+    display: grid;
+    gap: 0.85rem;
+    margin-top: 1.1rem;
+    max-width: 46rem;
+    padding-top: 1rem;
+}
+
+.pre-contract__field {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.pre-contract__field small {
+    color: var(--precontract-muted);
+    font-size: 0.81rem;
+}
+
+.pre-contract__field select,
+.pre-contract__field textarea {
+    background: var(--precontract-surface);
+    border: 1px solid #9eacb3;
+    border-radius: 0.3rem;
+    color: var(--precontract-ink);
+    font: inherit;
+    min-height: 2.8rem;
+    padding: 0.65rem 0.75rem;
+    width: 100%;
+}
+
+.pre-contract__field textarea {
+    min-height: 6rem;
+    resize: vertical;
+}
+
+.pre-contract__field select:focus-visible,
+.pre-contract__field textarea:focus-visible,
+.pre-contract-button:focus-visible,
+.pre-contract__back:focus-visible {
+    outline: 3px solid var(--precontract-focus);
+    outline-offset: 2px;
+}
+
+.pre-contract__field select:disabled,
+.pre-contract__field textarea:disabled {
+    background: #f3f5f7;
+}
+
+.pre-contract__validation {
+    color: var(--precontract-danger);
+    font-size: 0.85rem;
+    margin: 0;
+}
+
+.pre-contract__generated {
+    background: var(--precontract-surface);
+    border-bottom: 1px solid var(--precontract-line);
+    padding: 1.2rem;
+}
+
+.pre-contract__generated > .pre-contract__eyebrow {
+    margin: 0 0 0.35rem;
+}
+
+.pre-contract__gap-state {
+    border-left: 3px solid var(--precontract-teal);
+    margin-top: 1rem;
+    padding: 0.55rem 0.75rem;
+}
+
+.pre-contract__gap-state--clear {
+    background: var(--precontract-success-wash);
+    color: var(--precontract-success);
+}
+
+.pre-contract__gaps {
+    border-top: 1px solid var(--precontract-line);
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+}
+
+.pre-contract__gaps h3 {
+    color: var(--precontract-warning);
+    font-size: 0.96rem;
+    margin: 0;
+}
+
+.pre-contract__gaps ul {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+}
+
+.pre-contract__gaps li {
+    align-items: baseline;
+    border-bottom: 1px solid var(--precontract-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+    padding: 0.6rem 0;
+}
+
+.pre-contract__gaps li strong {
+    color: var(--precontract-ink);
+    font-size: 0.9rem;
+}
+
+.pre-contract__gaps li span {
+    color: var(--precontract-muted);
+    font-size: 0.87rem;
+}
+
+.pre-contract__footer {
+    border-top: 1px solid var(--precontract-line);
+    color: var(--precontract-muted);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    gap: 0.5rem 1.2rem;
+    justify-content: space-between;
+    margin-top: 1.4rem;
+    padding-top: 0.8rem;
+}
+
+@media (max-width: 48rem) {
+    .pre-contract__header {
+        align-items: start;
+        flex-direction: column;
+        gap: 0.85rem;
+    }
+}

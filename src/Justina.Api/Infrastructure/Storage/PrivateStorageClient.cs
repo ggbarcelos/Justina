@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 
 namespace Justina.Api.Infrastructure.Storage;
 
@@ -109,7 +110,9 @@ public sealed class PrivateStorageClient : IPrivateStorageClient
     /// <summary>Deletes an object; a missing object is treated as already cleaned up.</summary>
     public async Task DeleteAsync(string objectKey, CancellationToken cancellationToken = default)
     {
-        using var request = CreateRequest(HttpMethod.Delete, GetObjectUri(objectKey));
+        _ = ValidateObjectKey(objectKey);
+        using var request = CreateRequest(HttpMethod.Delete, GetBucketObjectUri());
+        request.Content = JsonContent.Create(new { prefixes = new[] { objectKey } });
         using var response = await _httpClient.SendAsync(
             request,
             HttpCompletionOption.ResponseHeadersRead,
@@ -133,6 +136,20 @@ public sealed class PrivateStorageClient : IPrivateStorageClient
 
     private Uri GetObjectUri(string objectKey)
     {
+        var segments = ValidateObjectKey(objectKey);
+        var encodedKey = string.Join('/', segments.Select(Uri.EscapeDataString));
+        var encodedBucket = Uri.EscapeDataString(_bucketName);
+        return new Uri(_storageServiceUrl, $"object/{encodedBucket}/{encodedKey}");
+    }
+
+    private Uri GetBucketObjectUri()
+    {
+        var encodedBucket = Uri.EscapeDataString(_bucketName);
+        return new Uri(_storageServiceUrl, $"object/{encodedBucket}");
+    }
+
+    private static string[] ValidateObjectKey(string objectKey)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
 
         var segments = objectKey.Split('/');
@@ -141,9 +158,7 @@ public sealed class PrivateStorageClient : IPrivateStorageClient
             throw new ArgumentException("Storage object key must contain non-empty path segments.", nameof(objectKey));
         }
 
-        var encodedKey = string.Join('/', segments.Select(Uri.EscapeDataString));
-        var encodedBucket = Uri.EscapeDataString(_bucketName);
-        return new Uri(_storageServiceUrl, $"object/{encodedBucket}/{encodedKey}");
+        return segments;
     }
 
     private static void EnsureSuccess(HttpResponseMessage response, string operation)

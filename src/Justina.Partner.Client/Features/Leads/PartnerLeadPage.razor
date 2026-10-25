@@ -1,0 +1,122 @@
+@page "/leads"
+@using Microsoft.AspNetCore.Components.Forms
+
+<PageTitle>Novo atendimento — Justina</PageTitle>
+
+<section class="partner-lead" aria-labelledby="partner-lead-title">
+    <header class="partner-lead__heading-block">
+        <p class="partner-lead__eyebrow">Área parceira · Novo atendimento</p>
+        <h1 id="partner-lead-title">Registrar atendimento</h1>
+        <p class="partner-lead__intro">
+            Informe os dados de contato e o motivo do atendimento. O vínculo e a autoria ficam associados à sua sessão ativa.
+        </p>
+    </header>
+
+    <div class="partner-lead__scope" role="note">
+        <span class="partner-lead__scope-mark" aria-hidden="true">✓</span>
+        <p>Este registro será feito no vínculo parceiro desta sessão. O contato informado não recebe uma conta ou acesso à Justina.</p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="@NoticeClass" role="@NoticeRole" aria-live="@(_messageIsError ? "assertive" : "polite")">
+            <p>@_message</p>
+        </div>
+    }
+
+    @if (_leadCreated && _createdLead is not null)
+    {
+        <section class="partner-lead__confirmation" aria-labelledby="partner-lead-confirmation-title">
+            <p class="partner-lead__confirmation-label">Registro confirmado</p>
+            <h2 id="partner-lead-confirmation-title">Atendimento criado</h2>
+            <dl class="partner-lead__receipt">
+                <div><dt>Identificador</dt><dd>@_createdLead.AttendanceId.ToString("D")</dd></div>
+                <div><dt>Etapa</dt><dd>@_createdLead.Stage</dd></div>
+                <div><dt>Status</dt><dd>@_createdLead.Status</dd></div>
+                <div><dt>Autoria</dt><dd>Sessão parceira ativa</dd></div>
+                @if (_selectedPdf is not null)
+                {
+                    <div><dt>PDF inicial</dt><dd>@(_pdfUploaded ? "Enviado" : "Aguardando envio")</dd></div>
+                }
+            </dl>
+            @if (!_pdfUploaded && (_selectedPdf is not null || _canReplacePdf))
+            {
+                <div class="partner-lead__upload-actions">
+                    @if (_selectedPdf is not null)
+                    {
+                        <button type="button" class="partner-lead__retry" @onclick="RetryPdfUploadAsync" disabled="@_busy">
+                            @(_busy ? "Enviando PDF…" : "Tentar enviar o PDF novamente")
+                        </button>
+                    }
+                    @if (_canReplacePdf)
+                    {
+                        <div class="partner-lead__replacement">
+                            <label for="lead-replacement-pdf">Escolher outro PDF</label>
+                            <InputFile id="lead-replacement-pdf" class="partner-lead__file" accept="application/pdf,.pdf" OnChange="HandlePdfSelected" disabled="@_busy" />
+                            <p class="partner-lead__help">O arquivo anterior foi recusado. Selecione um PDF válido para iniciar um novo envio.</p>
+                            @if (FieldError("file") is { } fileError)
+                            {
+                                <p class="partner-lead__field-error" role="alert">@fileError</p>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            <a class="partner-lead__back-link" href="/">Voltar ao início</a>
+        </section>
+    }
+    else
+    {
+        <EditForm EditContext="_editContext" OnSubmit="HandleSubmitAsync" class="partner-lead__form" aria-busy="@_busy">
+            <DataAnnotationsValidator />
+
+            <div class="partner-lead__field">
+                <label for="lead-name">Nome do contato <span aria-hidden="true">*</span></label>
+                <InputText id="lead-name" class="partner-lead__input" @bind-Value="_model.Name" autocomplete="name" maxlength="256" aria-describedby="lead-name-error" disabled="@_busy" />
+                <ValidationMessage For="() => _model.Name" />
+                @if (FieldError("name") is { } nameError) { <p id="lead-name-error" class="partner-lead__field-error">@nameError</p> }
+            </div>
+
+            <div class="partner-lead__field">
+                <label for="lead-contact">Telefone ou outro contato <span aria-hidden="true">*</span></label>
+                <InputText id="lead-contact" class="partner-lead__input" @bind-Value="_model.Contact" autocomplete="tel" maxlength="256" aria-describedby="lead-contact-error" disabled="@_busy" />
+                <ValidationMessage For="() => _model.Contact" />
+                @if (FieldError("contact") is { } contactError) { <p id="lead-contact-error" class="partner-lead__field-error">@contactError</p> }
+            </div>
+
+            <div class="partner-lead__field">
+                <label for="lead-email">E-mail de contato <span aria-hidden="true">*</span></label>
+                <InputText id="lead-email" type="email" class="partner-lead__input" @bind-Value="_model.Email" autocomplete="email" inputmode="email" maxlength="320" aria-describedby="lead-email-help lead-email-error" disabled="@_busy" />
+                <p id="lead-email-help" class="partner-lead__help">Usado para contato sobre este atendimento, não para criar uma conta.</p>
+                <ValidationMessage For="() => _model.Email" />
+                @if (FieldError("email") is { } emailError) { <p id="lead-email-error" class="partner-lead__field-error">@emailError</p> }
+            </div>
+
+            <div class="partner-lead__field">
+                <label for="lead-reason">Motivo do atendimento <span aria-hidden="true">*</span></label>
+                <InputTextArea id="lead-reason" class="partner-lead__input partner-lead__textarea" @bind-Value="_model.Reason" rows="5" maxlength="4000" aria-describedby="lead-reason-help lead-reason-error" disabled="@_busy" />
+                <p id="lead-reason-help" class="partner-lead__help">Registre somente as informações necessárias para iniciar o atendimento.</p>
+                <ValidationMessage For="() => _model.Reason" />
+                @if (FieldError("reason") is { } reasonError) { <p id="lead-reason-error" class="partner-lead__field-error">@reasonError</p> }
+            </div>
+
+            <div class="partner-lead__field">
+                <label for="lead-pdf">PDF inicial <span class="partner-lead__optional">opcional</span></label>
+                <InputFile id="lead-pdf" class="partner-lead__file" accept="application/pdf,.pdf" OnChange="HandlePdfSelected" disabled="@_busy" />
+                <p class="partner-lead__help">PDF de até 10 MB. O arquivo é enviado ao armazenamento privado depois do registro.</p>
+                @if (_selectedPdf is not null)
+                {
+                    <p class="partner-lead__file-name" role="status">Arquivo selecionado: @_selectedPdf.Name</p>
+                }
+                @if (FieldError("file") is { } fileError) { <p class="partner-lead__field-error" role="alert">@fileError</p> }
+            </div>
+
+            <div class="partner-lead__actions">
+                <button type="submit" class="partner-lead__submit" disabled="@_busy">
+                    @(_busy ? "Registrando atendimento…" : "Registrar atendimento")
+                </button>
+                <p class="partner-lead__required-note">* Campos obrigatórios</p>
+            </div>
+        </EditForm>
+    }
+</section>

@@ -1,0 +1,34 @@
+<fieldset class="admin-control admin-level-selector">
+    <legend>@Legend</legend>
+
+    @if (Levels.Count == 0)
+    {
+        <p class="admin-control__empty">No reusable access levels are available for this scope.</p>
+    }
+    else
+    {
+        <label class="admin-control__label" for="@InputId">Reusable access level</label>
+        <select id="@InputId" class="admin-control__select" value="@SelectedLevelId" @onchange="ChangeLevelAsync">
+            <option value="">Choose a starting level</option>
+            @foreach (var level in Levels)
+            {
+                <option @key="level.Id" value="@level.Id">@level.Name (version @level.Version)</option>
+            }
+        </select>
+        <p class="admin-control__hint">The level is a starting point. Adjust actions below for this contact.</p>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string InputId { get; set; } = string.Empty;
+    [Parameter] public string Legend { get; set; } = "Access level";
+    [Parameter] public IReadOnlyList<AdministrationLevelOption> Levels { get; set; } = Array.Empty<AdministrationLevelOption>();
+    [Parameter] public Guid? SelectedLevelId { get; set; }
+    [Parameter] public EventCallback<Guid?> SelectedLevelChanged { get; set; }
+
+    private Task ChangeLevelAsync(ChangeEventArgs args)
+    {
+        Guid? value = Guid.TryParse(args.Value?.ToString(), out var id) ? id : null;
+        return SelectedLevelChanged.InvokeAsync(value);
+    }
+}

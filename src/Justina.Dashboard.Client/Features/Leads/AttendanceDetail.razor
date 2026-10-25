@@ -1,0 +1,167 @@
+@page "/attendances/{AttendanceId:guid}"
+@namespace Justina.Dashboard.Client.Features.Leads
+
+<PageTitle>Detalhe do atendimento — Justina</PageTitle>
+
+<main class="lead-page lead-detail">
+    <header class="lead-page__header">
+        <div>
+            <p class="lead-page__eyebrow">Registro interno · atendimento</p>
+            <h1 id="attendance-detail-title">Detalhe do atendimento</h1>
+            <p>Dados do contato, vínculo, autoria e histórico retornados pela API.</p>
+        </div>
+        <nav class="lead-page__links" aria-label="Navegação de atendimentos">
+            <a href="/attendances">Voltar à fila</a>
+        </nav>
+    </header>
+
+    @if (_isLoading)
+    {
+        <p class="lead-notice lead-notice--loading" role="status" aria-live="polite">Carregando o atendimento…</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(_loadError))
+    {
+        <div class="lead-notice lead-notice--error" role="alert" aria-live="assertive">
+            <p>@_loadError</p>
+            <button class="lead-button lead-button--secondary" type="button" @onclick="ReloadAsync">Carregar novamente</button>
+        </div>
+    }
+    else if (_attendance is not null)
+    {
+        <div class="lead-detail__summary" role="status" aria-live="polite">
+            <div>
+                <span class="lead-detail__summary-label">Atendimento</span>
+                <code>@_attendance.Id</code>
+            </div>
+            <div>
+                <span class="lead-detail__summary-label">Estado</span>
+                <strong class="lead-status">@_attendance.Status</strong>
+            </div>
+            <div>
+                <span class="lead-detail__summary-label">Etapa</span>
+                <strong>@_attendance.Stage</strong>
+            </div>
+            <div>
+                <span class="lead-detail__summary-label">Pendências</span>
+                <strong>@_attendance.PendingCount</strong>
+            </div>
+        </div>
+
+        <section class="lead-section" aria-labelledby="attendance-lead-title">
+            <div class="lead-section__heading">
+                <div>
+                    <p class="lead-page__eyebrow">Contato registrado</p>
+                    <h2 id="attendance-lead-title">@_attendance.Lead.Name</h2>
+                    <p>@_attendance.Lead.Reason</p>
+                </div>
+            </div>
+            <dl class="lead-detail__facts">
+                <div>
+                    <dt>Parceiro vinculado</dt>
+                    <dd><code>@_attendance.Lead.PartnerId</code></dd>
+                </div>
+                <div>
+                    <dt>Autor do registro</dt>
+                    <dd><code>@_attendance.Lead.CreatedByUserId</code></dd>
+                </div>
+                <div>
+                    <dt>Origem</dt>
+                    <dd>@_attendance.Lead.Origin</dd>
+                </div>
+                <div>
+                    <dt>Contato</dt>
+                    <dd>@_attendance.Lead.Contact</dd>
+                </div>
+                <div>
+                    <dt>E-mail</dt>
+                    <dd><a href="mailto:@_attendance.Lead.Email">@_attendance.Lead.Email</a></dd>
+                </div>
+                <div>
+                    <dt>Registrado em</dt>
+                    <dd><time datetime="@_attendance.Lead.CreatedAt.ToString("O")">@_attendance.Lead.CreatedAt.ToLocalTime().ToString("g")</time></dd>
+                </div>
+                <div>
+                    <dt>Responsável</dt>
+                    <dd>@(_attendance.AssignedTo?.ToString() ?? "Não atribuído")</dd>
+                </div>
+                <div>
+                    <dt>Revisão</dt>
+                    <dd>@_attendance.Version</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="lead-section" aria-labelledby="attendance-documents-title">
+            <div class="lead-section__heading">
+                <div>
+                    <p class="lead-page__eyebrow">Arquivos privados</p>
+                    <h2 id="attendance-documents-title">PDFs vinculados</h2>
+                    <p>O conteúdo é entregue pela API autenticada, sem URL pública.</p>
+                </div>
+            </div>
+            @if (_documentsLoading)
+            {
+                <p class="lead-inline-state" role="status" aria-live="polite">Carregando arquivos…</p>
+            }
+            else if (!string.IsNullOrWhiteSpace(_documentsError))
+            {
+                <div class="lead-inline-error" role="alert">
+                    <p>@_documentsError</p>
+                    <button class="lead-text-button" type="button" @onclick="LoadDocumentsAsync">Tentar carregar arquivos</button>
+                </div>
+            }
+            else if (_documents is { Count: 0 })
+            {
+                <p class="lead-inline-state" role="status">Nenhum documento foi vinculado a este atendimento.</p>
+            }
+            else if (_documents is not null)
+            {
+                <ul class="lead-document-list">
+                    @foreach (var document in _documents)
+                    {
+                        <li @key="document.DocumentId">
+                            <div>
+                                <strong>PDF · @document.State</strong>
+                                <span>@FormatFileSize(document.SizeBytes) · enviado em @document.UploadedAt.ToLocalTime().ToString("g")</span>
+                            </div>
+                            <a href="@DocumentContentUrl(document.DocumentId)" target="_blank" rel="noopener">Abrir PDF <span class="visually-hidden">@document.DocumentId</span></a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="lead-section" aria-labelledby="attendance-history-title">
+            <div class="lead-section__heading">
+                <div>
+                    <p class="lead-page__eyebrow">Auditoria</p>
+                    <h2 id="attendance-history-title">Histórico do atendimento</h2>
+                </div>
+            </div>
+            @if (_attendance.History.Count == 0)
+            {
+                <p class="lead-inline-state" role="status">A API não retornou eventos do histórico.</p>
+            }
+            else
+            {
+                <ol class="lead-history">
+                    @foreach (var item in _attendance.History)
+                    {
+                        <li @key="item.Id">
+                            <div class="lead-history__time"><time datetime="@item.OccurredAt.ToString("O")">@item.OccurredAt.ToLocalTime().ToString("g")</time></div>
+                            <div class="lead-history__event">
+                                <strong>@item.Action</strong>
+                                <span>Autor <code>@item.ActorUserId</code></span>
+                                <span>Revisão @item.ResourceVersion</span>
+                                @if (item.NewState is not null)
+                                {
+                                    <span>Estado @item.NewState</span>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    }
+</main>

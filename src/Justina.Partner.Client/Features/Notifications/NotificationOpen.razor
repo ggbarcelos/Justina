@@ -1,0 +1,59 @@
+@page "/notifications/open"
+@using System.Net
+@using System.Net.Http.Headers
+@using System.Text.Json.Serialization
+@using Microsoft.AspNetCore.Components.WebAssembly.Http
+@inject HttpClient Http
+@inject NavigationManager Navigation
+
+<PageTitle>Notificação — Justina</PageTitle>
+<main class="container py-4" aria-live="polite">
+    @if (_resolving)
+    {
+        <p>Verificando este aviso…</p>
+    }
+    else
+    {
+        <h1>Este aviso não está disponível</h1>
+        <p>Entre na sua conta e consulte os atendimentos disponíveis na área dos parceiros.</p>
+    }
+</main>
+
+@code {
+    private bool _resolving = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var query = Navigation.ToAbsoluteUri(Navigation.Uri).Query.TrimStart('?');
+        var value = query.Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.Split('=', 2))
+            .Where(parts => parts.Length == 2 && Uri.UnescapeDataString(parts[0]) == "notificationId")
+            .Select(parts => Uri.UnescapeDataString(parts[1])).FirstOrDefault();
+        if (!Guid.TryParse(value, out var id) || id == Guid.Empty) { _resolving = false; return; }
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"api/v1/notifications/{id:N}/resolve");
+            request.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
+            request.SetBrowserRequestMode(BrowserRequestMode.SameOrigin);
+            request.SetBrowserRequestCredentials(BrowserRequestCredentials.SameOrigin);
+            request.SetBrowserRequestCache(BrowserRequestCache.NoStore);
+            using var response = await Http.SendAsync(request);
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                var result = await response.Content.ReadFromJsonAsync<ResolveResponse>();
+                if (result?.Path is { } path && path.StartsWith("/attendances/", StringComparison.Ordinal)
+                    && !path.StartsWith("//", StringComparison.Ordinal))
+                {
+                    Navigation.NavigateTo(path, replace: true);
+                    return;
+                }
+            }
+        }
+        catch (HttpRequestException) { }
+        catch (TaskCanceledException) { }
+        _resolving = false;
+    }
+
+    private sealed record ResolveResponse([property: JsonPropertyName("path")] string? Path);
+}

@@ -1,0 +1,43 @@
+.admin-access-summary {
+    border-left: 3px solid var(--admin-teal);
+    padding: 0.2rem 0 0.2rem 1rem;
+}
+
+.admin-access-summary h3 {
+    color: var(--admin-ink);
+    font-size: 1.02rem;
+    margin: 0 0 0.5rem;
+}
+
+.admin-access-summary__pending,
+.admin-access-summary__empty,
+.admin-access-summary__error,
+.admin-access-summary__success {
+    line-height: 1.45;
+    margin: 0.3rem 0 0.65rem;
+}
+
+.admin-access-summary__pending,
+.admin-access-summary__empty {
+    color: var(--admin-muted);
+}
+
+.admin-access-summary__error {
+    color: var(--admin-danger);
+    font-weight: 650;
+}
+
+.admin-access-summary__warning {
+    background: var(--admin-warning-wash);
+    border-left: 3px solid var(--admin-warning);
+    color: var(--admin-warning);
+    font-weight: 650;
+    line-height: 1.45;
+    margin: 0.4rem 0 0.7rem;
+    padding: 0.6rem 0.7rem;
+}
+
+.admin-access-summary__success {
+    color: var(--admin-teal);
+    font-weight: 650;
+}

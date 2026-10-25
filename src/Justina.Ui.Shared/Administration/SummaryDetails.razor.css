@@ -1,0 +1,37 @@
+.admin-summary-details {
+    display: grid;
+    gap: 0.35rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0.8rem 0;
+}
+
+.admin-summary-details div {
+    min-width: 0;
+}
+
+.admin-summary-details dt {
+    color: var(--admin-muted);
+    font-size: 0.76rem;
+}
+
+.admin-summary-details dd {
+    color: var(--admin-ink);
+    font-size: 0.94rem;
+    font-weight: 650;
+    margin: 0.08rem 0 0;
+}
+
+.admin-summary-details__heading {
+    color: var(--admin-ink);
+    font-size: 0.86rem;
+    margin: 0.8rem 0 0.3rem;
+}
+
+.admin-summary-details__list {
+    color: var(--admin-muted);
+    font-size: 0.82rem;
+    line-height: 1.4;
+    margin: 0;
+    overflow-wrap: anywhere;
+    padding-left: 1.1rem;
+}

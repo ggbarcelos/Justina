@@ -87,3 +87,56 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* Shared PWA connection, installation and update status panel. */
+.pwa-status { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem 1rem; align-items: start; padding: 0.8rem clamp(1rem, 4vw, 3rem); border-bottom: 1px solid #d8e0e4; background: #f7f9fa; color: #344b58; font-size: 0.9rem; }
+.pwa-status p { margin: 0; }
+.pwa-status__messages { display: grid; gap: 0.35rem; }
+.pwa-status__update { font-weight: 650; }
+.pwa-status__error { color: #8b2424; }
+.pwa-status__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pwa-status__button { min-height: 2.75rem; padding: 0.45rem 0.8rem; border: 1px solid #087e8b; border-radius: 0.3rem; background: #ffffff; color: #123c5a; cursor: pointer; font: inherit; font-weight: 650; }
+.pwa-status__button--quiet { border-color: #9cb1bb; }
+.pwa-status__button:disabled { cursor: wait; opacity: 0.65; }
+.pwa-status__install-help { grid-column: 1 / -1; }
+.pwa-status__install-help summary { width: fit-content; cursor: pointer; text-decoration: underline; text-underline-offset: 0.15em; }
+.pwa-status__install-help p { max-width: 70rem; margin-top: 0.45rem; }
+.pwa-status :focus-visible { outline: 3px solid #b7791f; outline-offset: 3px; }
+@media (max-width: 620px) { .pwa-status { grid-template-columns: 1fr; } .pwa-status__actions { grid-row: 2; } }
+
+/* Partner notification preferences */
+.partner-notification-preferences {
+    --partner-notification-ink: #17212b;
+    --partner-notification-navy: #123c5a;
+    --partner-notification-teal: #087e8b;
+    --partner-notification-muted: #52616b;
+    --partner-notification-line: #d8e0e4;
+    --partner-notification-danger: #a33024;
+    width: min(100%, 48rem);
+    margin-inline: auto;
+    padding: clamp(1.25rem, 5vw, 3rem) clamp(1rem, 4vw, 2rem) 3rem;
+    color: var(--partner-notification-ink);
+    font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+    line-height: 1.55;
+}
+
+.partner-notification-preferences__header { margin-bottom: 1.5rem; }
+.partner-notification-preferences__eyebrow { margin: 0 0 0.4rem; color: var(--partner-notification-teal); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.partner-notification-preferences h1 { margin: 0; color: var(--partner-notification-navy); font-size: clamp(1.8rem, 6vw, 2.4rem); font-weight: 650; letter-spacing: -0.04em; line-height: 1.12; }
+.partner-notification-preferences__header > p:last-child { max-width: 40rem; margin: 0.8rem 0 0; color: var(--partner-notification-muted); }
+.partner-notification-preferences__panel { margin-top: 1.25rem; padding: clamp(1rem, 4vw, 1.5rem); border: 1px solid var(--partner-notification-line); border-top: 3px solid var(--partner-notification-teal); background: #fff; }
+.partner-notification-preferences__panel h2 { margin: 0 0 0.7rem; color: var(--partner-notification-navy); font-size: 1.2rem; }
+.partner-notification-preferences__message, .partner-notification-preferences__help, .partner-notification-preferences__state { color: var(--partner-notification-muted); }
+.partner-notification-preferences__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1rem; }
+.partner-notification-preferences__actions button { min-height: 2.85rem; padding: 0.65rem 0.9rem; border: 1px solid var(--partner-notification-navy); border-radius: 0.25rem; background: var(--partner-notification-navy); color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+.partner-notification-preferences__actions .partner-notification-preferences__secondary { background: #fff; color: var(--partner-notification-navy); }
+.partner-notification-preferences__actions button:disabled { opacity: 0.58; cursor: not-allowed; }
+.partner-notification-preferences__list { display: grid; gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
+.partner-notification-preferences__list label { display: flex; min-height: 2.75rem; align-items: center; gap: 0.7rem; color: var(--partner-notification-ink); cursor: pointer; }
+.partner-notification-preferences__list input { width: 1.2rem; height: 1.2rem; accent-color: var(--partner-notification-teal); }
+.partner-notification-preferences__error { padding: 0.8rem 1rem; border-left: 3px solid var(--partner-notification-danger); color: var(--partner-notification-danger); }
+.partner-notification-preferences :focus-visible { outline: 3px solid #b7791f; outline-offset: 3px; }
+
+@media (max-width: 38rem) {
+    .partner-notification-preferences__actions { display: grid; }
+    .partner-notification-preferences__actions button { width: 100%; }
+}

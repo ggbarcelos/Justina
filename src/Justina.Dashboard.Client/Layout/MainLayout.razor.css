@@ -1,0 +1,173 @@
+.session-shell__skip {
+    position: absolute;
+    z-index: 2;
+    top: -4rem;
+    left: 1rem;
+    padding: 0.65rem 0.9rem;
+    background: #ffffff;
+    color: #123c5a;
+}
+
+.session-shell__skip:focus {
+    top: 1rem;
+}
+
+.session-shell__header {
+    display: flex;
+    min-height: 4.25rem;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 0.7rem clamp(1rem, 4vw, 3rem);
+    border-bottom: 1px solid #d8e0e4;
+    background: #ffffff;
+}
+
+.session-shell__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: #123c5a;
+    font-size: 1.12rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.session-shell__mark {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border: 1px solid #9cb1bb;
+    border-radius: 0.35rem;
+}
+
+.session-shell__account {
+    display: grid;
+    gap: 0.05rem;
+    margin-left: auto;
+    text-align: right;
+}
+
+.session-shell__account-name {
+    color: #17212b;
+    font-size: 0.92rem;
+    font-weight: 650;
+}
+
+.session-shell__account-label {
+    color: #52616b;
+    font-size: 0.8rem;
+}
+
+.session-shell__logout,
+.session-shell__retry {
+    min-height: 2.6rem;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid #087e8b;
+    border-radius: 0.3rem;
+    background: #ffffff;
+    color: #123c5a;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 650;
+}
+
+.session-shell__nav {
+    display: flex;
+    min-height: 3.1rem;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding-inline: clamp(1rem, 4vw, 3rem);
+    border-bottom: 1px solid #d8e0e4;
+    background: #f7f9fa;
+}
+
+.session-shell__link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 3px solid transparent;
+    color: #344b58;
+    text-decoration: none;
+}
+
+.session-shell__link:hover,
+.session-shell__link.active {
+    border-bottom-color: #087e8b;
+    color: #123c5a;
+}
+
+.session-shell__content {
+    min-height: calc(100vh - 7.35rem);
+}
+
+.session-shell__state {
+    display: grid;
+    min-height: 10rem;
+    align-content: center;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 2rem;
+    color: #344b58;
+    text-align: center;
+}
+
+.session-shell__header :focus-visible,
+.session-shell__nav :focus-visible,
+.session-shell__state :focus-visible,
+.pwa-status :focus-visible {
+    outline: 3px solid #b7791f;
+    outline-offset: 3px;
+}
+
+.pwa-status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.6rem 1rem;
+    align-items: start;
+    padding: 0.8rem clamp(1rem, 4vw, 3rem);
+    border-bottom: 1px solid #d8e0e4;
+    background: #f7f9fa;
+    color: #344b58;
+    font-size: 0.9rem;
+}
+
+.pwa-status p { margin: 0; }
+.pwa-status__messages { display: grid; gap: 0.35rem; }
+.pwa-status__update { font-weight: 650; }
+.pwa-status__error { color: #8b2424; }
+.pwa-status__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pwa-status__button { min-height: 2.5rem; padding: 0.4rem 0.75rem; border: 1px solid #087e8b; border-radius: 0.3rem; background: #ffffff; color: #123c5a; cursor: pointer; font: inherit; font-weight: 650; }
+.pwa-status__button--quiet { border-color: #9cb1bb; }
+.pwa-status__button:disabled { cursor: wait; opacity: 0.65; }
+.pwa-status__install-help { grid-column: 1 / -1; }
+.pwa-status__install-help summary { width: fit-content; cursor: pointer; text-decoration: underline; text-underline-offset: 0.15em; }
+.pwa-status__install-help p { max-width: 70rem; margin-top: 0.45rem; }
+
+@media (max-width: 620px) {
+    .pwa-status { grid-template-columns: 1fr; }
+    .pwa-status__actions { grid-row: 2; }
+
+    .session-shell__header {
+        flex-wrap: wrap;
+        gap: 0.65rem 1rem;
+        padding: 0.75rem 1rem;
+    }
+
+    .session-shell__account {
+        max-width: 55%;
+    }
+
+    .session-shell__account-name {
+        overflow-wrap: anywhere;
+    }
+
+    .session-shell__nav {
+        padding-inline: 0.65rem;
+    }
+
+    .session-shell__link {
+        padding-inline: 0.65rem;
+    }
+}

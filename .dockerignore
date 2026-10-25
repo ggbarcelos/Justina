@@ -10,6 +10,17 @@ specs
 specs/**
 tests
 tests/**
+!tests/
+!tests/**
+tests/**/bin/
+tests/**/obj/
+tests/**/TestResults/
+tests/**/secrets/
+tests/**/.env*
+tests/**/*.pfx
+tests/**/*.p12
+tests/**/*.pem
+tests/**/*.key
 **/bin/
 **/obj/
 **/TestResults/
@@ -24,6 +35,7 @@ deploy/local/supabase/volumes/db/
 **/*.p12
 **/*.pem
 **/*.key
+!tests/TestCertificates/JustinaDataProtectionTest.pfx
 node_modules/
 coverage/
 *.log*

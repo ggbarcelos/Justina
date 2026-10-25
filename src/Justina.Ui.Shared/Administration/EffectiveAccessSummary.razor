@@ -1,0 +1,32 @@
+<section class="admin-access-summary" aria-live="polite" aria-busy="@IsLoading">
+    <h3>@Title</h3>
+    @if (IsLoading)
+    {
+        <p class="admin-access-summary__pending" role="status">Calculating the effective access with the server…</p>
+    }
+    else if (ErrorMessage is not null)
+    {
+        <p class="admin-access-summary__error" role="alert">@ErrorMessage</p>
+    }
+    else if (Preview is null)
+    {
+        <p class="admin-access-summary__empty">Run a server preview to see the permissions that will be saved.</p>
+    }
+    else if (!Preview.CanActivate)
+    {
+        <p class="admin-access-summary__warning" role="alert">The server did not approve this setup for activation. Review the selected level and actions, then run a new preview.</p>
+        <SummaryDetails Preview="Preview" />
+    }
+    else
+    {
+        <p class="admin-access-summary__success" role="status">Access is ready to save and activate.</p>
+        <SummaryDetails Preview="Preview" />
+    }
+</section>
+
+@code {
+    [Parameter] public string Title { get; set; } = "Effective access";
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public EffectiveAccessSummaryModel? Preview { get; set; }
+}

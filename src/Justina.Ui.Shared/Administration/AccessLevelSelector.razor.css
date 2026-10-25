@@ -1,0 +1,45 @@
+.admin-level-selector {
+    border: 0;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.admin-level-selector legend {
+    color: var(--admin-ink);
+    font-size: 1rem;
+    font-weight: 650;
+    margin-bottom: 0.65rem;
+}
+
+.admin-control__label {
+    color: var(--admin-ink);
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+}
+
+.admin-control__select {
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-line);
+    border-radius: 0.35rem;
+    color: var(--admin-ink);
+    font: inherit;
+    min-height: 2.8rem;
+    padding: 0.55rem 0.7rem;
+    width: 100%;
+}
+
+.admin-control__select:focus-visible {
+    outline: 3px solid var(--admin-focus);
+    outline-offset: 2px;
+}
+
+.admin-control__hint,
+.admin-control__empty {
+    color: var(--admin-muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    margin: 0.45rem 0 0;
+}

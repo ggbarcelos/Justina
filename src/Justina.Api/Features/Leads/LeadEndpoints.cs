@@ -1,0 +1,73 @@
+using Justina.Api.Infrastructure.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Justina.Api.Features.Leads;
+
+public static class LeadEndpoints
+{
+    public static IServiceCollection AddLeadFeature(this IServiceCollection services)
+    {
+        services.TryAddScoped<IAssignmentAuthorizationPolicy, IdentityAssignmentAuthorizationPolicy>();
+        services.AddScoped<LeadCommandHandler>();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapLeadEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup(ApiDefaults.ApiV1Prefix).WithTags("Leads and attendances");
+
+        group.MapPost("/leads", async (
+                HttpContext context,
+                [FromBody] RegisterLeadRequest request,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.RegisterAsync(context, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapGet("/attendances", async (
+                HttpContext context,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.ListAsync(context, cancellationToken))
+            .RequireAuthorization();
+
+        group.MapGet("/attendances/{attendanceId:guid}", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.GetAsync(context, attendanceId, cancellationToken))
+            .RequireAuthorization();
+
+        group.MapGet("/attendances/{attendanceId:guid}/history", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.GetHistoryAsync(context, attendanceId, cancellationToken))
+            .RequireAuthorization();
+
+        group.MapPost("/attendances/{attendanceId:guid}/assignment", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromBody] AssignmentRequest request,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.AssignAsync(context, attendanceId, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapPut("/settings/assignment", async (
+                HttpContext context,
+                [FromBody] AssignmentPolicyRequest request,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.ConfigureAssignmentAsync(context, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
+        return endpoints;
+    }
+}

@@ -1,0 +1,87 @@
+using Justina.Api.Features.Access;
+using Justina.Api.Infrastructure.Http;
+using Justina.Api.Infrastructure.Storage;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Justina.Api.Features.Documents;
+
+public static class DocumentEndpoints
+{
+    private const string StorageHttpClientName = "Justina.PrivateStorage";
+
+    public static IServiceCollection AddDocumentFeature(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<InitialDocumentHandler>();
+        services.AddScoped<DocumentObjectCleanupHandler>();
+
+        var baseUrl = configuration["Storage:BaseUrl"];
+        var serviceKey = configuration["Storage:ServiceKey"];
+        var bucket = configuration["Storage:DocumentsBucket"];
+        if (Uri.TryCreate(baseUrl, UriKind.Absolute, out var storageUrl)
+            && (storageUrl.Scheme == Uri.UriSchemeHttp || storageUrl.Scheme == Uri.UriSchemeHttps)
+            && !string.IsNullOrWhiteSpace(serviceKey)
+            && !string.IsNullOrWhiteSpace(bucket))
+        {
+            services.AddHttpClient(StorageHttpClientName);
+            services.TryAddScoped<IPrivateStorageClient>(serviceProvider => new PrivateStorageClient(
+                serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(StorageHttpClientName),
+                storageUrl,
+                serviceKey,
+                bucket));
+        }
+        else
+        {
+            services.TryAddScoped<IPrivateStorageClient, UnavailablePrivateStorageClient>();
+        }
+
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapDocumentEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup(ApiDefaults.ApiV1Prefix).WithTags("Documents");
+
+        group.MapPost("/attendances/{attendanceId:guid}/documents", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromServices] InitialDocumentHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.UploadAsync(context, attendanceId, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapGet("/attendances/{attendanceId:guid}/documents", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromServices] InitialDocumentHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.ListAsync(context, attendanceId, cancellationToken))
+            .RequireAuthorization();
+
+        group.MapGet("/attendances/{attendanceId:guid}/documents/{documentId:guid}/content", async (
+                Guid attendanceId,
+                Guid documentId,
+                HttpContext context,
+                [FromServices] InitialDocumentHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.DownloadAsync(context, attendanceId, documentId, cancellationToken))
+            .RequireAuthorization();
+
+        return endpoints;
+    }
+}
+
+internal sealed class UnavailablePrivateStorageClient : IPrivateStorageClient
+{
+    private static HttpRequestException NotConfigured() => new("Private document Storage is not configured.");
+
+    public Task UploadAsync(string objectKey, Stream content, string contentType, CancellationToken cancellationToken = default) =>
+        Task.FromException(NotConfigured());
+
+    public Task<PrivateStorageDownload> DownloadAsync(string objectKey, CancellationToken cancellationToken = default) =>
+        Task.FromException<PrivateStorageDownload>(NotConfigured());
+
+    public Task DeleteAsync(string objectKey, CancellationToken cancellationToken = default) =>
+        Task.FromException(NotConfigured());
+}

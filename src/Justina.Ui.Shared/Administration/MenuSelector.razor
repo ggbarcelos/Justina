@@ -1,0 +1,40 @@
+<fieldset class="admin-menu-selector">
+    <legend>@Legend</legend>
+    @if (!string.IsNullOrWhiteSpace(Guidance))
+    {
+        <p class="admin-menu-selector__hint">@Guidance</p>
+    }
+    @if (Menus.Count == 0)
+    {
+        <p class="admin-control__empty">No menus are available from this host.</p>
+    }
+    else
+    {
+        <div class="admin-menu-selector__list">
+            @foreach (var menu in Menus)
+            {
+                var inputId = $"{IdPrefix}-menu-{menu.Key}";
+                <label for="@inputId" @key="menu.Key">
+                    <input id="@inputId"
+                           type="checkbox"
+                           checked="@menu.IsSelected"
+                           disabled="@(!CanEdit || !menu.IsEnabled)"
+                           @onchange="args => ToggleAsync(menu, args)" />
+                    <span>@menu.Name</span>
+                </label>
+            }
+        </div>
+    }
+</fieldset>
+
+@code {
+    [Parameter] public string Legend { get; set; } = "Visible menus";
+    [Parameter] public string IdPrefix { get; set; } = "menus";
+    [Parameter] public string? Guidance { get; set; }
+    [Parameter] public IReadOnlyList<AdministrationMenuOption> Menus { get; set; } = Array.Empty<AdministrationMenuOption>();
+    [Parameter] public bool CanEdit { get; set; } = true;
+    [Parameter] public EventCallback<AdministrationMenuToggle> MenuChanged { get; set; }
+
+    private Task ToggleAsync(AdministrationMenuOption menu, ChangeEventArgs args) =>
+        MenuChanged.InvokeAsync(new AdministrationMenuToggle(menu.Key, args.Value is true));
+}

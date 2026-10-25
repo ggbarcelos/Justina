@@ -99,6 +99,47 @@ public sealed class PersistenceFoundationTests
         Assert.Throws<ArgumentException>(() => NewOperation(fingerprint: "legal text"));
     }
 
+    [Fact]
+    public void Resume_only_advances_a_nonterminal_pending_operation_without_a_lease()
+    {
+        var operation = NewOperation();
+        var lease = operation.BeginAttempt(Guid.NewGuid(), Now, TimeSpan.FromMinutes(1));
+        operation.ScheduleRetry(lease, Now.AddSeconds(1), Now.AddMinutes(2), "upstream.timeout");
+        var before = operation.Version;
+
+        Assert.True(operation.RequestRetry(Now.AddSeconds(30)));
+        Assert.Equal(ExternalOperationState.Pending, operation.State);
+        Assert.Equal(Now.AddSeconds(30), operation.NextAttemptAt);
+        Assert.Null(operation.LeaseId);
+        Assert.Equal(before + 1, operation.Version);
+
+        Assert.False(operation.RequestRetry(Now.AddSeconds(31)));
+        Assert.Equal(before + 1, operation.Version);
+    }
+
+    [Fact]
+    public void Resume_cannot_reclaim_processing_unknown_or_terminal_operations()
+    {
+        var processing = NewOperation();
+        processing.BeginAttempt(Guid.NewGuid(), Now, TimeSpan.FromMinutes(1));
+        Assert.Throws<InvalidOperationException>(() => processing.RequestRetry(Now.AddSeconds(1)));
+
+        var unknown = NewOperation();
+        var unknownLease = unknown.BeginAttempt(Guid.NewGuid(), Now, TimeSpan.FromMinutes(1));
+        unknown.ScheduleRetry(unknownLease, Now.AddSeconds(1), Now.AddMinutes(2), "upstream.timeout", outcomeUnknown: true);
+        Assert.Throws<InvalidOperationException>(() => unknown.RequestRetry(Now.AddSeconds(30)));
+
+        var succeeded = NewOperation();
+        var successLease = succeeded.BeginAttempt(Guid.NewGuid(), Now, TimeSpan.FromMinutes(1));
+        succeeded.Complete(successLease, Now.AddSeconds(1));
+        Assert.Throws<InvalidOperationException>(() => succeeded.RequestRetry(Now.AddSeconds(2)));
+
+        var failed = NewOperation();
+        var failedLease = failed.BeginAttempt(Guid.NewGuid(), Now, TimeSpan.FromMinutes(1));
+        failed.Fail(failedLease, Now.AddSeconds(1), "request.invalid");
+        Assert.Throws<InvalidOperationException>(() => failed.RequestRetry(Now.AddSeconds(2)));
+    }
+
     private static ExternalOperation NewOperation(
         Guid? actor = null,
         Guid? resource = null,

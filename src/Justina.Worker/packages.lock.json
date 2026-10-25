@@ -49,6 +49,14 @@
           "Microsoft.AspNetCore.Cryptography.Internal": "11.0.0-rc.2.26504.105"
         }
       },
+      "Microsoft.AspNetCore.WebUtilities": {
+        "type": "Transitive",
+        "resolved": "11.0.0-rc.2.26504.105",
+        "contentHash": "RlaXGDBOhgAh/ywidIdE+MAT9+lcC0imhgcfjFpxpd7KN3jEqF7XTFpMLmtKECKwQdC3kqfKnDOoxWXZCssQrw==",
+        "dependencies": {
+          "Microsoft.Net.Http.Headers": "11.0.0-rc.2.26504.105"
+        }
+      },
       "Microsoft.EntityFrameworkCore.Abstractions": {
         "type": "Transitive",
         "resolved": "11.0.0-rc.2.26504.105",
@@ -238,6 +246,16 @@
           "Microsoft.Extensions.Configuration.Binder": "11.0.0-rc.2.26504.105"
         }
       },
+      "Microsoft.Net.Http.Headers": {
+        "type": "Transitive",
+        "resolved": "11.0.0-rc.2.26504.105",
+        "contentHash": "8/XUQZUUI7AAX0RSeZvz/TqrBwZEJmAi7f1r36C48T6Ye3eJ/p5Vo/HXXIWpvwcqfcJO37GVm5a4aHAU9bx2jA=="
+      },
+      "Microsoft.OpenApi": {
+        "type": "Transitive",
+        "resolved": "3.10.2",
+        "contentHash": "qzg4a3WmgQm28Azaporbnsu+KHA+vq5sgpQQFLiJgB06Rra2S+kzGAU7pzUB8/UIwZJCSCY2JEE/M5e0hQ2K8w=="
+      },
       "MimeKit": {
         "type": "Transitive",
         "resolved": "4.17.0",
@@ -262,6 +280,7 @@
           "Lib.Net.Http.WebPush": "[3.3.1, )",
           "MailKit": "[4.17.0, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[11.0.0-rc.2.26504.105, )",
+          "Microsoft.AspNetCore.OpenApi": "[11.0.0-rc.2.26504.105, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0-rc.2, )"
         }
       },
@@ -291,6 +310,17 @@
         "dependencies": {
           "Microsoft.EntityFrameworkCore.Relational": "11.0.0-rc.2.26504.105",
           "Microsoft.Extensions.Identity.Stores": "11.0.0-rc.2.26504.105"
+        }
+      },
+      "Microsoft.AspNetCore.OpenApi": {
+        "type": "CentralTransitive",
+        "requested": "[11.0.0-rc.2.26504.105, )",
+        "resolved": "11.0.0-rc.2.26504.105",
+        "contentHash": "VjRpS18c8/vEfOGyUHHUhATIbIy9nXByxG897KQ+LYQxRpvyt5wn0GgSQEKKYnJzy2P5OGrFu56GfXXReW/IWA==",
+        "dependencies": {
+          "Microsoft.AspNetCore.WebUtilities": "11.0.0-rc.2.26504.105",
+          "Microsoft.Extensions.Hosting": "11.0.0-rc.2.26504.105",
+          "Microsoft.OpenApi": "[3.10.2, 4.0.0)"
         }
       },
       "Microsoft.EntityFrameworkCore": {

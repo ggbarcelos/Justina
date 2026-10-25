@@ -1,0 +1,66 @@
+.admin-action-list {
+    display: grid;
+    gap: 1.1rem;
+}
+
+.admin-action-list__module h3 {
+    border-bottom: 1px solid var(--admin-line);
+    color: var(--admin-ink);
+    font-size: 0.96rem;
+    font-weight: 700;
+    margin: 0 0 0.55rem;
+    padding-bottom: 0.4rem;
+}
+
+.admin-action-list__resource {
+    border: 0;
+    margin: 0 0 0.7rem;
+    padding: 0;
+}
+
+.admin-action-list__resource legend {
+    color: var(--admin-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.admin-action-list__action {
+    align-items: flex-start;
+    border-radius: 0.3rem;
+    color: var(--admin-ink);
+    cursor: pointer;
+    display: flex;
+    gap: 0.65rem;
+    line-height: 1.35;
+    padding: 0.45rem 0.25rem;
+}
+
+.admin-action-list__action:has(input:disabled) {
+    color: var(--admin-muted);
+    cursor: not-allowed;
+}
+
+.admin-action-list__action input {
+    accent-color: var(--admin-teal);
+    flex: 0 0 auto;
+    height: 1.05rem;
+    margin: 0.12rem 0 0;
+    width: 1.05rem;
+}
+
+.admin-action-list__action input:focus-visible {
+    outline: 3px solid var(--admin-focus);
+    outline-offset: 2px;
+}
+
+.admin-action-list__name,
+.admin-action-list__availability {
+    display: block;
+}
+
+.admin-action-list__availability {
+    color: var(--admin-muted);
+    font-size: 0.78rem;
+    margin-top: 0.12rem;
+}

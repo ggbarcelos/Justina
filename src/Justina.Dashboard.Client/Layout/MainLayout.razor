@@ -1,3 +1,50 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Routing
 
-@Body
+<Justina.Dashboard.Client.Shared.PwaStatus />
+
+@if (IsAccessRoute)
+{
+    @Body
+}
+else if (_isLoading)
+{
+    <main class="session-shell__state" role="status" aria-live="polite">Verificando sua sessão…</main>
+}
+else if (_session is null)
+{
+    <main class="session-shell__state" role="alert">
+        <p>@(_loadError ?? "Não foi possível confirmar sua sessão.")</p>
+        <button class="session-shell__retry" @onclick="LoadSessionAsync">Tentar novamente</button>
+    </main>
+}
+else
+{
+    <a class="session-shell__skip" href="#main-content">Pular para o conteúdo</a>
+    <header class="session-shell__header">
+        <a class="session-shell__brand" href="/" aria-label="Justina — início da área interna">
+            <span class="session-shell__mark" aria-hidden="true">J</span>
+            <span>Justina</span>
+        </a>
+        <div class="session-shell__account">
+            <span class="session-shell__account-name">@(_session.User.Name ?? _session.User.Email)</span>
+            <span class="session-shell__account-label">Equipe interna</span>
+        </div>
+        <button class="session-shell__logout" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">
+            @(_isLoggingOut ? "Saindo…" : "Sair")
+        </button>
+    </header>
+    @if (!string.IsNullOrWhiteSpace(_logoutError))
+    {
+        <p role="alert" aria-live="assertive" class="session-shell__logout-error">@_logoutError</p>
+    }
+    <nav class="session-shell__nav" aria-label="Navegação principal">
+        @foreach (var item in NavigationItems)
+        {
+            <NavLink class="session-shell__link" href="@item.Path" Match="@item.Match">@item.Label</NavLink>
+        }
+    </nav>
+    <main id="main-content" class="session-shell__content">
+        @Body
+    </main>
+}

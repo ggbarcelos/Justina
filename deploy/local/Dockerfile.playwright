@@ -1,0 +1,8 @@
+FROM mcr.microsoft.com/playwright:v1.62.0-noble
+
+WORKDIR /opt/justina-playwright
+RUN npm init -y && npm install --save-exact playwright@1.62.0
+
+COPY start-playwright.cjs ./start-playwright.cjs
+
+CMD ["node", "start-playwright.cjs"]

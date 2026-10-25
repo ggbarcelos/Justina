@@ -1,16 +1,86 @@
+using Justina.Api.Features.Access;
+using Justina.Api.Features.Documents;
+using Justina.Api.Features.Minutes;
+using Justina.Api.Features.PreContracts;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace Justina.Worker;
 
-public class Worker(ILogger<Worker> logger) : BackgroundService
+public class Worker(IServiceScopeFactory scopeFactory, ILogger<Worker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
-            if (logger.IsEnabled(LogLevel.Information))
+            try
             {
-                logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var handler = scope.ServiceProvider.GetRequiredService<DeliverIdentityMessageHandler>();
+                await handler.ProcessPendingAsync(stoppingToken).ConfigureAwait(false);
             }
-            await Task.Delay(1000, stoppingToken);
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception)
+            {
+                logger.LogError(
+                    "Identity message worker iteration failed with category {FailureCategory}.",
+                    "identity_message.worker_failure");
+            }
+
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var documentCleanupHandler = scope.ServiceProvider.GetRequiredService<DocumentObjectCleanupHandler>();
+                await documentCleanupHandler.ProcessPendingAsync(stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception)
+            {
+                // Keep the operational category useful without logging arbitrary exception text.
+                logger.LogError(
+                    "Document cleanup worker iteration failed with category {FailureCategory}.",
+                    "document_cleanup.worker_failure");
+            }
+
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var minutesHandler = scope.ServiceProvider.GetRequiredService<GenerateMinutesHandler>();
+                await minutesHandler.ProcessPendingAsync(stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception)
+            {
+                logger.LogError(
+                    "Minutes generation worker iteration failed with category {FailureCategory}.",
+                    "minutes_generation.worker_failure");
+            }
+
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var preContractHandler = scope.ServiceProvider.GetRequiredService<GeneratePreContractHandler>();
+                await preContractHandler.ProcessPendingAsync(stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception)
+            {
+                logger.LogError(
+                    "Pre-contract generation worker iteration failed with category {FailureCategory}.",
+                    "precontract_generation.worker_failure");
+            }
         }
     }
 }

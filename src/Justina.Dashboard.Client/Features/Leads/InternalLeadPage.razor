@@ -1,0 +1,185 @@
+@page "/leads/internal"
+@namespace Justina.Dashboard.Client.Features.Leads
+
+<PageTitle>Novo atendimento interno — Justina</PageTitle>
+
+<main class="lead-page lead-page--registration">
+    <header class="lead-page__header">
+        <div>
+            <p class="lead-page__eyebrow">Operação interna · novo registro</p>
+            <h1 id="internal-lead-title">Registrar atendimento</h1>
+            <p>Registre o contato em nome do parceiro. A autoria fica vinculada à sessão interna.</p>
+        </div>
+        <nav class="lead-page__links" aria-label="Navegação de atendimentos">
+            <a href="/attendances">Abrir fila</a>
+        </nav>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_pageMessage))
+    {
+        <div class="lead-notice lead-notice--success" role="status" aria-live="polite">@_pageMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_pageError))
+    {
+        <div class="lead-notice lead-notice--error" role="alert" aria-live="assertive">
+            <p>@_pageError</p>
+            @if (_serverErrors.Count > 0)
+            {
+                <ul>
+                    @foreach (var error in _serverErrors)
+                    {
+                        <li @key="error">@error</li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+
+    @if (_attendanceId is Guid attendanceId)
+    {
+        <section class="lead-registration-result" aria-labelledby="registration-result-title">
+            <div>
+                <p class="lead-page__eyebrow">Registro criado</p>
+                <h2 id="registration-result-title">Atendimento @attendanceId</h2>
+                <p>Status: <strong>@_createdLead?.Status</strong> · etapa: <strong>@_createdLead?.Stage</strong></p>
+            </div>
+            <a class="lead-button lead-button--secondary" href="/attendances/@attendanceId">Abrir atendimento</a>
+        </section>
+    }
+
+    @if (_attendanceId is null)
+    {
+        <form class="lead-form" @onsubmit="RegisterAsync" @onsubmit:preventDefault>
+            <section class="lead-section" aria-labelledby="lead-partner-title">
+                <div class="lead-section__heading">
+                    <div>
+                        <p class="lead-page__eyebrow">Vínculo obrigatório</p>
+                        <h2 id="lead-partner-title">Parceiro responsável</h2>
+                        <p>Escolha um parceiro ativo retornado pelo servidor ou informe o ID usado no cadastro interno.</p>
+                    </div>
+                </div>
+
+                @if (_partnersLoading)
+                {
+                    <p class="lead-inline-state" role="status" aria-live="polite">Carregando parceiros ativos…</p>
+                }
+                else if (_partners is { Count: > 0 })
+                {
+                    <div class="lead-field">
+                        <label for="lead-partner">Parceiro</label>
+                        <select id="lead-partner" value="@_selectedPartnerId" @onchange="SetSelectedPartner" disabled="@_isSubmitting">
+                            <option value="">Selecione um parceiro ativo</option>
+                            @foreach (var partner in _partners)
+                            {
+                                <option value="@partner.Id">@partner.Name · @partner.Id</option>
+                            }
+                        </select>
+                        <small>Se o parceiro não aparecer, informe o identificador abaixo. O servidor valida o vínculo e o escopo.</small>
+                    </div>
+                    <div class="lead-field lead-field--partner-id">
+                        <label for="lead-partner-id">ID do parceiro (opcional quando selecionado)</label>
+                        <input id="lead-partner-id"
+                               value="@_partnerIdInput"
+                               @oninput="SetPartnerId"
+                               inputmode="text"
+                               autocomplete="off"
+                               aria-describedby="partner-id-help"
+                               disabled="@_isSubmitting" />
+                        <small id="partner-id-help">Identificador opaco em formato GUID. O cadastro só é concluído se o servidor aceitar o parceiro.</small>
+                    </div>
+                }
+                else
+                {
+                    <div class="lead-field">
+                        <label for="lead-partner-id">ID do parceiro</label>
+                        <input id="lead-partner-id"
+                               @bind="_partnerIdInput"
+                               @bind:event="oninput"
+                               inputmode="text"
+                               autocomplete="off"
+                               aria-describedby="partner-id-help partner-load-message"
+                               disabled="@_isSubmitting" />
+                        <small id="partner-id-help">Identificador opaco em formato GUID. O cadastro só é concluído se o servidor aceitar o parceiro.</small>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_partnerLoadMessage))
+                    {
+                        <p id="partner-load-message" class="lead-inline-state" role="status">@_partnerLoadMessage</p>
+                    }
+                    <button class="lead-text-button" type="button" @onclick="LoadPartnersAsync" disabled="@_partnersLoading">Tentar carregar parceiros ativos</button>
+                }
+            </section>
+
+            <section class="lead-section" aria-labelledby="lead-contact-title">
+                <div class="lead-section__heading">
+                    <div>
+                        <p class="lead-page__eyebrow">Dados recebidos</p>
+                        <h2 id="lead-contact-title">Contato e motivo</h2>
+                    </div>
+                </div>
+                <div class="lead-field-grid">
+                    <div class="lead-field">
+                        <label for="lead-name">Nome</label>
+                        <input id="lead-name" @bind="_name" @bind:event="oninput" autocomplete="name" maxlength="256" required disabled="@_isSubmitting" />
+                    </div>
+                    <div class="lead-field">
+                        <label for="lead-contact">Telefone ou outro contato</label>
+                        <input id="lead-contact" @bind="_contact" @bind:event="oninput" autocomplete="tel" maxlength="256" required disabled="@_isSubmitting" />
+                    </div>
+                    <div class="lead-field">
+                        <label for="lead-email">E-mail de contato</label>
+                        <input id="lead-email" type="email" @bind="_email" @bind:event="oninput" autocomplete="email" maxlength="320" required disabled="@_isSubmitting" />
+                    </div>
+                    <div class="lead-field lead-field--wide">
+                        <label for="lead-reason">Motivo do contato</label>
+                        <textarea id="lead-reason" @bind="_reason" @bind:event="oninput" rows="5" maxlength="4000" required disabled="@_isSubmitting"></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <section class="lead-section" aria-labelledby="lead-document-title">
+                <div class="lead-section__heading">
+                    <div>
+                        <p class="lead-page__eyebrow">Documento inicial · opcional</p>
+                        <h2 id="lead-document-title">Anexar PDF</h2>
+                        <p>O arquivo é enviado ao armazenamento privado após a confirmação do atendimento.</p>
+                    </div>
+                </div>
+                <div class="lead-field">
+                    <label for="lead-initial-pdf">Arquivo PDF inicial</label>
+                    <InputFile id="lead-initial-pdf" OnChange="SelectPdf" accept="application/pdf,.pdf" disabled="@_isSubmitting" aria-describedby="lead-pdf-help" />
+                    <small id="lead-pdf-help">O servidor valida o tipo, o conteúdo e o limite configurado para o arquivo.</small>
+                </div>
+                @if (_initialPdf is not null)
+                {
+                    <p class="lead-file-selection" role="status">Selecionado: @_initialPdf.Name (@FormatFileSize(_initialPdf.Size)).</p>
+                }
+            </section>
+
+            <div class="lead-form__actions">
+                <button class="lead-button lead-button--primary" type="submit" disabled="@_isSubmitting">
+                    @(_isSubmitting ? "Registrando atendimento…" : "Registrar atendimento")
+                </button>
+                <span>Parceiro e autoria são validados e persistidos pelo servidor.</span>
+            </div>
+        </form>
+    }
+    else if (_initialPdf is not null && !_pdfUploaded)
+    {
+        <section class="lead-section lead-upload-retry" aria-labelledby="upload-retry-title">
+            <h2 id="upload-retry-title">PDF inicial ainda não confirmado</h2>
+            <p>@(_uploadError ?? "O atendimento foi criado. Envie o arquivo para vinculá-lo a este registro.")</p>
+            <button class="lead-button lead-button--primary" type="button" @onclick="UploadPdfAsync" disabled="@_isUploading">
+                @(_isUploading ? "Enviando PDF…" : "Tentar enviar PDF novamente")
+            </button>
+            @if (_canReplacePdf)
+            {
+                <div class="lead-field">
+                    <label for="lead-replacement-pdf">Escolher outro PDF</label>
+                    <InputFile id="lead-replacement-pdf" OnChange="SelectPdf" accept="application/pdf,.pdf" disabled="@_isUploading" />
+                    <small>O arquivo anterior foi recusado. Selecione um PDF válido para iniciar um novo envio.</small>
+                </div>
+            }
+        </section>
+    }
+</main>

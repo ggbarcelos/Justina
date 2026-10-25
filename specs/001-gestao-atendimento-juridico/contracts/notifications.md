@@ -25,6 +25,8 @@ Não aceitar userId, partnerId ou origem arbitrária no corpo como autorização
 
 Material nativo PushManager e cookie HttpOnly são administrados pelo navegador. O aplicativo não copia endpoint, auth, chave privada, token ou credencial para IndexedDB, localStorage, Cache API ou resumos opcionais de FR-047. No servidor, endpoint/auth são capacidades de envio cifradas, com logs sanitizados e acesso restrito.
 
+A configuração VAPID usa os mesmos caminhos lógicos por área: `Notifications:Push:Internal:Vapid:KeyId`, `Notifications:Push:Internal:Vapid:PublicKey`, `Notifications:Push:Internal:Vapid:PrivateKey` e `Notifications:Push:Internal:Vapid:Subject`; na origem parceira, substituir `Internal` por `Partner`. As origens têm pares independentes. `PublicKey` contém a chave P-256 não comprimida em base64url sem padding; `PrivateKey` contém o escalar P-256 de 32 bytes no mesmo formato e permanece somente em secret/configuração do servidor. `KeyId` identifica a versão ativa e permanece estável enquanto ela estiver ativa; muda na rotação. `Subject` é URI de contato VAPID com esquema `mailto:`. A configuração pública retorna `publicKey`, `vapidKeyId` e `available`, nunca `PrivateKey`.
+
 ## Envio, recebimento e clique
 
 Intenção única por evento/destinatário/inscrição/canal, referenciada pela outbox durável. O adaptador WebPushAdapter encapsula Lib.Net.Http.WebPush/HttpClient; VAPID privado vem de secrets e a versão da biblioteca é fixada/auditada no build. Desabilitar AutoRetryAfter para evitar retry oculto/dobrado; o worker controla limites, atraso, jitter e próxima tentativa persistidos. TTL inicial de transporte: 1 h configurável; expiração do aviso não exclui pendência de negócio.
@@ -46,6 +48,10 @@ Mensagens privadas Teams de usuários internos seguem preferências e reautoriza
 ## Saída de rede e SSRF
 
 Endpoint de inscrição é entrada não confiável usada em requisição de saída: exigir URL HTTPS absoluta/443, sem userinfo/fragmento, tamanhos/chaves válidos e hostname em allowlist versionada dos provedores suportados. Sem wildcard genérico ou redirects. Validar A/AAAA e conectar somente a IP público aprovado no próprio transporte/proxy de saída, sem nova resolução não verificada entre validação e conexão, preservando hostname/SNI e TLS. Bloquear loopback, redes privadas, link-local e metadata também após resolução. Rate limit de inscrição/envio e logs sem endpoint/auth/chaves ou exceções brutas.
+
+A allowlist atual é a versão 1 e aceita somente estes hostnames exatos: `fcm.googleapis.com`, `push.services.mozilla.com`, `updates.push.services.mozilla.com` e `web.push.apple.com`. Não aceitar outros subdomínios, IPs literais ou provedores por inferência de sufixo; adicionar um provedor exige revisão e incremento da versão. Resolver A/AAAA uma vez por tentativa, rejeitar o conjunto inteiro se qualquer resposta não for pública e abrir a conexão TCP somente para um endereço aprovado. O handler não usa proxy nem segue redirects; TLS continua validando certificado e hostname com SNI do endpoint.
+
+Limites de entrada do transporte: URL até 4.096 caracteres, `p256dh` até 128 caracteres base64url representando uma chave P-256 não comprimida válida, `auth` até 64 caracteres base64url representando 16 bytes, payload até 4.096 bytes UTF-8, chave VAPID até 128 caracteres e `Subject` até 256 caracteres. A biblioteca `Lib.Net.Http.WebPush` fica em versão fixada e `AutoRetryAfter=false`; retry é persistido pelo worker. A classificação do adaptador é `201 → accepted`, `404/410 → subscription gone`, `429 → rate limited` com `Retry-After` limitado a 24 h, `timeout/5xx → unknown` para retry persistente e demais status não aceitos → `failed`. Respostas de erro, endpoint, chaves e payload não entram em diagnósticos.
 
 ## Matriz e provas
 

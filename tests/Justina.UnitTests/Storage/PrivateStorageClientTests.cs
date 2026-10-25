@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using Justina.Api.Infrastructure.Storage;
 
 namespace Justina.UnitTests.Storage;
@@ -82,17 +83,24 @@ public sealed class PrivateStorageClientTests
     {
         HttpMethod? method = null;
         Uri? requestUri = null;
-        var client = CreateClient((request, _) =>
+        string? body = null;
+        var client = CreateClient(async (request, cancellationToken) =>
         {
             method = request.Method;
             requestUri = request.RequestUri;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
 
         await client.DeleteAsync("attendance-1/document-1.pdf", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpMethod.Delete, method);
-        Assert.Equal("object/justina-documents-test/attendance-1/document-1.pdf", EscapedPath(requestUri!));
+        Assert.Equal("object/justina-documents-test", EscapedPath(requestUri!));
+        using var payload = JsonDocument.Parse(body!);
+        Assert.Equal(new[] { "prefixes" }, payload.RootElement.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(
+            new[] { "attendance-1/document-1.pdf" },
+            payload.RootElement.GetProperty("prefixes").EnumerateArray().Select(prefix => prefix.GetString()));
     }
 
     [Theory]

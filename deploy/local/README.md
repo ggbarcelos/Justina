@@ -13,6 +13,8 @@ sh deploy/local/prepare-env.sh test
 
 The helper writes `.env.dev` or `.env.test` with mode `0600`, plus a local TLS certificate and a password-protected Data Protection certificate under `deploy/local/secrets/`. Those paths are ignored by Git and Docker build contexts. The bootstrap administrator password is generated into the ignored environment file. The example files contain no usable credentials.
 
+The host loads its identity defaults from the `IDENTITY_*` values in the environment file: sessions last 8 hours, internal password login locks after 5 failed attempts for 5 minutes, account invitations last 24 hours, and password reset tokens last 1 hour. These values can be adjusted per environment. The API and worker use the same persistent key-ring volume and certificate; cookie authentication schemes and identity-message envelopes use separate Data Protection purposes.
+
 ## Start and stop
 
 Run from the repository root. The default profile starts only supporting infrastructure and provisions the private bucket. App services use `application`; the migration job runs before API/worker in that profile and is also available explicitly through `setup`. The bootstrap job remains in `setup` until T103 implements its command mode.
@@ -34,11 +36,38 @@ Open the PWAs at `https://dashboard.localhost:8443/` and `https://partner.localh
 
 Both PWAs use the same-origin `/api` path, while their distinct host names retain separate browser origins. Nginx accepts only the two configured names, overwrites forwarded host/protocol/address headers, and sends `/api` to the API. The template is mounted at `/etc/nginx/templates/default.conf.template`; the Nginx entrypoint substitutes only the three `JUSTINA_*` deployment variables. Forwarded authorities include the external HTTPS port, so dev and test origins remain distinct. API replies and proxy errors under `/api` use `no-store`; API request/response buffering is disabled. The access-log format omits query strings and Referer headers.
 
-The API accepts only the explicit proxy IP on a dedicated `proxy-api` network. Development uses `172.30.10.0/29` with proxy `172.30.10.2`; test uses `172.30.11.0/29` with proxy `172.30.11.2`. `PROXY_NETWORK_SUBNET` and `TRUSTED_PROXY_IP` can be changed together if these ranges conflict with existing networks. Add these nonsecret entries from the matching example when reusing an older generated environment file. The API is not connected to the PWA `edge` network, and no API port is published. Do not enable `ASPNETCORE_FORWARDEDHEADERS_ENABLED` or trust an entire private network.
+The API and proxy have fixed, distinct addresses on a dedicated `proxy-api` network; the API trusts only the proxy address. Development uses `172.30.10.0/29` with proxy `172.30.10.2` and API `172.30.10.3`; test uses `172.30.11.0/29` with proxy `172.30.11.2` and API `172.30.11.3`. `PROXY_NETWORK_SUBNET`, `TRUSTED_PROXY_IP`, and `API_PROXY_NETWORK_IP` can be changed together if these ranges conflict with existing networks. Add these nonsecret entries from the matching example when reusing an older generated environment file. The API is not connected to the PWA `edge` network, and no API port is published. Do not enable `ASPNETCORE_FORWARDEDHEADERS_ENABLED` or trust an entire private network.
 
 `TrustedProxy:DashboardOrigin`, `TrustedProxy:PartnerOrigin` and `TrustedProxy:KnownProxies` are mandatory for the HTTP host; migration mode does not need them. The boundary accepts one forwarded hop, requires HTTPS, validates the original and forwarded authorities against configuration, and rejects a supplied browser Origin from another public/environment. `HttpContext.GetPublicRequestContext()` exposes the server-selected audience, origin and session-cookie name for T008/T098. A cookie or `X-Justina-Audience`/`X-Justina-Origin` input cannot select the audience. Session validation and CSRF remain separate gates. OpenAPI is available only in Development at `/api/openapi/v1.json` through the same boundary.
 
 PostgreSQL and Mailpit ports bind to loopback only. The API and worker can reach the app database, Storage, Mailpit, and outbound network; the app database, Storage stack, Mailpit, and proxy-facing network are otherwise isolated. API and worker replicas alone mount the project's persistent Data Protection key volume and the certificate used to encrypt its contents.
+
+## Run the local test suites
+
+Prepare `.env.test`, start Docker Engine, then run from the repository root:
+
+```sh
+bash deploy/local/test.sh
+```
+
+The runner uses the fixed `justina-test` Compose project. It builds and starts the API, worker, dashboard, partner PWA, and HTTPS proxy with a dedicated PostgreSQL database, local Supabase Storage, and Mailpit. It runs the unit, API integration, and reference-host xUnit projects, then the browser project against the published PWA containers through Playwright. The test project and its named volumes are removed on exit; development project volumes are outside this cleanup scope.
+
+A failing test suite does not prevent the remaining xUnit projects or browser suite from running. The runner preserves the first failing exit code and still cleans up the test stack. Startup and published-asset failures stop execution because the remaining checks require those services. A cleanup failure produces a nonzero exit when the suites passed.
+
+### Docker disk I/O errors
+
+Check free space on the host as well as inside the VM when Docker reports an I/O error reading image blobs or writing `containerd/meta.db`. A sparse VM disk can have free space inside Linux while the macOS data volume is full. Reclaim reconstructible caches, stop active workloads, and restart Colima with `colima stop` followed by `colima start`; its existing disks and volumes are preserved. If the guest kernel recommends a filesystem check, stop Docker/containerd and unmount every bind mount of the data disk before checking it. Run that recovery only against the disk identified by `lsblk`, and restore its mounts before starting the services.
+
+After recovery, verify image reads and a normal test run. `docker image prune` removes only dangling images; it can reclaim intermediate build images without deleting named images or volumes. `colima ssh -- sudo fstrim -av` returns unused disk blocks to the host. Check host free space again before rebuilding. The test runner does not perform global cache cleanup or VM resets automatically.
+
+Graph sandbox and physical push profiles are opt-in:
+
+```sh
+bash deploy/local/test.sh --graph-sandbox
+bash deploy/local/test.sh --physical-push
+```
+
+The normal xUnit run receives deterministic Graph and push mode settings. Each run prints the status of both external gates; a gate that was not requested is reported as `NOT RUN — UNVERIFIED`. Before an opt-in gate starts, the runner verifies that test source consumes its mode variable; otherwise it exits early and reports the gate as unverified. Neither external gate currently has a test consumer, so both remain unverified. Their Compose profiles use separate networks and explicitly enable outbound networking when a consumer is added.
 
 ## Components and provenance
 

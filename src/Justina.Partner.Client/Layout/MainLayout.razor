@@ -1,3 +1,51 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Routing
 
-@Body
+<Justina.Partner.Client.Shared.PwaStatus />
+
+@if (IsAccessRoute)
+{
+    @Body
+}
+else if (_isLoading)
+{
+    <main class="partner-session__state" role="status" aria-live="polite">Verificando sua sessão…</main>
+}
+else if (_session is null)
+{
+    <main class="partner-session__state" role="alert">
+        <p>@(_loadError ?? "Não foi possível confirmar sua sessão.")</p>
+        <button class="partner-session__retry" @onclick="LoadSessionAsync">Tentar novamente</button>
+    </main>
+}
+else
+{
+    <a class="partner-session__skip" href="#main-content">Pular para o conteúdo</a>
+    <header class="partner-session__header">
+        <a class="partner-session__brand" href="/" aria-label="Justina — início da área parceira">
+            <span class="partner-session__mark" aria-hidden="true">J</span>
+            <span>Justina</span>
+        </a>
+        <div class="partner-session__account">
+            <span class="partner-session__account-name">@(_session.User.Name ?? _session.User.Email)</span>
+            <span class="partner-session__account-label">Área parceira</span>
+        </div>
+        <button class="partner-session__logout" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">
+            @(_isLoggingOut ? "Saindo…" : "Sair")
+        </button>
+    </header>
+    @if (!string.IsNullOrWhiteSpace(_logoutError))
+    {
+        <p role="alert" aria-live="assertive" class="partner-session__logout-error">@_logoutError</p>
+    }
+    <nav class="partner-session__nav" aria-label="Navegação principal">
+        <NavLink class="partner-session__link" href="/" Match="NavLinkMatch.All">Início</NavLink>
+        @foreach (var item in NavigationItems)
+        {
+            <NavLink class="partner-session__link" href="@item.Path" Match="NavLinkMatch.Prefix">@item.Label</NavLink>
+        }
+    </nav>
+    <main id="main-content" class="partner-session__content">
+        @Body
+    </main>
+}

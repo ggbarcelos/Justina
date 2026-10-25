@@ -1,0 +1,62 @@
+<section class="admin-action-list" aria-label="@AriaLabel">
+    @if (Actions.Count == 0)
+    {
+        <p class="admin-control__empty">No actions are available for this scope.</p>
+    }
+    else
+    {
+        @foreach (var module in Actions
+            .GroupBy(action => new { action.Grant.ModuleKey, action.ModuleName })
+            .OrderBy(group => group.Key.ModuleName, StringComparer.OrdinalIgnoreCase))
+        {
+            <section class="admin-action-list__module" @key="module.Key.ModuleKey">
+                <h3>@module.Key.ModuleName</h3>
+                @foreach (var resource in module
+                    .GroupBy(action => new { action.Grant.ResourceKey, action.ResourceName })
+                    .OrderBy(group => group.Key.ResourceName, StringComparer.OrdinalIgnoreCase))
+                {
+                    <fieldset class="admin-action-list__resource" @key="resource.Key.ResourceKey">
+                        <legend>@resource.Key.ResourceName</legend>
+                        @foreach (var action in resource.OrderBy(item => item.ActionName, StringComparer.OrdinalIgnoreCase))
+                        {
+                            var inputId = BuildInputId(action.Grant, IdPrefix);
+                            var helpId = $"{inputId}-availability";
+                            <label class="admin-action-list__action" for="@inputId" @key="inputId">
+                                <input id="@inputId"
+                                       type="checkbox"
+                                       checked="@action.IsSelected"
+                                       disabled="@(!CanEdit || !action.IsSelectable)"
+                                       aria-describedby="@(!action.IsSelectable ? helpId : null)"
+                                       @onchange="args => ToggleAsync(action, args)" />
+                                <span>
+                                    <span class="admin-action-list__name">@action.ActionName</span>
+                                    @if (!action.IsSelectable)
+                                    {
+                                        <span class="admin-action-list__availability" id="@helpId">@(action.AvailabilityHint ?? "Unavailable from the current host.")</span>
+                                    }
+                                </span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+            </section>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public string AriaLabel { get; set; } = "Available actions";
+    [Parameter] public string IdPrefix { get; set; } = "actions";
+    [Parameter] public IReadOnlyList<AdministrationActionOption> Actions { get; set; } = Array.Empty<AdministrationActionOption>();
+    [Parameter] public bool CanEdit { get; set; } = true;
+    [Parameter] public EventCallback<AdministrationPermissionToggle> ActionChanged { get; set; }
+
+    private Task ToggleAsync(AdministrationActionOption action, ChangeEventArgs args) =>
+        ActionChanged.InvokeAsync(new AdministrationPermissionToggle(action.Grant, args.Value is true));
+
+    private static string BuildInputId(AdministrationGrant grant, string idPrefix)
+    {
+        var source = $"{idPrefix}-{grant.ModuleKey}-{grant.ResourceKey}-{grant.ActionKey}";
+        return "grant-" + string.Concat(source.Select(character => char.IsLetterOrDigit(character) ? character : '-'));
+    }
+}

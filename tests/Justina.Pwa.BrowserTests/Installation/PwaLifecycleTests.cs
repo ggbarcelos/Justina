@@ -25,7 +25,7 @@ public sealed class PwaLifecycleTests
             RequiredSetting("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT"),
             new BrowserTypeConnectOptions { Timeout = 45_000 });
         await using var context = await browser.NewContextAsync(
-            new BrowserNewContextOptions { IgnoreHTTPSErrors = true });
+            new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
         var page = await context.NewPageAsync();
 
         var shell = await page.GotoAsync(
@@ -155,7 +155,7 @@ public sealed class PwaLifecycleTests
             RequiredSetting("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT"),
             new BrowserTypeConnectOptions { Timeout = 45_000 });
         await using var context = await browser.NewContextAsync(
-            new BrowserNewContextOptions { IgnoreHTTPSErrors = true });
+            new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
         var page = await context.NewPageAsync();
 
         var shell = await page.GotoAsync(
@@ -257,7 +257,7 @@ public sealed class PwaLifecycleTests
             RequiredSetting("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT"),
             new BrowserTypeConnectOptions { Timeout = 45_000 });
         await using var context = await browser.NewContextAsync(
-            new BrowserNewContextOptions { IgnoreHTTPSErrors = true });
+            new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
 
         var serveUpdatedManifest = false;
         var updatedManifestServed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -436,7 +436,7 @@ public sealed class PwaLifecycleTests
             RequiredSetting("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT"),
             new BrowserTypeConnectOptions { Timeout = 45_000 });
         await using var context = await browser.NewContextAsync(
-            new BrowserNewContextOptions { IgnoreHTTPSErrors = true });
+            new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
         var page = await context.NewPageAsync();
 
         var response = await page.GotoAsync(

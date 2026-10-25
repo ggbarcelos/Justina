@@ -1,0 +1,72 @@
+@page "/notifications/preferences"
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<PageTitle>Notificações — Justina</PageTitle>
+
+<section class="partner-notification-preferences" aria-labelledby="partner-notifications-title">
+    <header class="partner-notification-preferences__header">
+        <p class="partner-notification-preferences__eyebrow">Área parceira · Preferências</p>
+        <h1 id="partner-notifications-title">Notificações</h1>
+        <p>Ative notificações neste navegador e escolha quais avisos push deseja receber. Esta opção é independente dos resumos offline.</p>
+    </header>
+
+    @if (_loading)
+    {
+        <p class="partner-notification-preferences__state" role="status" aria-live="polite">Consultando suas preferências…</p>
+    }
+    else
+    {
+        <section class="partner-notification-preferences__panel" aria-labelledby="partner-notifications-device-title">
+            <h2 id="partner-notifications-device-title">Neste navegador</h2>
+            <p class="partner-notification-preferences__message" role="status" aria-live="polite">@_state.Message</p>
+            <div class="partner-notification-preferences__actions">
+                <button type="button" @onclick="ActivateAsync" disabled="@(!_state.CanActivate || _busy)">
+                    Ativar notificações neste dispositivo
+                </button>
+                <button type="button" class="partner-notification-preferences__secondary" @onclick="DeactivateAsync" disabled="@(!_state.CanDeactivate || _busy)">
+                    Desativar notificações push desta conta
+                </button>
+                <button type="button" class="partner-notification-preferences__secondary" @onclick="RefreshAsync" disabled="@_busy">
+                    Atualizar estado
+                </button>
+            </div>
+            @if (_state.Permission == "denied")
+            {
+                <p class="partner-notification-preferences__help">A permissão precisa ser alterada nas configurações do navegador. A área parceira continua disponível sem notificações.</p>
+            }
+            @if (!_state.Supported)
+            {
+                <p class="partner-notification-preferences__help">Use um navegador compatível. Em dispositivos Apple, abra a PWA instalada na Tela de Início quando aplicável.</p>
+            }
+        </section>
+
+        <section class="partner-notification-preferences__panel" aria-labelledby="partner-notifications-options-title">
+            <h2 id="partner-notifications-options-title">Avisos push</h2>
+            @if (_state.Preferences.Count == 0)
+            {
+                <p class="partner-notification-preferences__help">Não há tipos de aviso configurados para sua conta neste momento.</p>
+            }
+            else
+            {
+                <ul class="partner-notification-preferences__list">
+                    @foreach (var preference in _state.Preferences)
+                    {
+                        <li @key="preference.EventType">
+                            <label>
+                                <input type="checkbox" checked="@preference.IsEnabled" disabled="@_busy"
+                                       @onchange="args => UpdatePreferenceAsync(preference, args.Value is true)" />
+                                <span>@EventLabel(preference.EventType)</span>
+                            </label>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <p class="partner-notification-preferences__error" role="alert">@_error</p>
+    }
+</section>
