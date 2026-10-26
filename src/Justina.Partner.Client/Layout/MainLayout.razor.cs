@@ -111,6 +111,11 @@ public partial class MainLayout : LayoutComponentBase
             }
 
             _session = session;
+            // Rendering the authenticated shell must not wait for optional push setup.
+            // Push reconciliation can make several network requests and should not
+            // leave a successfully authenticated partner on the loading screen.
+            _isLoading = false;
+            await InvokeAsync(StateHasChanged);
             await InitializePushSessionAsync(session.User.Id);
             if (announceLoginTransition)
             {
