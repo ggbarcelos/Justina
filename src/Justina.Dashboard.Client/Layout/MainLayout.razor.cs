@@ -108,11 +108,13 @@ public partial class MainLayout : LayoutComponentBase
             }
 
             _session = session;
-            await SetPushSessionAsync(session.User.Id);
+            // Push preferences are optional and may require several network requests.
+            // Do not hold the whole dashboard behind that background refresh.
+            _ = SetPushSessionAsync(session.User.Id);
             if (announceLoginTransition)
             {
                 _announceSessionChangeAfterLogin = false;
-                await PublishSessionChangeAsync("session-changed");
+                _ = PublishSessionChangeAsync("session-changed");
             }
 
             return session;
