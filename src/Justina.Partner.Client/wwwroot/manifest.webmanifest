@@ -11,9 +11,15 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "images/brand/icone-justina.png",
-      "type": "image/png",
-      "sizes": "1254x1254",
+      "src": "images/brand/icon-192.svg",
+      "type": "image/svg+xml",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "images/brand/icon-512.svg",
+      "type": "image/svg+xml",
+      "sizes": "512x512",
       "purpose": "any"
     }
   ]
