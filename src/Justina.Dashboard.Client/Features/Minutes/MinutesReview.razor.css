@@ -1,23 +1,23 @@
 .minutes-review {
-    --minutes-paper: #f3f5f7;
+    --minutes-paper: var(--justina-canvas);
     --minutes-surface: #ffffff;
-    --minutes-ink: #17212b;
-    --minutes-brand: #123c5a;
-    --minutes-muted: #52616b;
-    --minutes-teal: #087e8b;
-    --minutes-line: #d8e0e4;
-    --minutes-focus: #b7791f;
+    --minutes-ink: var(--justina-ink);
+    --minutes-brand: var(--justina-green);
+    --minutes-muted: var(--justina-muted);
+    --minutes-teal: var(--justina-green);
+    --minutes-line: var(--justina-line);
+    --minutes-focus: var(--justina-gold-dark);
     --minutes-danger: #a33024;
     --minutes-danger-wash: #fff5f3;
     --minutes-danger-line: #e7bdb8;
-    --minutes-success: #056a75;
-    --minutes-success-wash: #e8f4f3;
+    --minutes-success: #005b49;
+    --minutes-success-wash: #eaf3ec;
     --minutes-warning: #75510a;
     --minutes-warning-wash: #fff8e9;
     --minutes-warning-line: #e5c988;
     background: var(--minutes-paper);
     color: var(--minutes-ink);
-    font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--justina-font);
     line-height: 1.5;
     margin: 0 auto;
     max-width: 78rem;
@@ -246,8 +246,8 @@
 
 .minutes-field__control input:disabled,
 .minutes-field__control textarea:disabled {
-    background: #f3f5f7;
-    color: #52616b;
+    background: var(--justina-canvas);
+    color: var(--justina-muted);
 }
 
 .minutes-field__rail {
@@ -363,8 +363,8 @@
 
 .minutes-button--primary:hover:not(:disabled),
 .pre-contract-button--primary:hover:not(:disabled) {
-    background: #056a75;
-    border-color: #056a75;
+    background: #005b49;
+    border-color: #005b49;
 }
 
 .minutes-button--secondary,
@@ -378,7 +378,7 @@
 .minutes-button--secondary:hover:not(:disabled),
 .minutes-button--quiet:hover:not(:disabled),
 .pre-contract-button--secondary:hover:not(:disabled) {
-    background: #f7f9fa;
+    background: #f5f8f5;
     border-color: #9eacb3;
 }
 

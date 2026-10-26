@@ -14,9 +14,11 @@ public partial class MainLayout : LayoutComponentBase
     private static readonly NavigationItem[] InternalNavigationItems =
     [
         new("Início", "/", NavLinkMatch.All),
-        new("Notificações", "/notifications/preferences", NavLinkMatch.All),
+        new("Atendimentos", "/attendances", NavLinkMatch.Prefix),
+        new("Novo atendimento", "/leads/internal", NavLinkMatch.All),
         new("Parceiros e acessos", "/administration", NavLinkMatch.All),
-        new("Modelos", "/administration/templates", NavLinkMatch.All)
+        new("Modelos", "/administration/templates", NavLinkMatch.All),
+        new("Notificações", "/notifications/preferences", NavLinkMatch.All)
     ];
 
     [Inject] private HttpClient Http { get; set; } = null!;

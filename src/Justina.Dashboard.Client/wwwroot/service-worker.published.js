@@ -17,7 +17,10 @@ const shellAssetPaths = new Set([
     'icon-512.png',
     'favicon.ico',
     'css/app.css',
-    'Justina.Dashboard.Client.styles.css'
+    'Justina.Dashboard.Client.styles.css',
+    '_content/Justina.Ui.Shared/justina-theme.css',
+    'images/brand/logo-justina.png',
+    'images/brand/icone-justina.png'
 ]);
 
 function isSafeShellAsset(rawUrl) {

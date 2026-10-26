@@ -1,22 +1,22 @@
 .pre-contract {
-    --precontract-paper: #f3f5f7;
+    --precontract-paper: var(--justina-canvas);
     --precontract-surface: #ffffff;
-    --precontract-ink: #17212b;
-    --precontract-brand: #123c5a;
-    --precontract-muted: #52616b;
-    --precontract-teal: #087e8b;
-    --precontract-line: #d8e0e4;
-    --precontract-focus: #b7791f;
+    --precontract-ink: var(--justina-ink);
+    --precontract-brand: var(--justina-green);
+    --precontract-muted: var(--justina-muted);
+    --precontract-teal: var(--justina-green);
+    --precontract-line: var(--justina-line);
+    --precontract-focus: var(--justina-gold-dark);
     --precontract-danger: #a33024;
     --precontract-danger-wash: #fff5f3;
-    --precontract-success: #056a75;
-    --precontract-success-wash: #e8f4f3;
+    --precontract-success: #005b49;
+    --precontract-success-wash: #eaf3ec;
     --precontract-warning: #75510a;
     --precontract-warning-wash: #fff8e9;
     --precontract-warning-line: #e5c988;
     background: var(--precontract-paper);
     color: var(--precontract-ink);
-    font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--justina-font);
     line-height: 1.5;
     margin: 0 auto;
     max-width: 74rem;
@@ -240,7 +240,7 @@
 
 .pre-contract__field select:disabled,
 .pre-contract__field textarea:disabled {
-    background: #f3f5f7;
+    background: var(--justina-canvas);
 }
 
 .pre-contract__validation {

@@ -1,30 +1,30 @@
 .template-page {
-    --admin-paper: #f3f5f7;
+    --admin-paper: var(--justina-canvas);
     --admin-surface: #ffffff;
-    --admin-ink: #17212b;
-    --admin-brand: #123c5a;
-    --admin-muted: #52616b;
-    --admin-teal: #087e8b;
-    --admin-line: #d8e0e4;
-    --admin-focus: #b7791f;
+    --admin-ink: var(--justina-ink);
+    --admin-brand: var(--justina-green);
+    --admin-muted: var(--justina-muted);
+    --admin-teal: var(--justina-green);
+    --admin-line: var(--justina-line);
+    --admin-focus: var(--justina-gold-dark);
     --admin-danger: #a33024;
     --admin-danger-wash: #fff5f3;
     --admin-danger-line: #e7bdb8;
-    --admin-success: #056a75;
-    --admin-success-wash: #e8f4f3;
-    --admin-success-line: #afd3d0;
+    --admin-success: #005b49;
+    --admin-success-wash: #eaf3ec;
+    --admin-success-line: #c4dacc;
     --admin-warning: #75510a;
     --admin-warning-wash: #fff8e9;
     --admin-warning-line: #e5c988;
-    --admin-brass: #b7791f;
-    --admin-subtle: #f7f9fa;
+    --admin-brass: var(--justina-gold-dark);
+    --admin-subtle: #f5f8f5;
     background: var(--admin-paper);
     color: var(--admin-ink);
-    font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--justina-font);
     line-height: 1.5;
     margin: 0 auto;
     max-width: 76rem;
-    min-height: 100vh;
+    min-height: 0;
     padding: clamp(1.2rem, 3vw, 2.7rem);
 }
 

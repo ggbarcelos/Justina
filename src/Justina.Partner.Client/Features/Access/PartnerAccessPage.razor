@@ -4,325 +4,25 @@
 <PageTitle>Entrar na área parceira — Justina</PageTitle>
 
 <div class="partner-access">
-    <style>
-        .partner-access {
-            --partner-ink: #123c5a;
-            --partner-teal: #087e8b;
-            --partner-paper: #f3f5f7;
-            --partner-white: #ffffff;
-            --partner-text: #17212b;
-            --partner-muted: #52616b;
-            --partner-line: #d8e0e4;
-            --partner-danger: #a33024;
-            --partner-focus: #b7791f;
-            min-height: 100vh;
-            background: var(--partner-paper);
-            color: var(--partner-text);
-            font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
-            line-height: 1.55;
-        }
-
-        .partner-access *,
-        .partner-access *::before,
-        .partner-access *::after {
-            box-sizing: border-box;
-        }
-
-        .partner-access__page {
-            display: flex;
-            min-height: 100vh;
-            flex-direction: column;
-            align-items: center;
-            padding: clamp(1.1rem, 4vw, 3rem) 1rem 2rem;
-        }
-
-        .partner-access__topbar {
-            display: flex;
-            width: min(100%, 62rem);
-            align-items: center;
-            justify-content: space-between;
-            padding: 0.25rem 0 1rem;
-            border-bottom: 1px solid var(--partner-line);
-        }
-
-        .partner-access__brand {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.7rem;
-            color: var(--partner-ink);
-            font-size: 1.2rem;
-            font-weight: 700;
-            letter-spacing: -0.03em;
-            text-decoration: none;
-        }
-
-        .partner-access__mark {
-            display: grid;
-            width: 2.3rem;
-            height: 2.3rem;
-            place-items: center;
-            border: 1px solid #9cb1bb;
-            border-radius: 0.35rem;
-            color: var(--partner-ink);
-            font-size: 1.2rem;
-            font-weight: 500;
-        }
-
-        .partner-access__area-label {
-            color: var(--partner-muted);
-            font-size: 0.9rem;
-        }
-
-        .partner-access__content {
-            width: min(100%, 31rem);
-            margin-block: clamp(2rem, 8vh, 5.5rem) auto;
-            padding: clamp(1.4rem, 4vw, 2.4rem);
-            border-top: 4px solid var(--partner-teal);
-            background: var(--partner-white);
-            box-shadow: 0 16px 44px rgb(18 60 90 / 8%);
-        }
-
-        .partner-access__heading {
-            margin: 0;
-            color: var(--partner-ink);
-            font-size: clamp(1.75rem, 5vw, 2.15rem);
-            font-weight: 650;
-            letter-spacing: -0.04em;
-            line-height: 1.15;
-        }
-
-        .partner-access__intro {
-            margin: 0.8rem 0 1.6rem;
-            color: var(--partner-muted);
-        }
-
-        .partner-access__steps {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.85rem;
-            margin: 0 0 1.6rem;
-            padding: 0;
-            list-style: none;
-        }
-
-        .partner-access__step {
-            display: flex;
-            min-height: 3.15rem;
-            align-items: center;
-            gap: 0.65rem;
-            padding: 0.55rem 0.7rem;
-            border-bottom: 2px solid var(--partner-line);
-            color: var(--partner-muted);
-            font-size: 0.9rem;
-            font-weight: 600;
-        }
-
-        .partner-access__step-number {
-            display: grid;
-            width: 1.55rem;
-            height: 1.55rem;
-            flex: 0 0 auto;
-            place-items: center;
-            border: 1px solid #9eacb3;
-            border-radius: 50%;
-            color: var(--partner-muted);
-            font-size: 0.8rem;
-        }
-
-        .partner-access__step--current {
-            border-bottom-color: var(--partner-teal);
-            color: var(--partner-ink);
-        }
-
-        .partner-access__step--current .partner-access__step-number,
-        .partner-access__step--complete .partner-access__step-number {
-            border-color: var(--partner-teal);
-            background: var(--partner-teal);
-            color: var(--partner-white);
-        }
-
-        .partner-access__step--complete {
-            border-bottom-color: #9ccac7;
-            color: var(--partner-ink);
-        }
-
-        .partner-access__form {
-            display: grid;
-            gap: 1.1rem;
-        }
-
-        .partner-access__field {
-            display: grid;
-            gap: 0.42rem;
-        }
-
-        .partner-access__label {
-            color: var(--partner-text);
-            font-size: 0.94rem;
-            font-weight: 650;
-        }
-
-        .partner-access__input {
-            width: 100%;
-            min-height: 3.2rem;
-            padding: 0.75rem 0.9rem;
-            border: 1px solid #9eacb3;
-            border-radius: 0.3rem;
-            background: var(--partner-white);
-            color: var(--partner-text);
-            font: inherit;
-        }
-
-        .partner-access__input[readonly] {
-            background: #f7f9fa;
-            color: var(--partner-muted);
-        }
-
-        .partner-access__input:focus-visible,
-        .partner-access__button:focus-visible,
-        .partner-access__text-button:focus-visible,
-        .partner-access__brand:focus-visible {
-            outline: 3px solid var(--partner-focus);
-            outline-offset: 3px;
-        }
-
-        .partner-access__helper {
-            margin: 0;
-            color: var(--partner-muted);
-            font-size: 0.86rem;
-        }
-
-        .partner-access__validation {
-            min-height: 1.25rem;
-            color: var(--partner-danger);
-            font-size: 0.84rem;
-        }
-
-        .partner-access__button {
-            display: inline-flex;
-            min-height: 3.2rem;
-            align-items: center;
-            justify-content: center;
-            padding: 0.7rem 1.1rem;
-            border: 2px solid var(--partner-teal);
-            border-radius: 0.3rem;
-            background: var(--partner-teal);
-            color: var(--partner-white);
-            cursor: pointer;
-            font: inherit;
-            font-weight: 650;
-            text-align: center;
-        }
-
-        .partner-access__button:hover:not(:disabled) {
-            border-color: #056a75;
-            background: #056a75;
-        }
-
-        .partner-access__button:disabled {
-            cursor: wait;
-            opacity: 0.72;
-        }
-
-        .partner-access__text-button {
-            width: fit-content;
-            padding: 0.25rem 0;
-            border: 0;
-            background: transparent;
-            color: var(--partner-ink);
-            cursor: pointer;
-            font: inherit;
-            font-weight: 650;
-            text-decoration: underline;
-            text-underline-offset: 0.2em;
-        }
-
-        .partner-access__actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.6rem 1.2rem;
-            align-items: center;
-        }
-
-        .partner-access__actions--spaced {
-            margin-top: 1rem;
-        }
-
-        .partner-access__notice {
-            margin: 0 0 1.25rem;
-            padding: 0.85rem 1rem;
-            border-left: 4px solid var(--partner-teal);
-            background: #edf7f7;
-            color: var(--partner-ink);
-        }
-
-        .partner-access__notice--error {
-            border-left-color: var(--partner-danger);
-            background: #fff2f0;
-            color: #7e271f;
-        }
-
-        .partner-access__notice--success {
-            border-left-color: #19724c;
-            background: #eef8f1;
-            color: #185a3f;
-        }
-
-        .partner-access__footnote {
-            margin: 1.4rem 0 0;
-            color: var(--partner-muted);
-            font-size: 0.86rem;
-        }
-
-        .partner-access__footer {
-            width: min(100%, 62rem);
-            padding-top: 1rem;
-            border-top: 1px solid var(--partner-line);
-            color: var(--partner-muted);
-            font-size: 0.84rem;
-        }
-
-        @@media (max-width: 560px) {
-            .partner-access__page {
-                padding: 1rem 0.85rem 1.25rem;
-            }
-
-            .partner-access__topbar {
-                padding-bottom: 0.8rem;
-            }
-
-            .partner-access__area-label {
-                max-width: 7.5rem;
-                text-align: right;
-            }
-
-            .partner-access__content {
-                margin-block: 1.25rem auto;
-                padding: 1.35rem 1.1rem;
-            }
-        }
-
-        @@media (prefers-reduced-motion: reduce) {
-            .partner-access *,
-            .partner-access *::before,
-            .partner-access *::after {
-                scroll-behavior: auto !important;
-            }
-        }
-    </style>
 
     <div class="partner-access__page">
         <header class="partner-access__topbar">
             <a class="partner-access__brand" href="@PartnerLoginPath" aria-label="Justina — página fixa de acesso da área parceira">
-                <span class="partner-access__mark" aria-hidden="true">J</span>
-                <span>Justina</span>
+                <img class="brand-logo" src="images/brand/logo-justina.png" alt="Justina" width="1944" height="809" />
             </a>
             <span class="partner-access__area-label">Área parceira</span>
         </header>
 
-        <main class="partner-access__content" aria-labelledby="partner-access-heading">
+        <div class="partner-access__layout">
+            <aside class="partner-access__story" aria-label="Sua parceria com a Justina">
+                <div class="partner-access__story-icon"><img src="images/brand/icone-justina.png" alt="" width="1254" height="1254" /></div>
+                <h2>Boas parcerias abrem caminhos.</h2>
+                <p>Um espaço para aproximar você do escritório e dar continuidade a cada atendimento.</p>
+                <div class="partner-access__story-note">Sua parceria. Seu acesso. Tudo no mesmo lugar.</div>
+            </aside>
+            <main class="partner-access__content" aria-labelledby="partner-access-heading">
             <h1 class="partner-access__heading" id="partner-access-heading">Acesse sua área</h1>
-            <p class="partner-access__intro">Entre com o e-mail cadastrado pelo seu escritório. Você usará um código enviado por e-mail, sem senha.</p>
+            <p class="partner-access__intro">Use o e-mail cadastrado pelo escritório. Enviaremos um código para você entrar com segurança.</p>
 
             <ol class="partner-access__steps" aria-label="Etapas do acesso">
                 <li class="partner-access__step @(_showCode ? "partner-access__step--complete" : "partner-access__step--current")" aria-current="@(!_showCode ? "step" : null)">
@@ -351,7 +51,7 @@
                     </div>
                     <button class="partner-access__button" type="submit" disabled="@_busy">@(_busy ? "Enviando…" : "Enviar código")</button>
                 </EditForm>
-                <p class="partner-access__footnote">Se o e-mail estiver cadastrado e ativo, enviaremos um código. O e-mail de acesso também traz o link fixo desta página; ele não autentica sozinho.</p>
+                <p class="partner-access__footnote">Se seu e-mail estiver cadastrado e ativo, você receberá um link e um código válido por dez minutos.</p>
             }
             else if (_verified)
             {
@@ -379,9 +79,10 @@
                     <button class="partner-access__text-button" type="button" disabled="@_busy" @onclick="RequestAnotherCodeAsync">Enviar outro código</button>
                     <button class="partner-access__text-button" type="button" disabled="@_busy" @onclick="ChangeEmail">Alterar e-mail</button>
                 </div>
-                <p class="partner-access__footnote">Um novo pedido substitui o código anterior. As respostas não informam se um endereço está cadastrado.</p>
+                <p class="partner-access__footnote">Solicitou um novo código? Use o mais recente enviado ao seu e-mail.</p>
             }
         </main>
+        </div>
 
         <footer class="partner-access__footer">A área parceira é destinada a contatos cadastrados pelo escritório.</footer>
     </div>

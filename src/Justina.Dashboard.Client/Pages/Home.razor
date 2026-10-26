@@ -1,7 +1,27 @@
-﻿@page "/"
+@page "/"
+@using Justina.Ui.Shared.Branding
 
-<PageTitle>Home</PageTitle>
-
-<h1>Hello, world!</h1>
-
-Welcome to your new app.
+<PageTitle>Visão geral — Justina</PageTitle>
+<div class="home-page">
+    <header class="home-heading"><h1>Visão geral</h1><p>Organize as conexões e os próximos passos do escritório.</p></header>
+    <section class="home-feature" aria-labelledby="home-feature-title">
+        <div>
+            <h2 id="home-feature-title">Cada parceria é um novo começo.</h2>
+            <p>Cadastre os parceiros do escritório, reúna seus contatos e configure o acesso de cada pessoa à Justina.</p>
+            <a class="home-button" href="/administration"><NavigationIcon Name="/administration" />Cadastrar parceiro</a>
+        </div>
+        <div class="home-feature__art" aria-hidden="true"><img src="images/brand/icone-justina.png" alt="" width="1254" height="1254" /></div>
+    </section>
+    <div class="home-section-title"><h2>Seu trabalho, por onde começar</h2><span>Acesso direto às principais áreas</span></div>
+    <div class="home-actions">
+        <a class="home-action" href="/attendances"><span class="home-action__icon"><NavigationIcon Name="/attendances" /></span><h3>Atendimentos</h3><p>Consulte a fila e acompanhe o andamento de cada atendimento.</p><span class="home-action__link">Abrir atendimentos <span aria-hidden="true">↗</span></span></a>
+        <a class="home-action" href="/leads/internal"><span class="home-action__icon"><NavigationIcon Name="/leads/internal" /></span><h3>Novo atendimento</h3><p>Registre uma nova demanda vinculada ao parceiro responsável.</p><span class="home-action__link">Registrar demanda <span aria-hidden="true">↗</span></span></a>
+        <a class="home-action" href="/administration/templates"><span class="home-action__icon"><NavigationIcon Name="/administration/templates" /></span><h3>Modelos do escritório</h3><p>Organize os modelos de contratos e pareceres utilizados pela equipe.</p><span class="home-action__link">Consultar modelos <span aria-hidden="true">↗</span></span></a>
+    </div>
+    <div class="home-section-title"><h2>Do cadastro ao primeiro acesso</h2><span>Uma sequência simples</span></div>
+    <ol class="home-steps">
+        <li><strong>Cadastre o parceiro</strong><p>Informe os dados e defina o acesso disponível para a parceria.</p></li>
+        <li><strong>Adicione os contatos</strong><p>Cadastre nome, e-mail e permissões de cada pessoa.</p></li>
+        <li><strong>Conecte a parceria</strong><p>O contato solicita um código por e-mail para entrar no portal parceiro.</p></li>
+    </ol>
+</div>

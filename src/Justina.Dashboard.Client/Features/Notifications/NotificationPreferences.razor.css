@@ -1,26 +1,26 @@
 .notification-preferences {
-    --push-ink: #17212b;
-    --push-brand: #123c5a;
-    --push-muted: #52616b;
-    --push-line: #d8e0e4;
+    --push-ink: var(--justina-ink);
+    --push-brand: var(--justina-green);
+    --push-muted: var(--justina-muted);
+    --push-line: var(--justina-line);
     --push-surface: #ffffff;
-    --push-paper: #f3f5f7;
-    --push-focus: #b7791f;
+    --push-paper: var(--justina-canvas);
+    --push-focus: var(--justina-gold-dark);
     --push-info: #155a72;
     --push-info-wash: #edf7fa;
     --push-warn: #75510a;
     --push-warn-wash: #fff8e9;
     --push-error: #a33024;
     --push-error-wash: #fff5f3;
-    --push-success: #056a75;
-    --push-success-wash: #e8f4f3;
+    --push-success: #005b49;
+    --push-success-wash: #eaf3ec;
     background: var(--push-paper);
     color: var(--push-ink);
-    font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--justina-font);
     line-height: 1.5;
     margin: 0 auto;
     max-width: 68rem;
-    min-height: 100vh;
+    min-height: 0;
     padding: clamp(1.2rem, 3vw, 2.7rem);
 }
 
@@ -97,7 +97,7 @@
 
 .notification-preferences__message--success {
     background: var(--push-success-wash);
-    border-color: #afd3d0;
+    border-color: #c4dacc;
     color: var(--push-success);
 }
 

@@ -6,7 +6,7 @@
     }
     @if (Menus.Count == 0)
     {
-        <p class="admin-control__empty">No menus are available from this host.</p>
+        <p class="admin-control__empty">Não há menus disponíveis.</p>
     }
     else
     {
@@ -28,7 +28,7 @@
 </fieldset>
 
 @code {
-    [Parameter] public string Legend { get; set; } = "Visible menus";
+    [Parameter] public string Legend { get; set; } = "Menus visíveis";
     [Parameter] public string IdPrefix { get; set; } = "menus";
     [Parameter] public string? Guidance { get; set; }
     [Parameter] public IReadOnlyList<AdministrationMenuOption> Menus { get; set; } = Array.Empty<AdministrationMenuOption>();

@@ -2,31 +2,33 @@
 @using Justina.Dashboard.Client.Features.Administration
 @using Justina.Ui.Shared.Administration
 
-<PageTitle>Partner access · Justina</PageTitle>
-<HeadContent>
-    <link href="Justina.Dashboard.Client.styles.css" rel="stylesheet" />
-</HeadContent>
+<PageTitle>Parceiros e acessos — Justina</PageTitle>
 
 <main class="admin-page">
     <header class="admin-page__header">
         <div>
-            <p class="admin-page__eyebrow">Administration</p>
-            <h1>Partner access</h1>
-            <p>Register a partner, define the maximum scope, then configure each contact separately.</p>
+            <p class="admin-page__eyebrow">Administração</p>
+            <h1>Parceiros e acessos</h1>
+            <p>Cadastre a parceria e defina o acesso de cada contato ao escritório.</p>
         </div>
-        <span class="admin-page__mark" aria-hidden="true">J</span>
+        <img class="admin-page__mark" src="images/brand/icone-justina.png" alt="" width="1254" height="1254" />
     </header>
+
+    <ol class="admin-journey" aria-label="Etapas do cadastro">
+        <li class="@(_partner is null ? "admin-journey__current" : "admin-journey__complete")" aria-current="@(_partner is null ? "step" : null)"><span>1</span>Dados do parceiro</li>
+        <li class="@(_partner is not null ? "admin-journey__current" : null)" aria-current="@(_partner is not null ? "step" : null)"><span>2</span>Contatos e acessos</li>
+    </ol>
 
     @if (_isLoading)
     {
-        <p class="admin-state admin-state--loading" role="status" aria-live="polite">Loading the access catalog…</p>
+        <p class="admin-state admin-state--loading" role="status" aria-live="polite">Carregando as opções de acesso…</p>
     }
     else if (_initialCatalog is null && _partner is null)
     {
         <section class="admin-state admin-state--error" role="alert">
-            <h2>Access catalog unavailable</h2>
+            <h2>Opções de acesso indisponíveis</h2>
             <p>@_pageError</p>
-            <button class="admin-button admin-button--secondary" type="button" @onclick="LoadCatalogAsync">Try again</button>
+            <button class="admin-button admin-button--secondary" type="button" @onclick="LoadCatalogAsync">Tentar novamente</button>
         </section>
     }
     else
@@ -47,21 +49,21 @@
                     <section class="admin-section">
                         <div class="admin-section__heading">
                             <div>
-                                <h2 id="partner-heading">Partner details</h2>
-                                <p>Identification and address belong to the partner record.</p>
+                                <h2 id="partner-heading">Dados do parceiro</h2>
+                                <p>Comece pelos dados de identificação da pessoa ou empresa.</p>
                             </div>
                         </div>
 
                         <div class="admin-field-grid admin-field-grid--two" @oninput="ClearPartnerErrors" @onchange="ClearPartnerErrors">
                             <div class="admin-field">
-                                <label for="partner-kind">Partner type</label>
+                                <label for="partner-kind">Tipo de parceiro</label>
                                 <select id="partner-kind" value="@_partnerKind" @onchange="ChangePartnerKind">
-                                    <option value="individual">Person</option>
-                                    <option value="company">Company</option>
+                                    <option value="individual">Pessoa física</option>
+                                    <option value="company">Pessoa jurídica</option>
                                 </select>
                             </div>
                             <div class="admin-field">
-                                <label for="partner-name">@(_partnerKind == "individual" ? "Full name" : "Legal name")</label>
+                                <label for="partner-name">@(_partnerKind == "individual" ? "Nome completo" : "Razão social")</label>
                                 <input id="partner-name" @bind="_partnerName" @bind:event="oninput" autocomplete="@(_partnerKind == "individual" ? "name" : "organization")" aria-describedby="@PartnerValidationId" />
                             </div>
                             @if (_partnerKind == "individual")
@@ -81,20 +83,20 @@
                         </div>
 
                         <div class="admin-section__subheading">
-                            <h3>Address</h3>
-                            <p>Use the address registered for this partner.</p>
+                            <h3>Endereço</h3>
+                            <p>Informe o endereço de cadastro do parceiro.</p>
                         </div>
                         <div class="admin-field-grid admin-field-grid--three" @oninput="ClearPartnerErrors" @onchange="ClearPartnerErrors">
                             <div class="admin-field admin-field--wide">
-                                <label for="partner-street">Street and number</label>
+                                <label for="partner-street">Rua e número</label>
                                 <input id="partner-street" @bind="_street" @bind:event="oninput" autocomplete="street-address" aria-describedby="@PartnerValidationId" />
                             </div>
                             <div class="admin-field">
-                                <label for="partner-city">City</label>
+                                <label for="partner-city">Cidade</label>
                                 <input id="partner-city" @bind="_city" @bind:event="oninput" autocomplete="address-level2" aria-describedby="@PartnerValidationId" />
                             </div>
                             <div class="admin-field admin-field--state">
-                                <label for="partner-state">State</label>
+                                <label for="partner-state">Estado</label>
                                 <input id="partner-state" @bind="_state" @bind:event="oninput" autocomplete="address-level1" maxlength="32" aria-describedby="@PartnerValidationId" />
                             </div>
                         </div>
@@ -102,7 +104,7 @@
                         @if (_partnerErrors.Count > 0)
                         {
                             <div id="partner-validation" class="admin-validation" role="alert">
-                                <p>Review these fields before creating the partner:</p>
+                                <p>Confira os campos antes de continuar:</p>
                                 <ul>
                                     @foreach (var error in _partnerErrors)
                                     {
@@ -116,62 +118,62 @@
                     <section class="admin-section admin-section--scope" aria-labelledby="scope-heading">
                         <div class="admin-section__heading">
                             <div>
-                                <h2 id="scope-heading">Maximum partner scope</h2>
-                                <p>Contacts can receive only actions selected here. You can narrow this further for each person.</p>
+                                <h2 id="scope-heading">Permissões da parceria</h2>
+                                <p>Escolha os recursos disponíveis para a parceria. Depois, ajuste o acesso de cada pessoa.</p>
                             </div>
                         </div>
-                        <AccessActionList AriaLabel="Maximum partner scope" IdPrefix="partner-scope" Actions="PartnerScopeActions" ActionChanged="TogglePartnerScopeAsync" />
+                        <AccessActionList AriaLabel="Permissões da parceria" IdPrefix="partner-scope" Actions="PartnerScopeActions" ActionChanged="TogglePartnerScopeAsync" />
                     </section>
 
                     <div class="admin-actions">
                         <button class="admin-button admin-button--primary" type="button" disabled="@_creatingPartner" @onclick="CreatePartnerAsync">
-                            @(_creatingPartner ? "Creating partner…" : "Create partner and continue")
+                            @(_creatingPartner ? "Salvando parceiro…" : "Salvar parceiro e continuar")
                         </button>
                     </div>
                 </div>
 
-                <aside class="admin-side-rail" aria-label="Next step">
-                    <p class="admin-side-rail__label">After this step</p>
-                    <h2>Configure each contact</h2>
-                    <p>Add multiple named contacts, choose a reusable level, adjust actions and menus, then review the server’s effective access before saving.</p>
-                    <p class="admin-side-rail__note">A menu only changes navigation. It does not grant permission to an action or record.</p>
+                <aside class="admin-side-rail" aria-label="Próximo passo">
+                    <p class="admin-side-rail__label">Na próxima etapa</p>
+                    <h2>Adicione os contatos</h2>
+                    <p>Cadastre o nome e o e-mail de cada pessoa. Escolha um perfil de acesso e confira as permissões antes de ativar o contato.</p>
+                    <p class="admin-side-rail__note">Cada contato recebe seu próprio acesso. A entrada no portal é feita com um código enviado por e-mail.</p>
                 </aside>
             </section>
         }
         else
         {
-            <section class="admin-created-partner" aria-label="Created partner" role="status">
+            <section class="admin-created-partner" aria-label="Parceiro cadastrado" role="status">
                 <div>
-                    <p class="admin-page__eyebrow">Partner created</p>
+                    <p class="admin-page__eyebrow">Parceiro cadastrado</p>
                     <h2>@_partner.Name</h2>
-                    <p>@(_partner.Kind == "individual" ? "Person" : "Company") · @_partner.Address.City, @_partner.Address.State</p>
+                    <p>@(_partner.Kind == "individual" ? "Pessoa física" : "Pessoa jurídica") · @_partner.Address.City, @_partner.Address.State</p>
                 </div>
-                <span class="admin-revision">Scope revision @_partner.AccessRevision</span>
+                <span class="admin-revision">Revisão de acesso @_partner.AccessRevision</span>
             </section>
 
             @if (_partnerCatalog is null)
             {
                 <section class="admin-state admin-state--error" role="alert">
-                    <h2>Contact access catalog unavailable</h2>
+                    <h2>Opções de acesso do contato indisponíveis</h2>
                     <p>@_catalogError</p>
-                    <button class="admin-button admin-button--secondary" type="button" @onclick="ReloadPartnerCatalogAsync">Try again</button>
+                    <button class="admin-button admin-button--secondary" type="button" @onclick="ReloadPartnerCatalogAsync">Tentar novamente</button>
                 </section>
             }
             else
             {
                 <div class="admin-contact-heading">
                     <div>
-                        <h2>Contacts</h2>
-                        <p>Each person gets an individual account and access snapshot.</p>
+                        <h2>Contatos</h2>
+                        <p>Cada pessoa entra com seu próprio e-mail e recebe permissões individuais.</p>
                     </div>
-                    <button class="admin-button admin-button--secondary" type="button" @onclick="AddContact">Add contact</button>
+                    <button class="admin-button admin-button--secondary" type="button" @onclick="AddContact">Adicionar contato</button>
                 </div>
 
                 @if (_contacts.Count == 0)
                 {
                     <section class="admin-state admin-state--empty">
-                        <h3>No contacts added yet</h3>
-                        <p>Add the first contact to configure their sign-in email and access.</p>
+                        <h3>Adicione o primeiro contato</h3>
+                        <p>Informe o nome, o e-mail e as permissões de acesso ao portal.</p>
                     </section>
                 }
 
@@ -180,12 +182,12 @@
                     <article class="admin-contact-card" @key="contact.Id" aria-labelledby="contact-heading-@contact.Id">
                         <header class="admin-contact-card__header">
                             <div>
-                                <p class="admin-page__eyebrow">Individual access</p>
-                                <h3 id="contact-heading-@contact.Id">@(string.IsNullOrWhiteSpace(contact.Name) ? "New contact" : contact.Name)</h3>
+                                <p class="admin-page__eyebrow">Acesso individual</p>
+                                <h3 id="contact-heading-@contact.Id">@(string.IsNullOrWhiteSpace(contact.Name) ? "Novo contato" : contact.Name)</h3>
                             </div>
                             @if (!contact.Saved && _contacts.Count > 1)
                             {
-                                <button class="admin-text-button" type="button" disabled="@contact.IsSaving" @onclick="() => RemoveContact(contact)">Remove contact</button>
+                                <button class="admin-text-button" type="button" disabled="@contact.IsSaving" @onclick="() => RemoveContact(contact)">Remover contato</button>
                             }
                             @if (contact.Saved)
                             {
@@ -196,14 +198,14 @@
                         @if (!contact.Saved)
                         {
                             <div class="admin-contact-card__grid" @oninput="() => InvalidatePreview(contact)" @onchange="() => InvalidatePreview(contact)">
-                                <section class="admin-contact-card__setup" aria-label="Contact and access configuration">
+                                <section class="admin-contact-card__setup" aria-label="Dados e permissões do contato">
                                     <div class="admin-field-grid admin-field-grid--two">
                                         <div class="admin-field">
-                                            <label for="contact-name-@contact.Id">Full name</label>
+                                            <label for="contact-name-@contact.Id">Nome completo</label>
                                             <input id="contact-name-@contact.Id" @bind="contact.Name" @bind:event="oninput" autocomplete="name" disabled="@contact.IsSaving" aria-describedby="@ContactValidationId(contact)" />
                                         </div>
                                         <div class="admin-field">
-                                            <label for="contact-email-@contact.Id">Sign-in email</label>
+                                            <label for="contact-email-@contact.Id">E-mail de acesso</label>
                                             <input id="contact-email-@contact.Id" type="email" @bind="contact.Email" @bind:event="oninput" autocomplete="email" disabled="@contact.IsSaving" aria-describedby="@ContactValidationId(contact)" />
                                         </div>
                                     </div>
@@ -217,15 +219,15 @@
 
                                     <div class="admin-editor-block">
                                         <div class="admin-section__subheading">
-                                            <h4>Actions for this contact</h4>
-                                            <p>Choose the actions this contact can use within the partner’s maximum scope.</p>
+                                            <h4>Permissões deste contato</h4>
+                                            <p>Ajuste as permissões deste contato dentro do acesso disponível à parceria.</p>
                                         </div>
-                                        <AccessActionList AriaLabel="Contact actions" IdPrefix="@ContactActionIdPrefix(contact)" Actions="ContactActions(contact)" CanEdit="@(!contact.IsSaving)" ActionChanged="change => ToggleContactActionAsync(contact, change)" />
+                                        <AccessActionList AriaLabel="Permissões do contato" IdPrefix="@ContactActionIdPrefix(contact)" Actions="ContactActions(contact)" CanEdit="@(!contact.IsSaving)" ActionChanged="change => ToggleContactActionAsync(contact, change)" />
                                     </div>
 
                                     <div class="admin-editor-block">
                                         <MenuSelector IdPrefix="@ContactMenuIdPrefix(contact)"
-                                                      Guidance="Menu visibility changes navigation only. It does not grant access to actions or records."
+                                                      Guidance="Escolha as áreas que aparecerão na navegação. As ações permitidas são definidas acima."
                                                       Menus="ContactMenus(contact)"
                                                       CanEdit="@(!contact.IsSaving)"
                                                       MenuChanged="change => ToggleContactMenuAsync(contact, change)" />
@@ -234,7 +236,7 @@
                                     @if (contact.ValidationErrors.Count > 0)
                                     {
                                         <div id="contact-validation-@contact.Id" class="admin-validation" role="alert">
-                                            <p>Review the contact setup:</p>
+                                            <p>Confira os dados do contato:</p>
                                             <ul>
                                                 @foreach (var error in contact.ValidationErrors)
                                                 {
@@ -246,16 +248,16 @@
 
                                     <div class="admin-actions admin-actions--contact">
                                         <button class="admin-button admin-button--secondary" type="button" disabled="@(contact.IsPreviewing || contact.IsSaving)" @onclick="() => PreviewContactAsync(contact)">
-                                            @(contact.IsPreviewing ? "Checking access…" : "Review access")
+                                            @(contact.IsPreviewing ? "Verificando acesso…" : "Conferir permissões")
                                         </button>
                                         <button class="admin-button admin-button--primary" type="button" disabled="@(!CanSaveContact(contact))" @onclick="() => SaveContactAsync(contact)">
-                                            @(contact.IsSaving ? "Saving contact…" : "Save and activate contact")
+                                            @(contact.IsSaving ? "Salvando contato…" : "Salvar e ativar contato")
                                         </button>
                                     </div>
                                 </section>
 
-                                <aside class="admin-preview-rail" aria-label="Server access preview">
-                                    <EffectiveAccessSummary Title="Server preview"
+                                <aside class="admin-preview-rail" aria-label="Conferência das permissões">
+                                    <EffectiveAccessSummary Title="Resumo do acesso"
                                                             IsLoading="contact.IsPreviewing"
                                                             ErrorMessage="contact.PreviewError"
                                                             Preview="contact.Preview" />
@@ -265,8 +267,8 @@
                         else
                         {
                             <div class="admin-contact-saved" role="status">
-                                <p>@contact.Name is saved as <strong>@contact.SavedState</strong>.</p>
-                                <p>@contact.SavedGrantCount effective actions · @contact.SavedMenuCount visible menus.</p>
+                                <p>@contact.Name foi salvo como <strong>@contact.SavedState</strong>.</p>
+                                <p>@contact.SavedGrantCount permissões · @contact.SavedMenuCount menus visíveis.</p>
                             </div>
                         }
                     </article>

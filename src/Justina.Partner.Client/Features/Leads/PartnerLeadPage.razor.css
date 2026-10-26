@@ -1,18 +1,18 @@
 .partner-lead {
-    --paper: #f3f5f7;
+    --paper: var(--justina-canvas);
     --surface: #ffffff;
-    --ink: #17212b;
-    --navy: #123c5a;
-    --teal: #087e8b;
-    --brass: #b7791f;
-    --line: #d8e0e4;
-    --muted: #52616b;
+    --ink: var(--justina-ink);
+    --navy: var(--justina-green);
+    --teal: var(--justina-green);
+    --brass: var(--justina-gold-dark);
+    --line: var(--justina-line);
+    --muted: var(--justina-muted);
     --danger: #a33024;
     width: min(100%, 44rem);
     margin-inline: auto;
     padding: clamp(1.25rem, 5vw, 3rem) clamp(1rem, 4vw, 2rem) 3rem;
     color: var(--ink);
-    font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--justina-font);
     line-height: 1.55;
 }
 
@@ -124,7 +124,7 @@
     padding: 0.45rem 0.8rem;
     border: 1px solid #9eacb3;
     border-radius: 0.25rem;
-    background: #f7f9fa;
+    background: #f5f8f5;
     color: var(--navy);
     cursor: pointer;
     font: inherit;

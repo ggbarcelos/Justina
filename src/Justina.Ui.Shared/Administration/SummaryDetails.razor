@@ -2,21 +2,21 @@
 {
     <dl class="admin-summary-details">
         <div>
-            <dt>Effective actions</dt>
+            <dt>Permissões efetivas</dt>
             <dd>@Preview.Actions.Count</dd>
         </div>
         <div>
-            <dt>Visible menus</dt>
+            <dt>Menus visíveis</dt>
             <dd>@Preview.Menus.Count</dd>
         </div>
         <div>
-            <dt>Access revision</dt>
+            <dt>Revisão de acesso</dt>
             <dd>@Preview.AccessRevision</dd>
         </div>
         @if (Preview.SelectedLevelVersion is { } levelVersion)
         {
             <div>
-                <dt>Level version</dt>
+                <dt>Versão do perfil</dt>
                 <dd>@levelVersion</dd>
             </div>
         }
@@ -24,7 +24,7 @@
 
     @if (Preview.Actions.Count > 0)
     {
-        <h4 class="admin-summary-details__heading">Actions included</h4>
+        <h4 class="admin-summary-details__heading">Permissões incluídas</h4>
         <ul class="admin-summary-details__list">
             @foreach (var action in Preview.Actions)
             {
@@ -35,7 +35,7 @@
     }
     @if (Preview.Menus.Count > 0)
     {
-        <h4 class="admin-summary-details__heading">Visible menus</h4>
+        <h4 class="admin-summary-details__heading">Menus visíveis</h4>
         <ul class="admin-summary-details__list">
             @foreach (var menu in Preview.Menus)
             {

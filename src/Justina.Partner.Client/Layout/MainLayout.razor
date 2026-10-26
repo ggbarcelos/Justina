@@ -1,51 +1,70 @@
 @inherits LayoutComponentBase
 @using Microsoft.AspNetCore.Components.Routing
-
-<Justina.Partner.Client.Shared.PwaStatus />
+@using Justina.Ui.Shared.Branding
 
 @if (IsAccessRoute)
 {
+    <Justina.Partner.Client.Shared.PwaStatus />
     @Body
 }
 else if (_isLoading)
 {
-    <main class="partner-session__state" role="status" aria-live="polite">Verificando sua sessão…</main>
+    <main class="session-state" role="status" aria-live="polite">
+        <img src="images/brand/icone-justina.png" alt="" width="1254" height="1254" />
+        <p>Preparando sua área de trabalho…</p>
+    </main>
 }
 else if (_session is null)
 {
-    <main class="partner-session__state" role="alert">
+    <main class="session-state" role="alert">
+        <img src="images/brand/logo-justina.png" alt="Justina" class="brand-logo" />
         <p>@(_loadError ?? "Não foi possível confirmar sua sessão.")</p>
-        <button class="partner-session__retry" @onclick="LoadSessionAsync">Tentar novamente</button>
+        <button type="button" @onclick="LoadSessionAsync">Tentar novamente</button>
     </main>
 }
 else
 {
-    <a class="partner-session__skip" href="#main-content">Pular para o conteúdo</a>
-    <header class="partner-session__header">
-        <a class="partner-session__brand" href="/" aria-label="Justina — início da área parceira">
-            <span class="partner-session__mark" aria-hidden="true">J</span>
-            <span>Justina</span>
-        </a>
-        <div class="partner-session__account">
-            <span class="partner-session__account-name">@(_session.User.Name ?? _session.User.Email)</span>
-            <span class="partner-session__account-label">Área parceira</span>
+    <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
+    <div class="app-shell app-shell--partner">
+        <aside class="app-sidebar">
+            <a class="app-sidebar__brand" href="/" aria-label="Justina — início">
+                <img class="brand-logo" src="images/brand/logo-justina.png" alt="Justina" width="1944" height="809" />
+            </a>
+            <p class="app-sidebar__area">Portal de parceiros</p>
+            <nav class="app-sidebar__nav" aria-label="Navegação principal">
+                <NavLink class="app-sidebar__link" href="/" Match="NavLinkMatch.All"><NavigationIcon Name="/" /><span>Início</span></NavLink>
+                @foreach (var item in NavigationItems)
+                {
+                    <NavLink @key="item.Path" class="app-sidebar__link" href="@item.Path" Match="NavLinkMatch.Prefix">
+                        <NavigationIcon Name="@item.Path" /><span>@item.Label</span>
+                    </NavLink>
+                }
+            </nav>
+            <div class="app-sidebar__footer">
+                <div class="app-sidebar__rule"></div>
+                <strong>Conexões que fazem avançar.</strong>
+                <p>Um espaço dedicado à sua parceria com o escritório.</p>
+            </div>
+        </aside>
+        <div class="app-workspace">
+            <header class="app-topbar">
+                <div class="app-topbar__context"><strong>Sua parceria com a Justina</strong><span>Atendimentos e próximos passos</span></div>
+                <div class="app-topbar__account">
+                    <span class="app-avatar"><NavigationIcon Name="/administration" /></span>
+                    <div class="app-topbar__identity">
+                        <strong>@(_session.User.Name ?? _session.User.Email)</strong><small>Contato parceiro</small>
+                    </div>
+                    <button type="button" class="app-logout" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">@(_isLoggingOut ? "Saindo…" : "Sair")</button>
+                </div>
+            </header>
+            <Justina.Partner.Client.Shared.PwaStatus />
+            @if (!string.IsNullOrWhiteSpace(_logoutError))
+            {
+                <p role="alert" aria-live="assertive" class="app-alert">@_logoutError</p>
+            }
+            <main id="main-content" class="app-content">
+                <CascadingValue Name="PartnerVisibleMenus" Value="_session.VisibleMenus">@Body</CascadingValue>
+            </main>
         </div>
-        <button class="partner-session__logout" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">
-            @(_isLoggingOut ? "Saindo…" : "Sair")
-        </button>
-    </header>
-    @if (!string.IsNullOrWhiteSpace(_logoutError))
-    {
-        <p role="alert" aria-live="assertive" class="partner-session__logout-error">@_logoutError</p>
-    }
-    <nav class="partner-session__nav" aria-label="Navegação principal">
-        <NavLink class="partner-session__link" href="/" Match="NavLinkMatch.All">Início</NavLink>
-        @foreach (var item in NavigationItems)
-        {
-            <NavLink class="partner-session__link" href="@item.Path" Match="NavLinkMatch.Prefix">@item.Label</NavLink>
-        }
-    </nav>
-    <main id="main-content" class="partner-session__content">
-        @Body
-    </main>
+    </div>
 }

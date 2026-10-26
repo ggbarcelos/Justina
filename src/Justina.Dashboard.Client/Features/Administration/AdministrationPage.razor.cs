@@ -55,7 +55,7 @@ public partial class AdministrationPage : ComponentBase
             _initialCatalog = await _api.GetAccessCatalogAsync();
             if (_initialCatalog is null)
             {
-                _pageError = "The host returned no access catalog.";
+                _pageError = "As opções de acesso não foram carregadas.";
             }
         }
         catch (AdministrationApiException exception)
@@ -64,7 +64,7 @@ public partial class AdministrationPage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            _pageError = "The access catalog could not be reached. Check the connection and try again.";
+            _pageError = "Não foi possível carregar as opções de acesso. Confira a conexão e tente novamente.";
         }
         finally
         {
@@ -103,21 +103,21 @@ public partial class AdministrationPage : ComponentBase
         _pageSuccess = null;
         if (string.IsNullOrWhiteSpace(_partnerName))
         {
-            _partnerErrors.Add(_partnerKind == "individual" ? "Full name is required." : "Legal name is required.");
+            _partnerErrors.Add(_partnerKind == "individual" ? "Informe o nome completo." : "Informe a razão social.");
         }
 
         if (_partnerKind == "individual" && string.IsNullOrWhiteSpace(_cpf))
         {
-            _partnerErrors.Add("CPF is required for a person partner.");
+            _partnerErrors.Add("Informe o CPF do parceiro.");
         }
         else if (_partnerKind == "company" && string.IsNullOrWhiteSpace(_cnpj))
         {
-            _partnerErrors.Add("CNPJ is required for a company partner.");
+            _partnerErrors.Add("Informe o CNPJ da empresa.");
         }
 
         if (string.IsNullOrWhiteSpace(_street) || string.IsNullOrWhiteSpace(_city) || string.IsNullOrWhiteSpace(_state))
         {
-            _partnerErrors.Add("Street, city, and state are required.");
+            _partnerErrors.Add("Informe rua, cidade e estado.");
         }
 
         if (_partnerErrors.Count > 0)
@@ -138,11 +138,11 @@ public partial class AdministrationPage : ComponentBase
             _partner = await _api.CreatePartnerAsync(request);
             if (_partner is null)
             {
-                _pageError = "The host returned no partner record.";
+                _pageError = "Não foi possível confirmar o cadastro do parceiro.";
                 return;
             }
 
-            _pageSuccess = "Partner created. The contact records are saved separately after their access previews.";
+            _pageSuccess = "Parceiro cadastrado. Agora adicione os contatos e confira o acesso de cada pessoa.";
             _catalogError = null;
             await ReloadPartnerCatalogAsync();
             if (_partnerCatalog is not null)
@@ -157,7 +157,7 @@ public partial class AdministrationPage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            _pageError = "The partner could not be saved because the server could not be reached.";
+            _pageError = "Não foi possível conectar para salvar o parceiro. Tente novamente.";
         }
         finally
         {
@@ -178,7 +178,7 @@ public partial class AdministrationPage : ComponentBase
             _partnerCatalog = await _api.GetAccessCatalogAsync(_partner.Id);
             if (_partnerCatalog is null)
             {
-                _catalogError = "The host returned no partner access catalog.";
+                _catalogError = "As opções de acesso desta parceria não foram carregadas.";
             }
         }
         catch (AdministrationApiException exception)
@@ -187,7 +187,7 @@ public partial class AdministrationPage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            _catalogError = "The partner access catalog could not be reached.";
+            _catalogError = "Não foi possível carregar as opções de acesso do parceiro.";
         }
     }
 
@@ -319,17 +319,17 @@ public partial class AdministrationPage : ComponentBase
         contact.PreviewRevision = null;
         if (string.IsNullOrWhiteSpace(contact.Name))
         {
-            contact.ValidationErrors.Add("Contact name is required.");
+            contact.ValidationErrors.Add("Informe o nome do contato.");
         }
 
         if (!IsValidEmail(contact.Email))
         {
-            contact.ValidationErrors.Add("Enter a valid sign-in email address.");
+            contact.ValidationErrors.Add("Informe um e-mail válido para o acesso.");
         }
 
         if (contact.AccessLevelId is null || contact.AccessLevelVersion is null)
         {
-            contact.ValidationErrors.Add("Choose a reusable access level.");
+            contact.ValidationErrors.Add("Selecione um perfil de acesso.");
         }
 
         if (_partner is null || _partnerCatalog is null || contact.ValidationErrors.Count > 0)
@@ -352,7 +352,7 @@ public partial class AdministrationPage : ComponentBase
 
             if (result?.EffectiveAccess is null)
             {
-                contact.PreviewError = "The host returned no access preview.";
+                contact.PreviewError = "Não foi possível conferir as permissões.";
                 return;
             }
 
@@ -369,7 +369,7 @@ public partial class AdministrationPage : ComponentBase
             if (exception.StatusCode == 409)
             {
                 contact.Preview = null;
-                contact.PreviewError = $"{exception.Message} Run a new access preview before trying again.";
+                contact.PreviewError = $"{exception.Message} Confira as permissões novamente antes de continuar.";
             }
             else
             {
@@ -385,7 +385,7 @@ public partial class AdministrationPage : ComponentBase
                 return;
             }
 
-            contact.PreviewError = "The server could not calculate access. Check the connection and try again.";
+            contact.PreviewError = "Não foi possível conferir as permissões. Verifique a conexão e tente novamente.";
         }
         finally
         {
@@ -394,7 +394,7 @@ public partial class AdministrationPage : ComponentBase
             {
                 contact.Preview = null;
                 contact.PreviewRevision = null;
-                contact.PreviewError = "The contact or access changed while the preview was running. Run a new preview before saving.";
+                contact.PreviewError = "Os dados ou as permissões foram alterados. Confira o acesso novamente antes de salvar.";
             }
         }
     }
@@ -417,7 +417,7 @@ public partial class AdministrationPage : ComponentBase
         {
             contact.Preview = null;
             contact.PreviewRevision = null;
-            contact.PreviewError = "The contact or access changed after review. Run a new preview before saving.";
+            contact.PreviewError = "Os dados ou as permissões mudaram após a conferência. Confira o acesso novamente.";
             return;
         }
 
@@ -429,7 +429,7 @@ public partial class AdministrationPage : ComponentBase
             var result = await _api.CreateContactAsync(_partner.Id, request);
             if (result is null)
             {
-                contact.PreviewError = "The host returned no saved contact.";
+                contact.PreviewError = "Não foi possível confirmar o cadastro do contato.";
                 return;
             }
 
@@ -439,14 +439,14 @@ public partial class AdministrationPage : ComponentBase
             contact.SavedMenuCount = result.EffectiveAccess.VisibleMenus.Count;
             contact.Preview = ToSharedPreview(result.EffectiveAccess);
             contact.PreviewError = null;
-            _pageSuccess = $"{result.Name} saved as {result.State}.";
+            _pageSuccess = $"{result.Name} foi salvo e está com o acesso configurado.";
         }
         catch (AdministrationApiException exception)
         {
             if (exception.StatusCode == 409)
             {
                 contact.Preview = null;
-                contact.PreviewError = $"{exception.Message} Run a new access preview before trying again.";
+                contact.PreviewError = $"{exception.Message} Confira as permissões novamente antes de continuar.";
             }
             else
             {
@@ -457,7 +457,7 @@ public partial class AdministrationPage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            contact.PreviewError = "The contact could not be saved because the server could not be reached.";
+            contact.PreviewError = "Não foi possível conectar para salvar o contato. Tente novamente.";
         }
         finally
         {
@@ -494,11 +494,11 @@ public partial class AdministrationPage : ComponentBase
             {
                 var isSelectable = action.IsEnabled && action.IsPartnerAssignable && action.IsWithinMaximumScope;
                 var availabilityHint = !action.IsEnabled
-                    ? "Unavailable in the current host."
+                    ? "Indisponível neste ambiente."
                     : !action.IsPartnerAssignable
-                        ? "This action cannot be granted to partner contacts."
+                        ? "Esta permissão é exclusiva da equipe interna."
                         : !action.IsWithinMaximumScope
-                            ? "Outside this partner's maximum scope."
+                            ? "Fora das permissões disponíveis à parceria."
                             : null;
 
                 return new AdministrationActionOption(
