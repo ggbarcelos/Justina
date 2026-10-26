@@ -426,6 +426,7 @@ services:
       - "127.0.0.1:${MAILPIT_SMTP_PORT}:1025"
     networks:
       - mail
+      - mailpit-host
     restart: unless-stopped
 
   tests:
@@ -536,6 +537,9 @@ networks:
     internal: true
   mail:
     internal: true
+  # Separate host-published access for the local Mailpit UI; application services
+  # remain connected only to the isolated mail network.
+  mailpit-host: {}
   storage:
     internal: true
   outbound:
