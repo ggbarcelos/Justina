@@ -216,7 +216,11 @@ public partial class AdministrationPage : ComponentBase
     private IReadOnlyList<AdministrationMenuOption> ContactMenus(ContactDraft contact) =>
         _partnerCatalog?.Menus
             .Where(menu => menu.IsEnabled)
-            .Select(menu => new AdministrationMenuOption(menu.Key, menu.DisplayName, contact.VisibleMenus.Contains(menu.Key), menu.IsEnabled))
+            .Select(menu => new AdministrationMenuOption(
+                menu.Key,
+                PortugueseMenuName(menu.Key, menu.DisplayName),
+                contact.VisibleMenus.Contains(menu.Key),
+                menu.IsEnabled))
             .ToArray() ?? Array.Empty<AdministrationMenuOption>();
 
     private async Task ChangeLevelAsync(ContactDraft contact, Guid? levelId)
@@ -485,10 +489,6 @@ public partial class AdministrationPage : ComponentBase
             return Array.Empty<AdministrationActionOption>();
         }
 
-        var moduleNames = catalog.Modules.ToDictionary(module => module.Key, module => module.DisplayName, StringComparer.Ordinal);
-        var resourceNames = catalog.Resources.ToDictionary(
-            resource => (resource.ModuleKey, resource.Key),
-            resource => resource.DisplayName);
         return catalog.Actions
             .Select(action =>
             {
@@ -503,9 +503,11 @@ public partial class AdministrationPage : ComponentBase
 
                 return new AdministrationActionOption(
                     ToSharedGrant(action.Grant),
-                    moduleNames.GetValueOrDefault(action.Grant.ModuleKey, action.Grant.ModuleKey),
-                    resourceNames.GetValueOrDefault((action.Grant.ModuleKey, action.Grant.ResourceKey), action.Grant.ResourceKey),
-                    action.DisplayName,
+                    PortugueseModuleName(action.Grant.ModuleKey,
+                        catalog.Modules.FirstOrDefault(module => module.Key == action.Grant.ModuleKey)?.DisplayName ?? action.Grant.ModuleKey),
+                    PortugueseResourceName(action.Grant.ModuleKey, action.Grant.ResourceKey,
+                        catalog.Resources.FirstOrDefault(resource => resource.ModuleKey == action.Grant.ModuleKey && resource.Key == action.Grant.ResourceKey)?.DisplayName ?? action.Grant.ResourceKey),
+                    PortugueseActionName(action.Grant.ModuleKey, action.Grant.ResourceKey, action.Grant.ActionKey, action.DisplayName),
                     selected.Contains(ToSharedGrant(action.Grant)),
                     isSelectable,
                     availabilityHint);
@@ -516,13 +518,6 @@ public partial class AdministrationPage : ComponentBase
     private EffectiveAccessSummaryModel ToSharedPreview(EffectiveAccessDto preview)
     {
         var catalog = _partnerCatalog;
-        var moduleNames = catalog?.Modules.ToDictionary(module => module.Key, module => module.DisplayName, StringComparer.Ordinal)
-            ?? new Dictionary<string, string>(StringComparer.Ordinal);
-        var resourceNames = catalog?.Resources.ToDictionary(
-            resource => (resource.ModuleKey, resource.Key),
-            resource => resource.DisplayName)
-            ?? new Dictionary<(string ModuleKey, string Key), string>();
-
         var actions = preview.Grants.Select(grant =>
         {
             var catalogAction = catalog?.Actions.FirstOrDefault(action =>
@@ -531,13 +526,15 @@ public partial class AdministrationPage : ComponentBase
                 && action.Grant.ActionKey == grant.ActionKey);
             return new AdministrationEffectiveAction(
                 ToSharedGrant(grant),
-                moduleNames.GetValueOrDefault(grant.ModuleKey, grant.ModuleKey),
-                resourceNames.GetValueOrDefault((grant.ModuleKey, grant.ResourceKey), grant.ResourceKey),
-                catalogAction?.DisplayName ?? grant.ActionKey);
+                PortugueseModuleName(grant.ModuleKey,
+                    catalog?.Modules.FirstOrDefault(module => module.Key == grant.ModuleKey)?.DisplayName ?? grant.ModuleKey),
+                PortugueseResourceName(grant.ModuleKey, grant.ResourceKey,
+                    catalog?.Resources.FirstOrDefault(resource => resource.ModuleKey == grant.ModuleKey && resource.Key == grant.ResourceKey)?.DisplayName ?? grant.ResourceKey),
+                PortugueseActionName(grant.ModuleKey, grant.ResourceKey, grant.ActionKey, catalogAction?.DisplayName ?? grant.ActionKey));
         }).ToArray();
         var menus = preview.VisibleMenus.Select(menuKey => new AdministrationEffectiveMenu(
             menuKey,
-            catalog?.Menus.FirstOrDefault(menu => menu.Key == menuKey)?.DisplayName ?? menuKey)).ToArray();
+            PortugueseMenuName(menuKey, catalog?.Menus.FirstOrDefault(menu => menu.Key == menuKey)?.DisplayName ?? menuKey))).ToArray();
 
         return new EffectiveAccessSummaryModel(
             actions,
@@ -546,6 +543,56 @@ public partial class AdministrationPage : ComponentBase
             preview.PartnerAccessRevision,
             preview.SelectedLevelVersion);
     }
+
+    private static string PortugueseModuleName(string key, string fallback) => key switch
+    {
+        "leads" => "Atendimentos",
+        "meetings" => "Reuniões",
+        "proposals" => "Propostas",
+        "ai" => "Inteligência artificial",
+        "documents" => "Documentos",
+        _ => fallback
+    };
+
+    private static string PortugueseResourceName(string moduleKey, string resourceKey, string fallback) =>
+        (moduleKey, resourceKey) switch
+        {
+            ("leads", "lead") => "Atendimento",
+            ("meetings", "meeting") => "Reunião",
+            ("proposals", "proposal") => "Proposta",
+            ("ai", "workflow") => "Fluxo de inteligência artificial",
+            (_, "document") => "Documento",
+            _ => fallback
+        };
+
+    private static string PortugueseActionName(string moduleKey, string resourceKey, string actionKey, string fallback) =>
+        (moduleKey, resourceKey, actionKey) switch
+        {
+            ("leads", "lead", "create") => "Criar atendimento",
+            ("leads", "lead", "read") => "Consultar atendimentos",
+            ("documents", "document", "upload") => "Enviar documentos",
+            ("documents", "document", "read") => "Consultar documentos",
+            ("meetings", "meeting", "consult") => "Consultar reuniões",
+            ("meetings", "meeting", "confirm") => "Confirmar reuniões",
+            ("meetings", "meeting", "reschedule") => "Reagendar reuniões",
+            ("meetings", "meeting", "records.manage") => "Gerenciar registros de reuniões",
+            ("proposals", "proposal", "response.record.external") => "Registrar resposta da proposta",
+            ("ai", "workflow", "minutes.generate") => "Gerar atas",
+            ("ai", "workflow", "precontract.generate") => "Gerar pré-contratos",
+            ("ai", "document", "extract") => "Extrair conteúdo de documentos",
+            _ => fallback
+        };
+
+    private static string PortugueseMenuName(string key, string fallback) => key switch
+    {
+        "leads" => "Atendimentos",
+        "meetings" => "Reuniões",
+        "proposals" => "Propostas",
+        "minutes" => "Atas",
+        "pre-contracts" => "Pré-contratos",
+        "documents" => "Documentos",
+        _ => fallback
+    };
 
     private static AdministrationGrant ToSharedGrant(PermissionGrantDto grant) =>
         new(grant.ModuleKey, grant.ResourceKey, grant.ActionKey);
