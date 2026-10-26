@@ -16,7 +16,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261024161348_T106CanonicalOrganizerTenant";
+    public override string LastMigrationId => "20261026192536_AlphanumericCnpj";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -528,7 +528,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_partners_access_revision", "access_revision > 0");
 
-                        t.HasCheckConstraint("ck_partners_kind_identification", "(kind = 'individual' AND cpf ~ '^[0-9]{11}$' AND cnpj IS NULL) OR (kind = 'company' AND cnpj ~ '^[0-9]{14}$' AND cpf IS NULL)");
+                        t.HasCheckConstraint("ck_partners_kind_identification", "(kind = 'individual' AND cpf ~ '^[0-9]{11}$' AND cnpj IS NULL) OR (kind = 'company' AND cnpj ~ '^[A-Z0-9]{12}[0-9]{2}$' AND cpf IS NULL)");
 
                         t.HasCheckConstraint("ck_partners_state", "status IN ('active', 'inactive')");
                     });

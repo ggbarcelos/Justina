@@ -176,6 +176,13 @@
     border-color: var(--admin-danger);
 }
 
+.admin-field__error {
+    color: var(--admin-danger);
+    font-size: 0.82rem;
+    line-height: 1.4;
+    margin: 0.35rem 0 0;
+}
+
 .admin-section__subheading {
     margin: 1.35rem 0 0.7rem;
 }

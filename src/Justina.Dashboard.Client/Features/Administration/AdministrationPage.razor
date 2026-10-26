@@ -70,14 +70,27 @@
                             {
                                 <div class="admin-field">
                                     <label for="partner-cpf">CPF</label>
-                                    <input id="partner-cpf" @bind="_cpf" @bind:event="oninput" inputmode="numeric" autocomplete="off" aria-describedby="@PartnerValidationId" />
+                                    <input id="partner-cpf" value="@_cpf" @oninput="HandleCpfInput" @onblur="HandleCpfBlur"
+                                           inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00"
+                                           aria-invalid="@IsCpfInvalid" aria-describedby="@CpfDescribedBy" />
+                                    @if (IsCpfInvalid)
+                                    {
+                                        <p id="partner-cpf-error" class="admin-field__error" role="alert">CPF inválido. Confira os dígitos informados.</p>
+                                    }
                                 </div>
                             }
                             else
                             {
                                 <div class="admin-field">
                                     <label for="partner-cnpj">CNPJ</label>
-                                    <input id="partner-cnpj" @bind="_cnpj" @bind:event="oninput" inputmode="numeric" autocomplete="off" aria-describedby="@PartnerValidationId" />
+                                    <input id="partner-cnpj" value="@_cnpj" @oninput="HandleCnpjInput" @onblur="HandleCnpjBlur"
+                                           inputmode="text" autocapitalize="characters" spellcheck="false" autocomplete="off"
+                                           maxlength="18" placeholder="00.000.000/0000-00"
+                                           aria-invalid="@IsCnpjInvalid" aria-describedby="@CnpjDescribedBy" />
+                                    @if (IsCnpjInvalid)
+                                    {
+                                        <p id="partner-cnpj-error" class="admin-field__error" role="alert">CNPJ inválido. Confira letras, números e dígitos verificadores.</p>
+                                    }
                                 </div>
                             }
                         </div>

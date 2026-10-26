@@ -1,5 +1,6 @@
 using Justina.Ui.Shared.Administration;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace Justina.Dashboard.Client.Features.Administration;
 
@@ -26,8 +27,14 @@ public partial class AdministrationPage : ComponentBase
     private string? _catalogError;
     private bool _isLoading = true;
     private bool _creatingPartner;
+    private bool _cpfTouched;
+    private bool _cnpjTouched;
 
     private string? PartnerValidationId => _partnerErrors.Count > 0 ? "partner-validation" : null;
+    private bool IsCpfInvalid => _cpfTouched && !IsValidCpf(_cpf);
+    private bool IsCnpjInvalid => _cnpjTouched && !IsValidCnpj(_cnpj);
+    private string? CpfDescribedBy => IsCpfInvalid ? "partner-cpf-error" : PartnerValidationId;
+    private string? CnpjDescribedBy => IsCnpjInvalid ? "partner-cnpj-error" : PartnerValidationId;
 
     private IReadOnlyList<AdministrationLevelOption> LevelOptions => _partnerCatalog?.Levels
         .Select(level => new AdministrationLevelOption(
@@ -77,10 +84,28 @@ public partial class AdministrationPage : ComponentBase
         _partnerKind = args.Value?.ToString() == "company" ? "company" : "individual";
         _cpf = string.Empty;
         _cnpj = string.Empty;
+        _cpfTouched = false;
+        _cnpjTouched = false;
         _partnerErrors.Clear();
     }
 
     private void ClearPartnerErrors(ChangeEventArgs? _) => _partnerErrors.Clear();
+
+    private void HandleCpfInput(ChangeEventArgs args)
+    {
+        _cpf = FormatCpf(args.Value?.ToString());
+        _partnerErrors.Clear();
+    }
+
+    private void HandleCnpjInput(ChangeEventArgs args)
+    {
+        _cnpj = FormatCnpj(args.Value?.ToString());
+        _partnerErrors.Clear();
+    }
+
+    private void HandleCpfBlur(FocusEventArgs _) => _cpfTouched = true;
+
+    private void HandleCnpjBlur(FocusEventArgs _) => _cnpjTouched = true;
 
     private Task TogglePartnerScopeAsync(AdministrationPermissionToggle toggle)
     {
@@ -101,6 +126,8 @@ public partial class AdministrationPage : ComponentBase
         _partnerErrors.Clear();
         _pageError = null;
         _pageSuccess = null;
+        _cpfTouched = true;
+        _cnpjTouched = true;
         if (string.IsNullOrWhiteSpace(_partnerName))
         {
             _partnerErrors.Add(_partnerKind == "individual" ? "Informe o nome completo." : "Informe a razão social.");
@@ -110,9 +137,17 @@ public partial class AdministrationPage : ComponentBase
         {
             _partnerErrors.Add("Informe o CPF do parceiro.");
         }
+        else if (_partnerKind == "individual" && !IsValidCpf(_cpf))
+        {
+            _partnerErrors.Add("CPF inválido. Confira os números e os dígitos verificadores.");
+        }
         else if (_partnerKind == "company" && string.IsNullOrWhiteSpace(_cnpj))
         {
             _partnerErrors.Add("Informe o CNPJ da empresa.");
+        }
+        else if (_partnerKind == "company" && !IsValidCnpj(_cnpj))
+        {
+            _partnerErrors.Add("CNPJ inválido. Confira as letras, os números e os dígitos verificadores.");
         }
 
         if (string.IsNullOrWhiteSpace(_street) || string.IsNullOrWhiteSpace(_city) || string.IsNullOrWhiteSpace(_state))
@@ -593,6 +628,87 @@ public partial class AdministrationPage : ComponentBase
         "documents" => "Documentos",
         _ => fallback
     };
+
+    private static string FormatCpf(string? value)
+    {
+        var digits = new string((value ?? string.Empty).Where(char.IsAsciiDigit).Take(11).ToArray());
+        var formatted = new System.Text.StringBuilder(digits.Length + 3);
+        for (var index = 0; index < digits.Length; index++)
+        {
+            if (index is 3 or 6) formatted.Append('.');
+            if (index == 9) formatted.Append('-');
+            formatted.Append(digits[index]);
+        }
+
+        return formatted.ToString();
+    }
+
+    private static string FormatCnpj(string? value)
+    {
+        var characters = new string((value ?? string.Empty)
+            .Where(char.IsAsciiLetterOrDigit)
+            .Select(char.ToUpperInvariant)
+            .Take(14)
+            .ToArray());
+        var formatted = new System.Text.StringBuilder(characters.Length + 4);
+        for (var index = 0; index < characters.Length; index++)
+        {
+            if (index == 2) formatted.Append('.');
+            if (index == 5) formatted.Append('.');
+            if (index == 8) formatted.Append('/');
+            if (index == 12) formatted.Append('-');
+            formatted.Append(characters[index]);
+        }
+
+        return formatted.ToString();
+    }
+
+    private static bool IsValidCpf(string value)
+    {
+        var digits = new string(value.Where(char.IsAsciiDigit).ToArray());
+        if (digits.Length != 11 || digits.All(character => character == digits[0]))
+        {
+            return false;
+        }
+
+        var first = CalculateCheckDigit(digits[..9], [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+        var second = CalculateCheckDigit(digits[..10], [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+        return digits[9] - '0' == first && digits[10] - '0' == second;
+    }
+
+    private static bool IsValidCnpj(string value)
+    {
+        var characters = new string(value.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+        if (characters.Length != 14
+            || characters[..12].Any(character => !char.IsAsciiLetterOrDigit(character))
+            || !characters[12..].All(char.IsAsciiDigit)
+            || characters.All(character => character == characters[0]))
+        {
+            return false;
+        }
+
+        var first = CalculateCnpjCheckDigit(characters[..12], [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+        var second = CalculateCnpjCheckDigit(characters[..13], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+        return characters[12] - '0' == first && characters[13] - '0' == second;
+    }
+
+    private static int CalculateCheckDigit(string source, IReadOnlyList<int> weights)
+    {
+        var sum = source.Select((character, index) => (character - '0') * weights[index]).Sum();
+        var remainder = sum % 11;
+        return remainder < 2 ? 0 : 11 - remainder;
+    }
+
+    private static int CalculateCnpjCheckDigit(string source, IReadOnlyList<int> weights)
+    {
+        var sum = source.Select((character, index) =>
+        {
+            var value = char.IsAsciiDigit(character) ? character - '0' : character - 'A' + 17;
+            return value * weights[index];
+        }).Sum();
+        var remainder = sum % 11;
+        return remainder < 2 ? 0 : 11 - remainder;
+    }
 
     private static AdministrationGrant ToSharedGrant(PermissionGrantDto grant) =>
         new(grant.ModuleKey, grant.ResourceKey, grant.ActionKey);
