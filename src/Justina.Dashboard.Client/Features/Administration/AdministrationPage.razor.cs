@@ -27,6 +27,7 @@ public partial class AdministrationPage : ComponentBase
     private string? _catalogError;
     private bool _isLoading = true;
     private bool _creatingPartner;
+    private bool _showManagement;
     private bool _cpfTouched;
     private bool _cnpjTouched;
 
@@ -46,6 +47,29 @@ public partial class AdministrationPage : ComponentBase
         .ToArray() ?? Array.Empty<AdministrationLevelOption>();
 
     private IReadOnlyList<AdministrationActionOption> PartnerScopeActions => BuildActionOptions(_initialCatalog, _maximumScope);
+
+    private void ShowManagement() => _showManagement = true;
+
+    private void ShowRegistration() => _showManagement = false;
+
+    private void StartNewPartner()
+    {
+        _showManagement = false;
+        _partner = null;
+        _partnerCatalog = null;
+        _contacts.Clear();
+        _maximumScope.Clear();
+        _partnerErrors.Clear();
+        _partnerKind = "individual";
+        _partnerName = string.Empty;
+        _cpf = string.Empty;
+        _cnpj = string.Empty;
+        _street = string.Empty;
+        _city = string.Empty;
+        _state = string.Empty;
+        _pageError = null;
+        _pageSuccess = null;
+    }
 
     protected override async Task OnInitializedAsync()
     {

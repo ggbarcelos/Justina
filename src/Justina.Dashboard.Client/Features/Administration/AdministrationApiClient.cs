@@ -25,6 +25,31 @@ internal sealed class AdministrationApiClient(HttpClient http)
     public Task<PartnerDto?> CreatePartnerAsync(CreatePartnerRequestDto request, CancellationToken cancellationToken = default) =>
         SendJsonAsync<CreatePartnerRequestDto, PartnerDto>(HttpMethod.Post, $"{Api}/partners", request, cancellationToken);
 
+    public async Task<IReadOnlyList<PartnerDto>?> GetPartnersAsync(CancellationToken cancellationToken = default)
+    {
+        var page = await GetAsync<PagedResponseDto<PartnerDto>>($"{Api}/partners?page=1&pageSize=100", cancellationToken)
+            .ConfigureAwait(false);
+        return page?.Items;
+    }
+
+    public async Task<IReadOnlyList<ContactDto>?> GetContactsAsync(Guid partnerId, CancellationToken cancellationToken = default)
+    {
+        var page = await GetAsync<PagedResponseDto<ContactDto>>(
+            $"{Api}/partners/{partnerId:D}/contacts?page=1&pageSize=100",
+            cancellationToken).ConfigureAwait(false);
+        return page?.Items;
+    }
+
+    public Task<PartnerDto?> PatchPartnerAsync(Guid partnerId, PatchPartnerRequestDto request, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<PatchPartnerRequestDto, PartnerDto>(HttpMethod.Patch, $"{Api}/partners/{partnerId:D}", request, cancellationToken);
+
+    public Task<ContactDto?> PatchContactAsync(Guid partnerId, Guid contactId, PatchContactRequestDto request, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<PatchContactRequestDto, ContactDto>(
+            HttpMethod.Patch,
+            $"{Api}/partners/{partnerId:D}/contacts/{contactId:D}",
+            request,
+            cancellationToken);
+
     public Task<ContactPreviewDto?> PreviewContactAsync(
         Guid partnerId,
         PreviewContactRequestDto request,
@@ -213,9 +238,24 @@ internal sealed record CreatePartnerRequestDto(
     string? Cnpj,
     PartnerAddressDto Address,
     PermissionGrantDto[] MaximumScope);
+internal sealed record PatchPartnerRequestDto(
+    long ExpectedRevision,
+    string? Name,
+    string? Cpf,
+    string? Cnpj,
+    PartnerAddressDto? Address,
+    string? State,
+    PermissionGrantDto[]? MaximumScope);
 internal sealed record PartnerAddressDto(string Street, string City, string State);
 internal sealed record CreateContactRequestDto(string Name, string Email, AccessSetupDto AccessSetup);
 internal sealed record PreviewContactRequestDto(string Name, string Email, long ExpectedPartnerRevision, AccessSetupDto AccessSetup);
+internal sealed record PatchContactRequestDto(
+    long ExpectedRevision,
+    long? ExpectedAssignmentRevision,
+    string? Name,
+    string? Email,
+    string? State,
+    AccessSetupDto? AccessSetup);
 internal sealed record PagedResponseDto<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int PageSize);
 internal sealed record PartnerDto(
     Guid Id,

@@ -9,17 +9,26 @@
         <div>
             <p class="admin-page__eyebrow">Administração</p>
             <h1>Parceiros e acessos</h1>
-            <p>Cadastre a parceria e defina o acesso de cada contato ao escritório.</p>
+            <p>@(_showManagement ? "Consulte cadastros, atualize dados e controle os acessos." : "Cadastre a parceria e defina o acesso de cada contato ao escritório.")</p>
         </div>
         <img class="admin-page__mark" src="images/brand/icone-justina.png" alt="" width="1254" height="1254" />
     </header>
+
+    <nav class="admin-view-switcher" aria-label="Área de parceiros">
+        <button type="button" class="@(_showManagement ? "" : "admin-view-switcher__active")" aria-pressed="@(!_showManagement)" @onclick="ShowRegistration">Cadastro inicial</button>
+        <button type="button" class="@(_showManagement ? "admin-view-switcher__active" : "")" aria-pressed="@_showManagement" @onclick="ShowManagement">Gerenciar parceiros</button>
+    </nav>
 
     <ol class="admin-journey" aria-label="Etapas do cadastro">
         <li class="@(_partner is null ? "admin-journey__current" : "admin-journey__complete")" aria-current="@(_partner is null ? "step" : null)"><span>1</span>Dados do parceiro</li>
         <li class="@(_partner is not null ? "admin-journey__current" : null)" aria-current="@(_partner is not null ? "step" : null)"><span>2</span>Contatos e acessos</li>
     </ol>
 
-    @if (_isLoading)
+    @if (_showManagement)
+    {
+        <PartnerManagement OnRegisterPartnerRequested="StartNewPartner" />
+    }
+    else if (_isLoading)
     {
         <p class="admin-state admin-state--loading" role="status" aria-live="polite">Carregando as opções de acesso…</p>
     }
