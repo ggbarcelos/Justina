@@ -55,8 +55,11 @@ services:
       Mail__Port: ${MAIL_PORT:-1025}
       Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__Authentication: ${MAIL_AUTHENTICATION:-Auto}
       Mail__UserName: ${MAIL_USERNAME:-}
       Mail__Password: ${MAIL_PASSWORD:-}
+      Mail__OAuthClientId: ${MAIL_OAUTH_CLIENT_ID:-}
+      Mail__OAuthRefreshToken: ${MAIL_OAUTH_REFRESH_TOKEN:-}
       DataProtection__KeyRingPath: /var/lib/justina/keyring
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
@@ -115,8 +118,11 @@ services:
       Mail__Port: ${MAIL_PORT:-1025}
       Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__Authentication: ${MAIL_AUTHENTICATION:-Auto}
       Mail__UserName: ${MAIL_USERNAME:-}
       Mail__Password: ${MAIL_PASSWORD:-}
+      Mail__OAuthClientId: ${MAIL_OAUTH_CLIENT_ID:-}
+      Mail__OAuthRefreshToken: ${MAIL_OAUTH_REFRESH_TOKEN:-}
       DataProtection__KeyRingPath: /var/lib/justina/keyring
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
@@ -273,8 +279,11 @@ services:
       Mail__Port: ${MAIL_PORT:-1025}
       Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__Authentication: ${MAIL_AUTHENTICATION:-Auto}
       Mail__UserName: ${MAIL_USERNAME:-}
       Mail__Password: ${MAIL_PASSWORD:-}
+      Mail__OAuthClientId: ${MAIL_OAUTH_CLIENT_ID:-}
+      Mail__OAuthRefreshToken: ${MAIL_OAUTH_REFRESH_TOKEN:-}
     secrets:
       - source: data-protection-certificate
         target: dataprotection.pfx
@@ -290,6 +299,7 @@ services:
     networks:
       - application
       - mail
+      - outbound
     profiles:
       - setup
     restart: "no"
