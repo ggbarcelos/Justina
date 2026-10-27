@@ -51,7 +51,10 @@ if (!migrationMode)
     builder.Services.AddPreContractsFeature();
     builder.Services.AddTrustedProxy(builder.Configuration);
 }
-builder.Services.AddScoped<GetOfflineSummariesHandler>();
+if (!migrationMode)
+{
+    builder.Services.AddScoped<GetOfflineSummariesHandler>();
+}
 
 var app = builder.Build();
 
