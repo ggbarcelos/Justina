@@ -84,8 +84,8 @@ public partial class MainLayout : LayoutComponentBase
 
                 _session = null;
                 _announceSessionChangeAfterLogin = false;
-                await ClearPushAfterSessionLossAsync();
                 NavigateToLogin();
+                await ClearPushAfterSessionLossAsync();
                 return null;
             }
 
@@ -100,8 +100,8 @@ public partial class MainLayout : LayoutComponentBase
 
                 _session = null;
                 _announceSessionChangeAfterLogin = false;
-                await ClearPushAfterSessionLossAsync();
                 NavigateToLogin();
+                await ClearPushAfterSessionLossAsync();
                 return null;
             }
 
@@ -260,9 +260,10 @@ public partial class MainLayout : LayoutComponentBase
     {
         try
         {
-            await JS.InvokeVoidAsync("justinaPush.takeOverSession");
+            using var timeout = new CancellationTokenSource(LogoutBrowserCleanupTimeout);
+            await JS.InvokeVoidAsync("justinaPush.takeOverSession", timeout.Token);
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or OperationCanceledException)
         {
             // Keep the page fail-closed if the worker bridge is unavailable.
         }
