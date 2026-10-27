@@ -1,11 +1,62 @@
 @page "/leads"
 @using Microsoft.AspNetCore.Components.Forms
 
-<PageTitle>Cadastrar lead — Justina</PageTitle>
+<PageTitle>Leads — Justina</PageTitle>
 
-<section class="partner-lead" aria-labelledby="partner-lead-title">
+<section class="@(_showForm ? "partner-lead" : "partner-lead partner-lead--list")" aria-labelledby="partner-lead-title">
+    @if (!_showForm)
+    {
+        <header class="crm-header">
+            <div><h1 id="partner-lead-title">Leads</h1><p class="partner-lead__intro">Acompanhe os contatos cadastrados pela sua parceria.</p></div>
+            <button class="partner-lead__submit" type="button" @onclick="OpenForm">Cadastrar lead</button>
+        </header>
+        @if (_loadingList)
+        {
+            <div class="crm-state" role="status">Carregando leads…</div>
+        }
+        else if (_listError is not null)
+        {
+            <div class="crm-state" role="alert"><p>@_listError</p><button class="partner-lead__retry" type="button" @onclick="ReloadListAsync">Tentar novamente</button></div>
+        }
+        else if (_totalCount == 0)
+        {
+            <div class="crm-state"><h2>Nenhum lead cadastrado</h2><p>Cadastre um contato para iniciar o acompanhamento.</p><button class="partner-lead__retry" type="button" @onclick="OpenForm">Cadastrar lead</button></div>
+        }
+        else
+        {
+            <div class="crm-toolbar">
+                <div><strong>@_totalCount lead(s)</strong><span> na parceria</span></div>
+                <div class="crm-search"><label for="lead-search">Buscar nesta página</label><input id="lead-search" class="partner-lead__input" type="search" @bind="_search" @bind:event="oninput" placeholder="Nome, contato ou e-mail" /></div>
+            </div>
+            @if (!FilteredLeads.Any())
+            {
+                <div class="crm-state"><p>Nenhum resultado nesta página. Ajuste a busca ou navegue pelas páginas.</p></div>
+            }
+            else
+            {
+                <div class="crm-list" aria-label="Lista de leads">
+                    <div class="crm-list__heading" aria-hidden="true"><span>Contato</span><span>Etapa e status</span><span>Cadastro</span></div>
+                    @foreach (var lead in FilteredLeads)
+                    {
+                        <article class="crm-row" @key="lead.Id">
+                            <div class="crm-row__contact"><strong>@lead.Lead.Name</strong><span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span><details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details></div>
+                            <div class="crm-row__status"><span class="crm-badge">@StateLabel(lead.Stage)</span><span>@StateLabel(lead.Status)</span></div>
+                            <div class="crm-row__date"><span class="crm-row__mobile-label">Cadastro</span>@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                        </article>
+                    }
+                </div>
+            }
+            <nav class="crm-pagination" aria-label="Paginação de leads">
+                <button type="button" class="partner-lead__retry" @onclick="PreviousPageAsync" disabled="@(_page <= 1)">Anterior</button>
+                <span>Página @_page de @TotalPages</span>
+                <button type="button" class="partner-lead__retry" @onclick="NextPageAsync" disabled="@(_page >= TotalPages)">Próxima</button>
+            </nav>
+        }
+    }
+    else
+    {
     <header class="partner-lead__heading-block">
-        <p class="partner-lead__eyebrow">Área parceira · Cadastro de lead</p>
+        <button type="button" class="crm-back" @onclick="ReturnToListAsync" disabled="@_busy">← Voltar para leads</button>
         <h1 id="partner-lead-title">Cadastrar lead</h1>
         <p class="partner-lead__intro">
             Informe os dados do possível cliente e da demanda. O cadastro ficará vinculado à sua parceria.
@@ -32,8 +83,8 @@
             <p>O lead foi encaminhado à fila comercial. A solicitação de reunião ainda não está disponível nesta área.</p>
             <dl class="partner-lead__receipt">
                 <div><dt>Identificador</dt><dd>@_createdLead.AttendanceId.ToString("D")</dd></div>
-                <div><dt>Etapa</dt><dd>@_createdLead.Stage</dd></div>
-                <div><dt>Status</dt><dd>@_createdLead.Status</dd></div>
+                <div><dt>Etapa</dt><dd>@StateLabel(_createdLead.Stage)</dd></div>
+                <div><dt>Status</dt><dd>@StateLabel(_createdLead.Status)</dd></div>
                 <div><dt>Autoria</dt><dd>Sessão parceira ativa</dd></div>
                 @if (_selectedPdf is not null)
                 {
@@ -63,7 +114,7 @@
                     }
                 </div>
             }
-            <a class="partner-lead__back-link" href="/">Voltar ao início</a>
+            <button type="button" class="partner-lead__retry" @onclick="ReturnToListAsync" disabled="@_busy">Voltar para leads</button>
         </section>
     }
     else
@@ -119,5 +170,6 @@
                 <p class="partner-lead__required-note">* Campos obrigatórios</p>
             </div>
         </EditForm>
+    }
     }
 </section>

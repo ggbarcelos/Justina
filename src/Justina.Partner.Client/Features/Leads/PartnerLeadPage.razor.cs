@@ -13,7 +13,7 @@ public partial class PartnerLeadPage : ComponentBase
     private PartnerLeadApiClient Api => _api ??= new PartnerLeadApiClient(Http);
     private PartnerLeadApiClient? _api;
 
-    private readonly LeadInput _model = new();
+    private LeadInput _model = new();
     private EditContext _editContext = null!;
     private IBrowserFile? _selectedPdf;
     private PartnerLeadCreated? _createdLead;
@@ -29,6 +29,74 @@ public partial class PartnerLeadPage : ComponentBase
     protected override void OnInitialized()
     {
         _editContext = new EditContext(_model);
+    }
+
+    private bool _showForm;
+    private bool _loadingList = true;
+    private string? _listError;
+    private string _search = string.Empty;
+    private int _page = 1;
+    private int _totalCount;
+    private const int PageSize = 10;
+    private IReadOnlyList<PartnerAttendanceDetail> _leads = [];
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling((double)_totalCount / PageSize));
+    private IEnumerable<PartnerAttendanceDetail> FilteredLeads => _leads.Where(lead =>
+        string.IsNullOrWhiteSpace(_search) || lead.Lead.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+        || lead.Lead.Contact.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+        || lead.Lead.Email.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync() => await LoadListAsync();
+
+    private async Task LoadListAsync()
+    {
+        _loadingList = true;
+        _listError = null;
+        try
+        {
+            var page = await Api.ListAsync(_page, PageSize, CancellationToken.None);
+            if (!page.IsSuccess || page.Value is null)
+            {
+                _listError = page.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized
+                    ? "Sua sessão não tem autorização para consultar leads. Fale com o administrador."
+                    : "Não foi possível carregar os leads. Tente novamente.";
+                return;
+            }
+            _totalCount = page.Value.TotalCount;
+            var details = await Task.WhenAll(page.Value.Items.Select(item => Api.GetAsync(item.Id, CancellationToken.None)));
+            if (details.Any(item => !item.IsSuccess || item.Value is null))
+            {
+                _listError = "Não foi possível carregar os dados dos contatos. Tente novamente.";
+                return;
+            }
+            _leads = details.Select(item => item.Value!).ToArray();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            _listError = "Não foi possível carregar os leads. Verifique sua conexão e tente novamente.";
+        }
+        finally { _loadingList = false; }
+    }
+
+    private Task ReloadListAsync() => LoadListAsync();
+    private async Task PreviousPageAsync() { if (_page > 1) { _page--; _search = string.Empty; await LoadListAsync(); } }
+    private async Task NextPageAsync() { if (_page < TotalPages) { _page++; _search = string.Empty; await LoadListAsync(); } }
+    private void OpenForm()
+    {
+        _model = new LeadInput();
+        _editContext = new EditContext(_model);
+        _selectedPdf = null;
+        _createdLead = null;
+        _leadCreated = _pdfUploaded = _canReplacePdf = _messageIsError = false;
+        _message = _uploadIdempotencyKey = null;
+        _serverErrors = new Dictionary<string, string[]>();
+        _showForm = true;
+    }
+    private async Task ReturnToListAsync()
+    {
+        _showForm = false;
+        _page = 1;
+        _search = string.Empty;
+        await LoadListAsync();
     }
 
     private async Task HandleSubmitAsync(EditContext editContext)
@@ -179,6 +247,14 @@ public partial class PartnerLeadPage : ComponentBase
         };
         _messageIsError = true;
     }
+
+    private static string StateLabel(string value) => value switch
+    {
+        "new" => "Novo",
+        "awaiting_assignment" => "Aguardando responsável",
+        "assigned" => "Atribuído",
+        _ => value
+    };
 
     private string? FieldError(string field) =>
         _serverErrors.TryGetValue(field, out var errors) ? string.Join(" ", errors) : null;

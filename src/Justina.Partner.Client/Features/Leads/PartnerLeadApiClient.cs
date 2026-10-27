@@ -15,6 +15,22 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
         PropertyNameCaseInsensitive = true
     };
 
+    public async Task<PartnerLeadApiResult<PartnerAttendancePage>> ListAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Get, $"{Api}/attendances?page={page}&pageSize={pageSize}");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<PartnerAttendancePage>(JsonOptions, cancellationToken).ConfigureAwait(false) : null;
+        return new(response.StatusCode, body, new Dictionary<string, string[]>());
+    }
+
+    public async Task<PartnerLeadApiResult<PartnerAttendanceDetail>> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Get, $"{Api}/attendances/{id:D}");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<PartnerAttendanceDetail>(JsonOptions, cancellationToken).ConfigureAwait(false) : null;
+        return new(response.StatusCode, body, new Dictionary<string, string[]>());
+    }
+
     public async Task<PartnerLeadApiResult<PartnerLeadCreated>> CreateAsync(
         PartnerLeadRequest payload,
         CancellationToken cancellationToken)
@@ -120,3 +136,8 @@ internal sealed record PartnerLeadApiResult<T>(HttpStatusCode StatusCode, T? Val
 {
     public bool IsSuccess => (int)StatusCode is >= 200 and < 300;
 }
+
+internal sealed record PartnerAttendancePage(IReadOnlyList<PartnerAttendanceItem> Items, int Page, int PageSize, int TotalCount);
+internal sealed record PartnerAttendanceItem(Guid Id, string Stage, string Status);
+internal sealed record PartnerAttendanceDetail(Guid Id, string Stage, string Status, PartnerAttendanceLead Lead);
+internal sealed record PartnerAttendanceLead(string Name, string Contact, string Email, string Reason, DateTimeOffset CreatedAt);
