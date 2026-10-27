@@ -1,14 +1,14 @@
 @page "/leads"
 @using Microsoft.AspNetCore.Components.Forms
 
-<PageTitle>Novo atendimento — Justina</PageTitle>
+<PageTitle>Cadastrar lead — Justina</PageTitle>
 
 <section class="partner-lead" aria-labelledby="partner-lead-title">
     <header class="partner-lead__heading-block">
-        <p class="partner-lead__eyebrow">Área parceira · Novo atendimento</p>
-        <h1 id="partner-lead-title">Registrar atendimento</h1>
+        <p class="partner-lead__eyebrow">Área parceira · Cadastro de lead</p>
+        <h1 id="partner-lead-title">Cadastrar lead</h1>
         <p class="partner-lead__intro">
-            Informe os dados de contato e o motivo do atendimento. O vínculo e a autoria ficam associados à sua sessão ativa.
+            Informe os dados do possível cliente e da demanda. O cadastro ficará vinculado à sua parceria.
         </p>
     </header>
 
@@ -28,7 +28,8 @@
     {
         <section class="partner-lead__confirmation" aria-labelledby="partner-lead-confirmation-title">
             <p class="partner-lead__confirmation-label">Registro confirmado</p>
-            <h2 id="partner-lead-confirmation-title">Atendimento criado</h2>
+            <h2 id="partner-lead-confirmation-title">Lead cadastrado</h2>
+            <p>O lead foi encaminhado à fila comercial. A solicitação de reunião ainda não está disponível nesta área.</p>
             <dl class="partner-lead__receipt">
                 <div><dt>Identificador</dt><dd>@_createdLead.AttendanceId.ToString("D")</dd></div>
                 <div><dt>Etapa</dt><dd>@_createdLead.Stage</dd></div>
@@ -113,7 +114,7 @@
 
             <div class="partner-lead__actions">
                 <button type="submit" class="partner-lead__submit" disabled="@_busy">
-                    @(_busy ? "Registrando atendimento…" : "Registrar atendimento")
+                    @(_busy ? "Cadastrando lead…" : "Cadastrar lead")
                 </button>
                 <p class="partner-lead__required-note">* Campos obrigatórios</p>
             </div>

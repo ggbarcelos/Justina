@@ -100,6 +100,8 @@ Como parceiro comercial autenticado ou usuário interno autorizado, quero regist
 
 Como usuário autorizado da equipe interna ou de parceiro comercial, quero consultar horários disponíveis e registrar o horário combinado com o cliente fora da Justina; como comercial, quero acompanhar o agendamento e sugerir alternativas, para realizar a reunião sem conflito de agenda.
 
+Na área parceira, o fluxo começa pelo cadastro do lead. Depois do cadastro, o parceiro deve poder solicitar uma reunião vinculada a esse lead; a solicitação deve ser encaminhada à equipe comercial, que participará da reunião. Cadastro, solicitação e confirmação de horário são ações distintas, e uma solicitação não significa que a reunião já foi marcada.
+
 **Por que P1**: Viabiliza a passagem da entrada para a reunião.
 
 **Teste independente**: Consultar agenda, escolher opção, confirmar e reagendar com atualização a todos os participantes.

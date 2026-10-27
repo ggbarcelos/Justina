@@ -10,7 +10,7 @@
             <p>Organize suas demandas e encontre os recursos disponibilizados pelo escritório para a sua parceria.</p>
             @if (CanCreateLead)
             {
-                <a class="home-button" href="/leads"><NavigationIcon Name="/leads" />Registrar atendimento</a>
+                <a class="home-button" href="/leads"><NavigationIcon Name="/leads" />Cadastrar lead</a>
             }
             else
             {
@@ -23,7 +23,7 @@
     <div class="home-actions home-actions--partner">
         @if (CanCreateLead)
         {
-            <a class="home-action" href="/leads"><span class="home-action__icon"><NavigationIcon Name="/leads" /></span><h3>Um novo atendimento</h3><p>Envie os dados da demanda e o documento inicial para o escritório.</p><span class="home-action__link">Começar cadastro <span aria-hidden="true">↗</span></span></a>
+            <a class="home-action" href="/leads"><span class="home-action__icon"><NavigationIcon Name="/leads" /></span><h3>Cadastrar lead</h3><p>Registre os dados de um possível cliente e da sua demanda.</p><span class="home-action__link">Começar cadastro <span aria-hidden="true">↗</span></span></a>
         }
         <a class="home-action" href="/notifications/preferences"><span class="home-action__icon"><NavigationIcon Name="/notifications/preferences" /></span><h3>Notificações do seu jeito</h3><p>Escolha como receber os avisos disponíveis para sua conta e este dispositivo.</p><span class="home-action__link">Ajustar preferências <span aria-hidden="true">↗</span></span></a>
     </div>

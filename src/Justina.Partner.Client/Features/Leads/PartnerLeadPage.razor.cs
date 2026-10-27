@@ -48,13 +48,13 @@ public partial class PartnerLeadPage : ComponentBase
                 CancellationToken.None);
             if (!result.IsSuccess || result.Value is null)
             {
-                ShowApiError(result.StatusCode, result.Errors, "Não foi possível registrar o atendimento. Confira os dados e tente novamente.");
+                ShowApiError(result.StatusCode, result.Errors, "Não foi possível cadastrar o lead. Confira os dados e tente novamente.");
                 return;
             }
 
             _createdLead = result.Value;
             _leadCreated = true;
-            _message = $"Atendimento {_createdLead.AttendanceId:D} registrado. A autoria foi associada à sua sessão da área parceira.";
+            _message = $"Lead cadastrado e encaminhado à fila comercial.";
             _messageIsError = false;
 
             if (_selectedPdf is not null)
@@ -155,7 +155,7 @@ public partial class PartnerLeadPage : ComponentBase
             _pdfUploaded = true;
             _canReplacePdf = false;
             _uploadIdempotencyKey = null;
-            _message = "Atendimento registrado e PDF inicial enviado com segurança.";
+            _message = "Lead cadastrado e PDF inicial enviado com segurança.";
             _messageIsError = false;
             return;
         }
