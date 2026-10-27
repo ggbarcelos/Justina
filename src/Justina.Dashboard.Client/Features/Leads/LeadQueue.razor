@@ -24,6 +24,16 @@
             <label for="queue-status">Estado</label>
             <input id="queue-status" @bind="_statusFilter" @bind:event="oninput" autocomplete="off" />
         </div>
+        <div class="lead-field">
+            <label for="queue-temperature">Temperatura</label>
+            <select id="queue-temperature" @bind="_temperatureFilter">
+                <option value="">Todas</option>
+                <option value="unclassified">Não classificado</option>
+                <option value="hot">Quente</option>
+                <option value="warm">Morno</option>
+                <option value="cold">Frio</option>
+            </select>
+        </div>
         <button class="lead-button lead-button--secondary" type="submit" disabled="@_isLoading">Aplicar filtros</button>
         <button class="lead-text-button" type="button" @onclick="ClearFiltersAsync" disabled="@_isLoading">Limpar</button>
     </form>
@@ -79,6 +89,17 @@
                                 <dt>Responsável</dt>
                                 <dd>@(item.AssignedTo?.ToString() ?? "Não atribuído")</dd>
                             </div>
+                            <div>
+                                <dt>Temperatura</dt>
+                                <dd>@TemperatureLabel(item.Temperature)</dd>
+                            </div>
+                            @if (item.NextActionAt is DateTimeOffset nextActionAt)
+                            {
+                                <div>
+                                    <dt>Próxima ação</dt>
+                                    <dd>@NextActionLabel(item.NextAction) · @nextActionAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+                                </div>
+                            }
                         </dl>
                         <a class="lead-queue-row__open" href="/attendances/@item.Id">Abrir atendimento</a>
                     </article>
@@ -92,3 +113,22 @@
         </nav>
     }
 </main>
+
+@code {
+    private static string TemperatureLabel(string value) => value switch
+    {
+        "hot" => "Quente",
+        "warm" => "Morno",
+        "cold" => "Frio",
+        _ => "Não classificado"
+    };
+
+    private static string NextActionLabel(string value) => value switch
+    {
+        "contact" => "Entrar em contato",
+        "schedule_meeting" => "Agendar reunião",
+        "request_documents" => "Solicitar documentos",
+        "follow_up" => "Retomar contato",
+        _ => "Sem próxima ação"
+    };
+}

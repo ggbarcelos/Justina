@@ -11,6 +11,7 @@ public partial class LeadQueue : ComponentBase
     private AttendanceQueueResponse? _queue;
     private string _stageFilter = string.Empty;
     private string _statusFilter = string.Empty;
+    private string _temperatureFilter = string.Empty;
     private string? _loadError;
     private bool _isLoading = true;
 
@@ -30,6 +31,7 @@ public partial class LeadQueue : ComponentBase
     {
         _stageFilter = string.Empty;
         _statusFilter = string.Empty;
+        _temperatureFilter = string.Empty;
         await LoadQueueAsync(page: 1);
     }
 
@@ -43,7 +45,7 @@ public partial class LeadQueue : ComponentBase
         _loadError = null;
         try
         {
-            var response = await _api.GetQueueAsync(_stageFilter, _statusFilter, page, PageSize, CancellationToken.None);
+            var response = await _api.GetQueueAsync(_stageFilter, _statusFilter, _temperatureFilter, page, PageSize, CancellationToken.None);
             if (!response.IsSuccess || response.Value is null)
             {
                 _queue = null;

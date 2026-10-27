@@ -117,7 +117,7 @@ public partial class PartnerLeadPage : ComponentBase
         try
         {
             var result = await Api.CreateAsync(
-                new PartnerLeadRequest(_model.Name.Trim(), _model.Contact.Trim(), _model.Email.Trim(), _model.Reason.Trim()),
+                new PartnerLeadRequest(_model.Name.Trim(), _model.Contact.Trim(), _model.Email.Trim(), _model.Reason.Trim(), _model.Source, _model.PartyKind),
                 CancellationToken.None);
             if (!result.IsSuccess || result.Value is null)
             {
@@ -261,6 +261,32 @@ public partial class PartnerLeadPage : ComponentBase
         _ => value
     };
 
+    private static string TemperatureLabel(string value) => value switch
+    {
+        "hot" => "Quente",
+        "warm" => "Morno",
+        "cold" => "Frio",
+        _ => "Ainda não classificado"
+    };
+
+    private static string SourceLabel(string value) => value switch
+    {
+        "referral" => "Indicação",
+        "whatsapp" => "WhatsApp",
+        "website" => "Site",
+        "social_media" => "Redes sociais",
+        "event" => "Evento",
+        "other" => "Outro",
+        _ => "Não informada"
+    };
+
+    private static string PartyKindLabel(string value) => value switch
+    {
+        "individual" => "Pessoa física",
+        "company" => "Pessoa jurídica",
+        _ => "Não informado"
+    };
+
     private string? FieldError(string field) =>
         _serverErrors.TryGetValue(field, out var errors) ? string.Join(" ", errors) : null;
 
@@ -272,6 +298,9 @@ public partial class PartnerLeadPage : ComponentBase
 
     private sealed class LeadInput
     {
+        public string Source { get; set; } = "unspecified";
+        public string PartyKind { get; set; } = "unknown";
+
         [Required(ErrorMessage = "Informe o nome do contato.")]
         [StringLength(256, ErrorMessage = "Use no máximo 256 caracteres.")]
         public string Name { get; set; } = string.Empty;

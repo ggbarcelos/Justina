@@ -482,6 +482,11 @@
     font-size: .8rem;
 }
 .crm-badge { padding: .2rem .6rem; border-radius: 1rem; background: #e8f1ed; color: var(--navy); font-size: .8rem; font-weight: 650; }
+.crm-temperature { display: inline-flex; align-items: center; gap: .35rem; color: #596c60; font-size: .8rem; font-weight: 650; }
+.crm-temperature::before { width: .5rem; height: .5rem; border-radius: 50%; background: #87968b; content: ""; }
+.crm-temperature--hot::before { background: #a33a2b; }
+.crm-temperature--warm::before { background: #aa761c; }
+.crm-temperature--cold::before { background: #397391; }
 .crm-details { max-width: 100%; margin-top: .45rem; padding-top: .7rem; border-top: 1px solid #e8eeea; }
 .crm-details summary { color: var(--navy); cursor: pointer; font-size: .88rem; font-weight: 650; }
 .crm-details p { margin: .55rem 0 0; color: var(--ink); font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }

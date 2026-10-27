@@ -125,6 +125,35 @@
     padding: 0.8rem 1rem;
 }
 
+.lead-follow-up {
+    align-items: end;
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.lead-follow-up .lead-button {
+    min-height: 2.8rem;
+}
+
+.lead-follow-up select,
+.lead-follow-up input {
+    background: var(--lead-surface);
+    border: 1px solid var(--lead-line);
+    border-radius: 0.25rem;
+    color: var(--lead-ink);
+    font: inherit;
+    min-height: 2.8rem;
+    padding: 0.45rem 0.65rem;
+    width: 100%;
+}
+
+.lead-follow-up select:focus-visible,
+.lead-follow-up input:focus-visible {
+    outline: 3px solid var(--lead-brass);
+    outline-offset: 2px;
+}
+
 .lead-detail__summary > div {
     display: grid;
     gap: 0.15rem;

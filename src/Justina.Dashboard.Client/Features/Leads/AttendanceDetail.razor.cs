@@ -12,8 +12,14 @@ public partial class AttendanceDetail : ComponentBase
     private IReadOnlyList<AttendanceDocument>? _documents;
     private string? _loadError;
     private string? _documentsError;
+    private string? _followUpMessage;
+    private string? _followUpError;
+    private string _temperature = "unclassified";
+    private string _nextAction = "none";
+    private DateTime _nextActionLocal = DateTime.Now.AddHours(1);
     private bool _isLoading = true;
     private bool _documentsLoading;
+    private bool _isSavingFollowUp;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -38,6 +44,9 @@ public partial class AttendanceDetail : ComponentBase
             }
 
             _attendance = response.Value;
+            _temperature = _attendance.Temperature;
+            _nextAction = _attendance.NextAction;
+            _nextActionLocal = _attendance.NextActionAt?.ToLocalTime().DateTime ?? DateTime.Now.AddHours(1);
             await LoadDocumentsAsync();
         }
         catch (HttpRequestException)
@@ -51,6 +60,64 @@ public partial class AttendanceDetail : ComponentBase
         finally
         {
             _isLoading = false;
+        }
+    }
+
+    private async Task SaveFollowUpAsync()
+    {
+        if (_attendance is null || _isSavingFollowUp)
+        {
+            return;
+        }
+
+        _followUpMessage = null;
+        _followUpError = null;
+        DateTimeOffset? nextActionAt = null;
+        if (_nextAction != "none")
+        {
+            if (_nextActionLocal == default)
+            {
+                _followUpError = "Informe a data e o horário da próxima ação.";
+                return;
+            }
+
+            nextActionAt = new DateTimeOffset(_nextActionLocal);
+        }
+
+        _isSavingFollowUp = true;
+        try
+        {
+            var response = await _api.UpdateCommercialFollowUpAsync(
+                AttendanceId,
+                new CommercialFollowUpRequest(_temperature, _nextAction, nextActionAt, _attendance.Version),
+                CancellationToken.None);
+            if (!response.IsSuccess || response.Value is null)
+            {
+                _followUpError = response.UserMessage;
+                return;
+            }
+
+            _attendance = _attendance with
+            {
+                Temperature = response.Value.Temperature,
+                NextAction = response.Value.NextAction,
+                NextActionAt = response.Value.NextActionAt,
+                Version = response.Value.Version
+            };
+            _followUpMessage = "Acompanhamento salvo no histórico do atendimento.";
+            await LoadAttendanceAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _followUpError = "Não foi possível salvar o acompanhamento. Atualize o atendimento antes de tentar novamente.";
+        }
+        catch (TaskCanceledException)
+        {
+            _followUpError = "A resposta demorou mais que o esperado. Atualize o atendimento para confirmar a gravação.";
+        }
+        finally
+        {
+            _isSavingFollowUp = false;
         }
     }
 

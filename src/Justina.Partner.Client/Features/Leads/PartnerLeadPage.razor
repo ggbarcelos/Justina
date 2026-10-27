@@ -50,6 +50,8 @@
                             <strong>@lead.Lead.Name</strong>
                             <span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span>
                             <div class="crm-card__meta"><span class="crm-badge">@StateLabel(lead.Status)</span><span>@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span></div>
+                            <div class="crm-card__meta"><span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span><span>Origem: @SourceLabel(lead.Lead.Source)</span></div>
+                            <span>Tipo de cliente: @PartyKindLabel(lead.Lead.PartyKind)</span>
                             <details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details>
                         </article>
                     }
@@ -70,6 +72,8 @@
                             <article class="crm-card" @key="lead.Id">
                                 <strong>@lead.Lead.Name</strong><span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span>
                                 <div class="crm-card__meta"><span class="crm-badge">@StateLabel(lead.Stage)</span><span>@StateLabel(lead.Status)</span></div>
+                                <div class="crm-card__meta"><span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span><span>Origem: @SourceLabel(lead.Lead.Source)</span></div>
+                                <span>Tipo de cliente: @PartyKindLabel(lead.Lead.PartyKind)</span>
                                 <span>Cadastro: @lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span>
                                 <details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details>
                             </article>
@@ -182,6 +186,27 @@
                 <p id="lead-email-help" class="partner-lead__help">Usado para contato sobre este atendimento, não para criar uma conta.</p>
                 <ValidationMessage For="() => _model.Email" />
                 @if (FieldError("email") is { } emailError) { <p id="lead-email-error" class="partner-lead__field-error">@emailError</p> }
+            </div>
+            <div class="partner-lead__field">
+                <label for="lead-source">Como esse lead chegou?</label>
+                <InputSelect id="lead-source" class="partner-lead__input" @bind-Value="_model.Source" disabled="@_busy">
+                    <option value="unspecified">Não informado</option>
+                    <option value="referral">Indicação</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="website">Site</option>
+                    <option value="social_media">Redes sociais</option>
+                    <option value="event">Evento</option>
+                    <option value="other">Outro</option>
+                </InputSelect>
+            </div>
+            <div class="partner-lead__field">
+                <label for="lead-party-kind">Tipo de cliente</label>
+                <InputSelect id="lead-party-kind" class="partner-lead__input" @bind-Value="_model.PartyKind" disabled="@_busy">
+                    <option value="unknown">Ainda não sei</option>
+                    <option value="individual">Pessoa física</option>
+                    <option value="company">Pessoa jurídica</option>
+                </InputSelect>
+                <p class="partner-lead__help">CPF/CNPJ será solicitado somente quando os dados cadastrais forem necessários para o contrato.</p>
             </div>
             </div>
             </section>

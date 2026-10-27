@@ -129,7 +129,7 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
     private sealed record CsrfResponse(string Token);
 }
 
-internal sealed record PartnerLeadRequest(string Name, string Contact, string Email, string Reason);
+internal sealed record PartnerLeadRequest(string Name, string Contact, string Email, string Reason, string Source, string PartyKind);
 internal sealed record PartnerLeadCreated(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
 internal sealed record PartnerLeadDocumentUploaded(Guid DocumentId, Guid AttendanceId, DateTimeOffset UploadedAt, string State);
 internal sealed record PartnerLeadApiResult<T>(HttpStatusCode StatusCode, T? Value, IReadOnlyDictionary<string, string[]> Errors)
@@ -138,6 +138,6 @@ internal sealed record PartnerLeadApiResult<T>(HttpStatusCode StatusCode, T? Val
 }
 
 internal sealed record PartnerAttendancePage(IReadOnlyList<PartnerAttendanceItem> Items, int Page, int PageSize, int TotalCount);
-internal sealed record PartnerAttendanceItem(Guid Id, string Stage, string Status);
-internal sealed record PartnerAttendanceDetail(Guid Id, string Stage, string Status, PartnerAttendanceLead Lead);
-internal sealed record PartnerAttendanceLead(string Name, string Contact, string Email, string Reason, DateTimeOffset CreatedAt);
+internal sealed record PartnerAttendanceItem(Guid Id, string Stage, string Status, string Temperature, string NextAction, DateTimeOffset? NextActionAt);
+internal sealed record PartnerAttendanceDetail(Guid Id, string Stage, string Status, string Temperature, string NextAction, DateTimeOffset? NextActionAt, PartnerAttendanceLead Lead);
+internal sealed record PartnerAttendanceLead(string Name, string Contact, string Email, string Reason, string Source, string PartyKind, DateTimeOffset CreatedAt);
