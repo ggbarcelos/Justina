@@ -3,7 +3,7 @@
 
 <PageTitle>CRM — Justina</PageTitle>
 
-<section class="@(_showForm ? "partner-lead" : "partner-lead partner-lead--list")" aria-labelledby="partner-lead-title">
+<section class="@(_showForm ? "partner-lead partner-lead--form-page" : "partner-lead partner-lead--list")" aria-labelledby="partner-lead-title">
     @if (!_showForm)
     {
         <header class="crm-header">
@@ -156,6 +156,12 @@
         <EditForm EditContext="_editContext" OnSubmit="HandleSubmitAsync" class="partner-lead__form" aria-busy="@_busy">
             <DataAnnotationsValidator />
 
+            <section class="partner-lead__form-section" aria-labelledby="lead-contact-heading">
+            <div class="partner-lead__section-heading">
+                <h2 id="lead-contact-heading">Dados do contato</h2>
+                <p>Como podemos identificar e entrar em contato com essa pessoa?</p>
+            </div>
+            <div class="partner-lead__contact-grid">
             <div class="partner-lead__field">
                 <label for="lead-name">Nome do contato <span aria-hidden="true">*</span></label>
                 <InputText id="lead-name" class="partner-lead__input" @bind-Value="_model.Name" autocomplete="name" maxlength="256" aria-describedby="lead-name-error" disabled="@_busy" />
@@ -177,7 +183,14 @@
                 <ValidationMessage For="() => _model.Email" />
                 @if (FieldError("email") is { } emailError) { <p id="lead-email-error" class="partner-lead__field-error">@emailError</p> }
             </div>
+            </div>
+            </section>
 
+            <section class="partner-lead__form-section" aria-labelledby="lead-request-heading">
+            <div class="partner-lead__section-heading">
+                <h2 id="lead-request-heading">Detalhes do atendimento</h2>
+                <p>Conte brevemente o que a pessoa precisa e anexe um documento, se necessário.</p>
+            </div>
             <div class="partner-lead__field">
                 <label for="lead-reason">Motivo do atendimento <span aria-hidden="true">*</span></label>
                 <InputTextArea id="lead-reason" class="partner-lead__input partner-lead__textarea" @bind-Value="_model.Reason" rows="5" maxlength="4000" aria-describedby="lead-reason-help lead-reason-error" disabled="@_busy" />
@@ -196,6 +209,7 @@
                 }
                 @if (FieldError("file") is { } fileError) { <p class="partner-lead__field-error" role="alert">@fileError</p> }
             </div>
+            </section>
 
             <div class="partner-lead__actions">
                 <button type="submit" class="partner-lead__submit" disabled="@_busy">
