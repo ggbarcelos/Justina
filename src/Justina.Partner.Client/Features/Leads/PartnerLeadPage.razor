@@ -1,16 +1,24 @@
 @page "/leads"
 @using Microsoft.AspNetCore.Components.Forms
 
-<PageTitle>Leads — Justina</PageTitle>
+<PageTitle>CRM — Justina</PageTitle>
 
 <section class="@(_showForm ? "partner-lead" : "partner-lead partner-lead--list")" aria-labelledby="partner-lead-title">
     @if (!_showForm)
     {
         <header class="crm-header">
-            <div><h1 id="partner-lead-title">Leads</h1><p class="partner-lead__intro">Acompanhe os contatos cadastrados pela sua parceria.</p></div>
+            <div><h1 id="partner-lead-title">CRM</h1><p class="partner-lead__intro">Acompanhe os contatos cadastrados pela sua parceria.</p></div>
             <button class="partner-lead__submit" type="button" @onclick="OpenForm">Cadastrar lead</button>
         </header>
-        @if (_loadingList)
+        <nav class="crm-tabs" aria-label="Visões do CRM">
+            <button type="button" class="@(!_showClients ? "crm-tab crm-tab--active" : "crm-tab")" aria-pressed="@(!_showClients)" @onclick="ShowLeads">Leads</button>
+            <button type="button" class="@(_showClients ? "crm-tab crm-tab--active" : "crm-tab")" aria-pressed="@_showClients" @onclick="ShowClients">Clientes</button>
+        </nav>
+        @if (_showClients)
+        {
+            <div class="crm-state"><h2>Clientes</h2><p>A consulta e a conversão de leads em clientes ainda não estão disponíveis nesta área.</p></div>
+        }
+        else if (_loadingList)
         {
             <div class="crm-state" role="status">Carregando leads…</div>
         }
@@ -18,45 +26,71 @@
         {
             <div class="crm-state" role="alert"><p>@_listError</p><button class="partner-lead__retry" type="button" @onclick="ReloadListAsync">Tentar novamente</button></div>
         }
-        else if (_totalCount == 0)
-        {
-            <div class="crm-state"><h2>Nenhum lead cadastrado</h2><p>Cadastre um contato para iniciar o acompanhamento.</p><button class="partner-lead__retry" type="button" @onclick="OpenForm">Cadastrar lead</button></div>
-        }
         else
         {
             <div class="crm-toolbar">
-                <div><strong>@_totalCount lead(s)</strong><span> na parceria</span></div>
+                <div><strong>@_totalCount lead(s)</strong><span> na parceria</span><p class="crm-page-note">O quadro mostra apenas os leads da página @_page. A busca também se limita a esta página.</p></div>
                 <div class="crm-search"><label for="lead-search">Buscar nesta página</label><input id="lead-search" class="partner-lead__input" type="search" @bind="_search" @bind:event="oninput" placeholder="Nome, contato ou e-mail" /></div>
             </div>
-            @if (!FilteredLeads.Any())
+            <p class="crm-integration-note">As etapas de reunião e contrato ainda não estão integradas ao acompanhamento.</p>
+            @if (_totalCount == 0)
             {
-                <div class="crm-state"><p>Nenhum resultado nesta página. Ajuste a busca ou navegue pelas páginas.</p></div>
+                <p class="crm-empty-note">Nenhum lead cadastrado. Use “Cadastrar lead” para iniciar o acompanhamento.</p>
             }
-            else
+            else if (!FilteredLeads.Any())
             {
-                <div class="crm-list" aria-label="Lista de leads">
-                    <div class="crm-list__heading" aria-hidden="true"><span>Contato</span><span>Etapa e status</span><span>Cadastro</span></div>
-                    @foreach (var lead in FilteredLeads)
+                <p class="crm-empty-note">Nenhum resultado nesta página. Ajuste a busca ou navegue pelas páginas.</p>
+            }
+            <div class="crm-board" aria-label="Quadro de leads da página atual">
+                <section class="crm-column" aria-labelledby="crm-stage-new">
+                    <header><h2 id="crm-stage-new">Lead cadastrado</h2><span>@FilteredLeads.Count(lead => lead.Stage == "new")</span></header>
+                    @foreach (var lead in FilteredLeads.Where(lead => lead.Stage == "new"))
                     {
-                        <article class="crm-row" @key="lead.Id">
-                            <div class="crm-row__contact"><strong>@lead.Lead.Name</strong><span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span><details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details></div>
-                            <div class="crm-row__status"><span class="crm-badge">@StateLabel(lead.Stage)</span><span>@StateLabel(lead.Status)</span></div>
-                            <div class="crm-row__date"><span class="crm-row__mobile-label">Cadastro</span>@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                        <article class="crm-card" @key="lead.Id">
+                            <strong>@lead.Lead.Name</strong>
+                            <span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span>
+                            <div class="crm-card__meta"><span class="crm-badge">@StateLabel(lead.Status)</span><span>@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span></div>
+                            <details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details>
                         </article>
                     }
-                </div>
+                </section>
+                @foreach (var stage in FutureStages)
+                {
+                    <section class="crm-column crm-column--future" @key="stage">
+                        <header><h2>@stage</h2></header>
+                        <p class="crm-column__unavailable">Etapa ainda não integrada</p>
+                    </section>
+                }
+                @if (FilteredLeads.Any(lead => lead.Stage != "new"))
+                {
+                    <section class="crm-column" aria-labelledby="crm-stage-other">
+                        <header><h2 id="crm-stage-other">Outras etapas</h2><span>@FilteredLeads.Count(lead => lead.Stage != "new")</span></header>
+                        @foreach (var lead in FilteredLeads.Where(lead => lead.Stage != "new"))
+                        {
+                            <article class="crm-card" @key="lead.Id">
+                                <strong>@lead.Lead.Name</strong><span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span>
+                                <div class="crm-card__meta"><span class="crm-badge">@StateLabel(lead.Stage)</span><span>@StateLabel(lead.Status)</span></div>
+                                <span>Cadastro: @lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                                <details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details>
+                            </article>
+                        }
+                    </section>
+                }
+            </div>
+            @if (_totalCount > 0)
+            {
+                <nav class="crm-pagination" aria-label="Paginação de leads">
+                    <button type="button" class="partner-lead__retry" @onclick="PreviousPageAsync" disabled="@(_page <= 1)">Anterior</button>
+                    <span>Página @_page de @TotalPages</span>
+                    <button type="button" class="partner-lead__retry" @onclick="NextPageAsync" disabled="@(_page >= TotalPages)">Próxima</button>
+                </nav>
             }
-            <nav class="crm-pagination" aria-label="Paginação de leads">
-                <button type="button" class="partner-lead__retry" @onclick="PreviousPageAsync" disabled="@(_page <= 1)">Anterior</button>
-                <span>Página @_page de @TotalPages</span>
-                <button type="button" class="partner-lead__retry" @onclick="NextPageAsync" disabled="@(_page >= TotalPages)">Próxima</button>
-            </nav>
         }
     }
     else
     {
     <header class="partner-lead__heading-block">
-        <button type="button" class="crm-back" @onclick="ReturnToListAsync" disabled="@_busy">← Voltar para leads</button>
+        <button type="button" class="crm-back" @onclick="ReturnToListAsync" disabled="@_busy">← Voltar para CRM</button>
         <h1 id="partner-lead-title">Cadastrar lead</h1>
         <p class="partner-lead__intro">
             Informe os dados do possível cliente e da demanda. O cadastro ficará vinculado à sua parceria.
@@ -114,7 +148,7 @@
                     }
                 </div>
             }
-            <button type="button" class="partner-lead__retry" @onclick="ReturnToListAsync" disabled="@_busy">Voltar para leads</button>
+            <button type="button" class="partner-lead__retry" @onclick="ReturnToListAsync" disabled="@_busy">Voltar para CRM</button>
         </section>
     }
     else

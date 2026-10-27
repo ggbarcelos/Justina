@@ -31,6 +31,10 @@ public partial class PartnerLeadPage : ComponentBase
         _editContext = new EditContext(_model);
     }
 
+    private static readonly string[] FutureStages = ["Reunião solicitada", "Reunião agendada", "Reunião concluída", "Contrato fechado"];
+    private bool _showClients;
+    private void ShowLeads() => _showClients = false;
+    private void ShowClients() => _showClients = true;
     private bool _showForm;
     private bool _loadingList = true;
     private string? _listError;
@@ -94,6 +98,7 @@ public partial class PartnerLeadPage : ComponentBase
     private async Task ReturnToListAsync()
     {
         _showForm = false;
+        _showClients = false;
         _page = 1;
         _search = string.Empty;
         await LoadListAsync();

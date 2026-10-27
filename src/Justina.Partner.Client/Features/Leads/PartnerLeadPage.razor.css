@@ -339,3 +339,26 @@
 .crm-details summary { color: var(--navy); cursor: pointer; font-size: .88rem; font-weight: 650; }
 .crm-details summary:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; }
 .crm-details p { margin: .55rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); font-size: .9rem; }
+
+.crm-tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--line); }
+.crm-tab { padding: .8rem .1rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-weight: 650; }
+.crm-tab--active { border-bottom-color: var(--navy); color: var(--navy); }
+.crm-tab:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.crm-page-note, .crm-integration-note, .crm-empty-note { color: var(--muted); font-size: .86rem; }
+.crm-page-note { margin: .3rem 0 0; }
+.crm-integration-note { margin: 1rem 0; }
+.crm-empty-note { margin: 1rem 0; }
+.crm-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(15rem, 1fr); gap: .8rem; overflow-x: auto; align-items: stretch; padding-bottom: .8rem; }
+.crm-column { min-height: 15rem; padding: .8rem; border: 1px solid var(--line); border-radius: .35rem; background: #f5f8f6; }
+.crm-column header { display: flex; align-items: start; justify-content: space-between; gap: .5rem; padding: .2rem .1rem .85rem; }
+.crm-column h2 { margin: 0; color: var(--navy); font-size: .95rem; line-height: 1.3; }
+.crm-column header span { color: var(--muted); font-size: .85rem; font-weight: 650; }
+.crm-column--future { background: #f8faf9; }
+.crm-column__unavailable { margin: 0; padding: .75rem .1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
+.crm-card { display: grid; gap: .3rem; min-width: 0; margin-bottom: .65rem; padding: .9rem; border: 1px solid var(--line); border-radius: .3rem; background: var(--surface); }
+.crm-card > span { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.crm-card__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; margin-top: .5rem; color: var(--muted); font-size: .8rem; }
+@media (max-width: 640px) {
+    .crm-board { grid-auto-columns: minmax(15rem, 82%); }
+    .crm-header { margin-bottom: 1rem; }
+}

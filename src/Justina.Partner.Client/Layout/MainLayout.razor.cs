@@ -16,7 +16,7 @@ public partial class MainLayout : LayoutComponentBase
 
     private static readonly PartnerMenu[] PartnerMenus =
     [
-        new("leads", "Leads", "/leads"),
+        new("leads", "CRM", "/leads"),
         new("notifications", "Notificações", "/notifications/preferences"),
         new("meetings", "Reuniões", "/meetings"),
         new("proposals", "Propostas", "/proposals"),
