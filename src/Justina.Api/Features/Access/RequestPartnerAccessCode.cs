@@ -92,14 +92,14 @@ public sealed class RequestPartnerAccessCodeHandler(
             return TooManyRequests(context, rateLimit.RetryAfter);
         }
 
-        // A missing or ineligible address intentionally follows the same response path as an
-        // eligible contact. It never creates a partner, contact, or host identity.
+        // Only partner accounts count as registered for this login audience.
         var account = await hostIdentityAdapter.FindByEmailAsync(normalizedEmail).ConfigureAwait(false);
         if (account is null
             || account.Audience != AdministrativeAudiences.Partner
             || !string.Equals(hostIdentityAdapter.NormalizeEmail(account.Email), normalizedEmail, StringComparison.Ordinal))
         {
-            return await NeutralAcceptedAsync(neutralResponseStartedAt, cancellationToken).ConfigureAwait(false);
+            await responseTiming.WaitUntilMinimumDurationAsync(neutralResponseStartedAt, cancellationToken).ConfigureAwait(false);
+            return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Partner email not found.");
         }
 
         var identityUser = await userManager.FindByIdAsync(account.IdentityUserId.ToString("D")).ConfigureAwait(false);

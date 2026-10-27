@@ -99,6 +99,11 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
                     : "Se este e-mail estiver cadastrado e ativo, um código será enviado. Confira sua caixa de entrada.";
                 _messageIsError = false;
             }
+            else if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                _message = "Este e-mail não está cadastrado na área de parceiros. Confira o endereço ou entre em contato com a equipe responsável.";
+                _messageIsError = true;
+            }
             else
             {
                 _message = await GetCommandErrorAsync(response, "Não foi possível solicitar um código agora. Tente novamente.");
