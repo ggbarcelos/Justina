@@ -37,8 +37,33 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
 
     protected override void OnInitialized()
     {
-        SetReturnUrl(Navigation.ToAbsoluteUri(Navigation.Uri));
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        SetReturnUrl(uri);
+        if (TryInitializeCodeEntryFromLink(uri))
+        {
+            // Keep the address out of browser history after pre-filling the verification form.
+            Navigation.NavigateTo(PartnerLoginPath, replace: true);
+        }
+
         Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private bool TryInitializeCodeEntryFromLink(Uri uri)
+    {
+        var step = PartnerAccessReturnNavigation.ReadQueryValue(uri.Query, "step");
+        var email = PartnerAccessReturnNavigation.ReadQueryValue(uri.Query, "email");
+        if (!string.Equals(step, "code", StringComparison.Ordinal)
+            || string.IsNullOrWhiteSpace(email)
+            || email.Length > 320
+            || email.Any(char.IsControl)
+            || !new EmailAddressAttribute().IsValid(email))
+        {
+            return false;
+        }
+
+        _verificationModel.Email = email;
+        _showCode = true;
+        return true;
     }
 
     private async Task SubmitInitialRequestAsync()

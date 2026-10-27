@@ -175,9 +175,13 @@ public sealed class RequestPartnerAccessCodeHandler(
         }
 
         dbContext.PartnerAccessCodes.Add(issuedCode);
-        var loginLink = new Uri(publicRequest.Origin, "/login").AbsoluteUri;
+        var recipient = identityUser.Email ?? request.Email!.Trim();
+        var loginLink = new UriBuilder(new Uri(publicRequest.Origin, "/login"))
+        {
+            Query = $"step=code&email={Uri.EscapeDataString(recipient)}"
+        }.Uri.AbsoluteUri;
         var message = JsonSerializer.Serialize(new PartnerAccessCodeMessage(
-            Recipient: identityUser.Email ?? request.Email!.Trim(),
+            Recipient: recipient,
             Subject: "Seu código de acesso Justina",
             LoginLink: loginLink,
             Code: code,
@@ -186,7 +190,7 @@ public sealed class RequestPartnerAccessCodeHandler(
             Guid.NewGuid(),
             identityUser.Id,
             IdentityMessagePurposes.PartnerAccessCode,
-            identityUser.Email ?? request.Email!.Trim(),
+            recipient,
             envelopeProtector.Protect(message),
             now,
             issuedCode.ExpiresAt));

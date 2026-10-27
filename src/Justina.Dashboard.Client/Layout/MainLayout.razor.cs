@@ -11,6 +11,9 @@ namespace Justina.Dashboard.Client.Layout;
 
 public partial class MainLayout : LayoutComponentBase
 {
+    private static readonly TimeSpan LogoutBrowserCleanupTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LogoutRequestTimeout = TimeSpan.FromSeconds(15);
+
     private static readonly NavigationItem[] InternalNavigationItems =
     [
         new("Início", "/", NavLinkMatch.All),
@@ -167,8 +170,9 @@ public partial class MainLayout : LayoutComponentBase
             var cleanup = await PreparePushLogoutAsync();
             pendingRevocationMarker = cleanup?.PendingRevocationMarker;
             pendingRevocationPersisted = cleanup?.PendingRevocationPersisted == true;
+            using var logoutTimeout = new CancellationTokenSource(LogoutRequestTimeout);
             using var csrfRequest = CreateRequest(HttpMethod.Get, "api/v1/auth/csrf");
-            using var csrfResponse = await Http.SendAsync(csrfRequest);
+            using var csrfResponse = await Http.SendAsync(csrfRequest, logoutTimeout.Token);
             csrfResponse.EnsureSuccessStatusCode();
             var csrf = await csrfResponse.Content.ReadFromJsonAsync<CsrfSnapshot>();
             if (string.IsNullOrWhiteSpace(csrf?.Token))
@@ -178,11 +182,11 @@ public partial class MainLayout : LayoutComponentBase
 
             using var logoutRequest = CreateRequest(HttpMethod.Post, "api/v1/auth/logout");
             logoutRequest.Headers.Add("X-CSRF-Token", csrf.Token);
-            using var logoutResponse = await Http.SendAsync(logoutRequest);
+            using var logoutResponse = await Http.SendAsync(logoutRequest, logoutTimeout.Token);
             logoutResponse.EnsureSuccessStatusCode();
             logoutConfirmed = true;
-            await JS.InvokeVoidAsync("justinaPush.confirmRemoteLogout", pendingRevocationMarker);
             await PublishSessionChangeAsync("logout");
+            await ConfirmRemoteLogoutAsync(pendingRevocationMarker);
         }
         catch (HttpRequestException)
         {
@@ -226,12 +230,29 @@ public partial class MainLayout : LayoutComponentBase
     {
         try
         {
-            return await JS.InvokeAsync<PushLogoutCleanup>("justinaPush.endSession");
+            using var timeout = new CancellationTokenSource(LogoutBrowserCleanupTimeout);
+            return await JS.InvokeAsync<PushLogoutCleanup>("justinaPush.endSession", timeout.Token);
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or OperationCanceledException)
         {
-            // The server-side logout still revokes session-bound subscriptions.
+            // The server-side logout revokes session-bound subscriptions; browser cleanup must not hold it up.
             return null;
+        }
+    }
+
+    private async Task ConfirmRemoteLogoutAsync(string? pendingRevocationMarker)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(LogoutBrowserCleanupTimeout);
+            await JS.InvokeVoidAsync(
+                "justinaPush.confirmRemoteLogout",
+                timeout.Token,
+                pendingRevocationMarker);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or OperationCanceledException)
+        {
+            // Logout was already confirmed by the API. Keep local browser cleanup best-effort.
         }
     }
 

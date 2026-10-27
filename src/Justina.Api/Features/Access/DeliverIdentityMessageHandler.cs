@@ -231,7 +231,7 @@ public static class IdentityMessageMailComposer
             {
                 IdentityMessagePurposes.PartnerAccessCode => CreatePartnerMessage(
                     delivery.RecipientEmail,
-                    GetRequiredHttpsLink(root, "LoginLink", allowQuery: false, expectedPath: "/login"),
+                    GetRequiredPartnerLoginLink(root, delivery.RecipientEmail),
                     GetRequiredCode(root),
                     expiresText),
                 IdentityMessagePurposes.InternalAccountInvitation => CreateInternalMessage(
@@ -384,6 +384,31 @@ public static class IdentityMessageMailComposer
             || !string.IsNullOrEmpty(link.Fragment)
             || (!allowQuery && !string.IsNullOrEmpty(link.Query))
             || (expectedPath is not null && !string.Equals(link.AbsolutePath, expectedPath, StringComparison.Ordinal)))
+        {
+            throw new IdentityMessageFormatException();
+        }
+
+        return link;
+    }
+
+    private static Uri GetRequiredPartnerLoginLink(JsonElement root, string recipient)
+    {
+        // Old queued messages may still contain the original clean /login link. New messages
+        // carry only the registered email and step; the one-time code is never placed in a URL.
+        var link = GetRequiredHttpsLink(root, "LoginLink", allowQuery: true, expectedPath: "/login");
+        var query = QueryHelpers.ParseQuery(link.Query);
+        if (query.Count == 0)
+        {
+            return link;
+        }
+
+        if (query.Count != 2
+            || !query.TryGetValue("step", out var step)
+            || step.Count != 1
+            || !string.Equals(step[0], "code", StringComparison.Ordinal)
+            || !query.TryGetValue("email", out var email)
+            || email.Count != 1
+            || !string.Equals(email[0], recipient.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             throw new IdentityMessageFormatException();
         }

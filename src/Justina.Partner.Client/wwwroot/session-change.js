@@ -20,6 +20,7 @@
 
     channel?.addEventListener("message", event => {
         if (event.data?.change === "logout") {
+            window.justinaPartnerPush?.acceptRemoteLogout?.();
             window.location.replace(`/login?returnUrl=${encodeURIComponent(getSafeLocalPath())}`);
         } else if (event.data?.change === "session-changed") {
             window.location.reload();

@@ -51,10 +51,12 @@ services:
       Storage__BaseUrl: http://storage:5000
       Storage__ServiceKey: ${STORAGE_SERVICE_KEY}
       Storage__DocumentsBucket: ${PRIVATE_STORAGE_BUCKET}
-      Mail__Host: mailpit
-      Mail__Port: 1025
-      Mail__UseSsl: "false"
+      Mail__Host: ${MAIL_HOST:-mailpit}
+      Mail__Port: ${MAIL_PORT:-1025}
+      Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__UserName: ${MAIL_USERNAME:-}
+      Mail__Password: ${MAIL_PASSWORD:-}
       DataProtection__KeyRingPath: /var/lib/justina/keyring
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
@@ -109,10 +111,12 @@ services:
       Storage__BaseUrl: http://storage:5000
       Storage__ServiceKey: ${STORAGE_SERVICE_KEY}
       Storage__DocumentsBucket: ${PRIVATE_STORAGE_BUCKET}
-      Mail__Host: mailpit
-      Mail__Port: 1025
-      Mail__UseSsl: "false"
+      Mail__Host: ${MAIL_HOST:-mailpit}
+      Mail__Port: ${MAIL_PORT:-1025}
+      Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__UserName: ${MAIL_USERNAME:-}
+      Mail__Password: ${MAIL_PASSWORD:-}
       DataProtection__KeyRingPath: /var/lib/justina/keyring
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
@@ -265,10 +269,12 @@ services:
       DataProtection__KeyRingPath: /var/lib/justina/keyring
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
-      Mail__Host: mailpit
-      Mail__Port: 1025
-      Mail__UseSsl: "false"
+      Mail__Host: ${MAIL_HOST:-mailpit}
+      Mail__Port: ${MAIL_PORT:-1025}
+      Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__UserName: ${MAIL_USERNAME:-}
+      Mail__Password: ${MAIL_PASSWORD:-}
     secrets:
       - source: data-protection-certificate
         target: dataprotection.pfx
