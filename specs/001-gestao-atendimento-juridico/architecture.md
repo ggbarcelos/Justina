@@ -132,3 +132,13 @@ Worker reivindica operação por lease/geração persistida e reautoriza antes d
 `Notifications` possui preferências, inscrições e intenções; `Infrastructure/Messaging/WebPushAdapter` encapsula Lib.Net.Http.WebPush e seu HttpClient com política de saída. VAPID privado fica no servidor, separado por ambiente e área. O worker coordena tentativas duráveis; retry automático interno da biblioteca é desabilitado. O documento da PWA solicita permissão por gesto e coordena inscrição com PushManager/API; o service worker da origem recebe push e notificationclick. Não copiar chaves de inscrição para IndexedDB/localStorage/Cache API.
 
 Cookie e material PushManager administrados pelo navegador não são o resumo opcional de FR-047. O código da PWA não persiste cópias desses segredos nem inclui conteúdo jurídico no payload. Endpoint push é entrada não confiável: HTTPS, host aprovado e IP público validado no transporte, sem redirects ou resolução DNS não verificada. Logout/troca de conta revogam vínculo e inscrição; um aviso já em trânsito permanece genérico. [Contrato de notificações](contracts/notifications.md).
+
+
+## Conexão individual de leitura do Outlook
+
+A fatia `CalendarConnections` fornece consentimento delegado por usuário interno,
+com PKCE, challenge de uso único vinculado à sessão e tokens protegidos pelo
+Data Protection do host. A consulta retorna apenas intervalos ocupados da agenda
+principal, sem conteúdo dos eventos e sem operações de escrita. Endpoints chamam
+`OutlookConnectionHandler`; persistência EF pertence ao host. A interface de perfil
+usa `/profile/calendar`. Configuração e limites: [conexão Outlook](outlook-connection.md).

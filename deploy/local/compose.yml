@@ -44,6 +44,10 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
       ASPNETCORE_URLS: http://+:8080
+      OutlookConnection__TenantId: ${OUTLOOK_TENANT_ID:-}
+      OutlookConnection__ClientId: ${OUTLOOK_CLIENT_ID:-}
+      OutlookConnection__ClientSecret: ${OUTLOOK_CLIENT_SECRET:-}
+      OutlookConnection__RedirectUri: https://${TEST_DASHBOARD_HOST:-dashboard.localhost}:${PROXY_HTTPS_PORT}/api/v1/me/outlook/callback
       TrustedProxy__DashboardOrigin: https://${TEST_DASHBOARD_HOST:-dashboard.localhost}:${PROXY_HTTPS_PORT}
       TrustedProxy__PartnerOrigin: https://${TEST_PARTNER_HOST:-partner.localhost}:${PROXY_HTTPS_PORT}
       TrustedProxy__KnownProxies__0: ${TRUSTED_PROXY_IP:?Add the proxy IP from the environment template}

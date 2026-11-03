@@ -16,7 +16,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261027185020_T129LeadPartyKind";
+    public override string LastMigrationId => "20261103165419_IndividualOutlookConnections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4510,6 +4510,42 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Justina.Api.Features.Scheduling.OrganizerSchedule", b =>
             {
                 b.Navigation("Reservations");
+            });
+        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Account")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ProtectedRefreshToken")
+                    .HasColumnType("text");
+
+                b.Property<string>("ProtectedVerifier")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("State")
+                    .HasColumnType("text");
+
+                b.HasKey("UserId");
+
+                b.ToTable("outlook_connections", "justina");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
+            {
+                b.HasOne("Justina.Api.Features.Access.AdminUserEntity", null)
+                    .WithOne()
+                    .HasForeignKey("Justina.Api.Features.CalendarConnections.OutlookConnection", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

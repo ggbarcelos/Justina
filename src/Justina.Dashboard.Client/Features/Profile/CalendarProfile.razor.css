@@ -1,0 +1,8 @@
+.calendar-profile { max-width: 880px; margin: 0 auto; }
+.calendar-profile header { margin-bottom: 2rem; }
+.calendar-profile article { padding: 1.5rem; margin: 1rem 0; background: var(--surface, #fff); border: 1px solid #d8dedb; border-radius: 12px; }
+.calendar-profile button { padding: .7rem 1rem; margin: .5rem; border: 1px solid #294a40; border-radius: 6px; background: #294a40; color: white; }
+.calendar-profile button:disabled { opacity: .6; }
+.calendar-profile input { padding: .65rem; margin: .5rem; }
+.calendar-slots { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .5rem; }
+.calendar-slots li { display: flex; justify-content: space-between; padding: .8rem; background: #f3f5f3; gap: 1rem; border-radius: 6px; }

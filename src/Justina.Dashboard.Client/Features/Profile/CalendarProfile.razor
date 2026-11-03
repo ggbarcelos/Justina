@@ -1,0 +1,48 @@
+@page "/profile/calendar"
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject NavigationManager Navigation
+
+<PageTitle>Minha agenda — Justina</PageTitle>
+<section class="calendar-profile">
+    <header><p>Meu perfil</p><h1>Minha agenda</h1><p>Conecte o Outlook para consultar seus horários e conferir a disponibilidade para reuniões.</p></header>
+    @if (_loading) { <p role="status">Carregando sua conexão…</p> }
+    else
+    {
+        @if (_error is not null) { <p role="alert" class="app-alert">@_error</p> }
+        @if (_status is not null)
+        {
+            <article>
+                <h2>Outlook</h2>
+                <p>Acesso somente de leitura. A Justina consulta os períodos ocupados da sua agenda.</p>
+                @if (_status.Connected)
+                {
+                    <p><strong>Agenda vinculada:</strong> @_status.Account</p>
+                    <button type="button" disabled="@_busy" @onclick="DisconnectAsync">Desvincular agenda</button>
+                }
+                else if (!_status.Configured)
+                { <p role="status">A integração Microsoft precisa ser configurada pelo administrador para habilitar a vinculação.</p> }
+                else
+                { <button type="button" disabled="@_busy" @onclick="ConnectAsync">Vincular Outlook</button> }
+            </article>
+            @if (_status.Connected)
+            {
+                <article>
+                    <h2>Consultar disponibilidade</h2>
+                    <p>Escolha uma data. Os horários são exibidos no fuso deste dispositivo: @TimeZoneInfo.Local.DisplayName.</p>
+                    <label for="calendar-date">Data</label>
+                    <input id="calendar-date" type="date" @bind="_date" />
+                    <button type="button" disabled="@_busy" @onclick="LoadAvailabilityAsync">@(_busy ? "Consultando…" : "Consultar horários")</button>
+                    @if (_slots is not null)
+                    {
+                        <p role="status">Consulta realizada em @_checkedAt.ToString("HH:mm"). Confira novamente antes de combinar uma reunião.</p>
+                        <ul class="calendar-slots">
+                            @foreach (var slot in _slots)
+                            { <li @key="slot.Start"><time>@slot.Start.ToString("HH:mm") – @slot.End.ToString("HH:mm")</time><strong>@(slot.Free ? "Livre" : "Ocupado")</strong></li> }
+                        </ul>
+                    }
+                </article>
+            }
+        }
+    }
+</section>

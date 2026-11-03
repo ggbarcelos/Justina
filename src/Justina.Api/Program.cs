@@ -10,6 +10,7 @@ using Justina.Api.Features.Leads;
 using Justina.Api.Features.Minutes;
 using Justina.Api.Features.PreContracts;
 using Justina.Api.Features.OfflineSummaries;
+using Justina.Api.Features.CalendarConnections;
 
 var migrationMode = args.Length == 1 && string.Equals(args[0], "--migrate", StringComparison.Ordinal);
 var bootstrapMode = args.Length == 1 && string.Equals(args[0], "--bootstrap-admin", StringComparison.Ordinal);
@@ -39,6 +40,8 @@ if (bootstrapMode || resendBootstrapMode)
 }
 
 builder.Services.AddApiDefaults();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<OutlookConnectionHandler>();
 builder.Services.AddJustinaAccessSecurity();
 builder.Services.AddResourceAuthorization();
 builder.Services.AddAccessEndpointHandlers();
@@ -90,6 +93,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapAccessEndpoints();
+app.MapOutlookConnections();
 app.MapLeadEndpoints();
 app.MapDocumentEndpoints();
 app.MapMeetingOccurrenceEndpoints();
