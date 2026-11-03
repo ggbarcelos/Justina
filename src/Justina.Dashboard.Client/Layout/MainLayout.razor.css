@@ -1,0 +1,15 @@
+.account-menu { position: relative; }
+.account-menu summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; border-radius: 10px; padding: 5px 8px; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu summary:hover, .account-menu[open] summary { background: #edf3ee; }
+.account-menu summary:focus-visible, .account-menu__panel a:focus-visible, .account-menu__panel button:focus-visible { outline: 3px solid #7caa8f; outline-offset: 2px; }
+.account-menu__identity, .account-menu__user { display: grid; min-width: 0; gap: 2px; }
+.account-menu__identity strong { font-size: .81rem; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu__identity small, .account-menu__user small, .account-menu__panel a small { color: #62736a; font-size: .73rem; }
+.account-menu__chevron { color: #526c5f; font-size: 1.1rem; }
+.account-menu__panel { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); width: min(300px, calc(100vw - 32px)); padding: 8px; background: white; border: 1px solid #dce5df; border-radius: 12px; box-shadow: 0 16px 40px #17362924; }
+.account-menu__user { padding: 12px; border-bottom: 1px solid #e6ece8; overflow-wrap: anywhere; }
+.account-menu__panel a, .account-menu__panel button { display: grid; gap: 3px; width: 100%; text-align: left; padding: 11px 12px; color: #234437; text-decoration: none; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: .86rem; cursor: pointer; }
+.account-menu__panel a:hover, .account-menu__panel button:hover { background: #edf3ee; }
+.account-menu__panel button { border-top: 1px solid #e6ece8; margin-top: 4px; }
+@media (max-width: 480px) { .account-menu__identity { display: none; } }

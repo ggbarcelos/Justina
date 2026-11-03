@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using Microsoft.JSInterop;
 
@@ -31,6 +32,13 @@ public partial class MainLayout : LayoutComponentBase
     private SessionSnapshot? _session;
     private bool _isLoading;
     private bool _isLoggingOut;
+    private bool _accountMenuOpen;
+    private void ToggleAccountMenu() => _accountMenuOpen = !_accountMenuOpen;
+    private void CloseAccountMenu() => _accountMenuOpen = false;
+    private void HandleAccountMenuKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") CloseAccountMenu();
+    }
     private string? _logoutError;
     private string? _loadError;
     private bool _wasOnAccessRoute;

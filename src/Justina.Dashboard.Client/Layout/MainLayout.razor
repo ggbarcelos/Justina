@@ -50,12 +50,19 @@ else
             <header class="app-topbar">
                 <div class="app-topbar__context"><strong>Equipe Justina</strong><span>Área de trabalho</span></div>
                 <div class="app-topbar__account">
-                    <a class="app-sidebar__link" href="/profile/calendar">Minha agenda</a>
-                    <span class="app-avatar"><NavigationIcon Name="/administration" /></span>
-                    <div class="app-topbar__identity">
-                        <strong>@(_session.User.Name ?? _session.User.Email)</strong><small>Equipe interna</small>
-                    </div>
-                    <button type="button" class="app-logout" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">@(_isLoggingOut ? "Saindo…" : "Sair")</button>
+                    <details class="account-menu" open="@_accountMenuOpen" @onkeydown="HandleAccountMenuKey">
+                        <summary aria-label="Abrir menu da conta" @onclick="ToggleAccountMenu" @onclick:preventDefault>
+                            <span class="app-avatar"><NavigationIcon Name="/administration" /></span>
+                            <span class="account-menu__identity"><strong>@(_session.User.Name ?? _session.User.Email)</strong><small>Minha conta</small></span>
+                            <span aria-hidden="true" class="account-menu__chevron">⌄</span>
+                        </summary>
+                        <div class="account-menu__panel">
+                            <div class="account-menu__user"><strong>@(_session.User.Name ?? _session.User.Email)</strong><small>@_session.User.Email</small></div>
+                            <a href="/profile/calendar" @onclick="CloseAccountMenu">Minha agenda <small>Conectar Outlook e consultar horários</small></a>
+                            <a href="/notifications/preferences" @onclick="CloseAccountMenu">Notificações <small>Escolher como receber avisos</small></a>
+                            <button type="button" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">@(_isLoggingOut ? "Saindo…" : "Sair da conta")</button>
+                        </div>
+                    </details>
                 </div>
             </header>
             <Justina.Dashboard.Client.Shared.PwaStatus />

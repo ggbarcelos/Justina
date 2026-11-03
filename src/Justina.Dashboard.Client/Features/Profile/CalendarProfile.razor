@@ -5,7 +5,7 @@
 
 <PageTitle>Minha agenda — Justina</PageTitle>
 <section class="calendar-profile">
-    <header><p>Meu perfil</p><h1>Minha agenda</h1><p>Conecte o Outlook para consultar seus horários e conferir a disponibilidade para reuniões.</p></header>
+    <header><p>Meu perfil</p><h1>Minha agenda</h1><p>Conecte sua agenda para consultar seus horários livres e ocupados.</p></header>
     @if (_loading) { <p role="status">Carregando sua conexão…</p> }
     else
     {
@@ -14,7 +14,7 @@
         {
             <article>
                 <h2>Outlook</h2>
-                <p>Acesso somente de leitura. A Justina consulta os períodos ocupados da sua agenda.</p>
+                <p>A conexão é individual. Entre com sua conta Microsoft e permita que a Justina consulte os horários livres e ocupados. Seus compromissos não serão alterados.</p>
                 @if (_status.Connected)
                 {
                     <p><strong>Agenda vinculada:</strong> @_status.Account</p>
@@ -23,7 +23,7 @@
                 else if (!_status.Configured)
                 { <p role="status">A integração Microsoft precisa ser configurada pelo administrador para habilitar a vinculação.</p> }
                 else
-                { <button type="button" disabled="@_busy" @onclick="ConnectAsync">Vincular Outlook</button> }
+                { <button type="button" disabled="@_busy" @onclick="ConnectAsync">Vincular Outlook</button><p>Você será levado à Microsoft para entrar e autorizar o acesso.</p> }
             </article>
             @if (_status.Connected)
             {
