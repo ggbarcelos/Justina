@@ -6,6 +6,29 @@ namespace Justina.Pwa.BrowserTests.Access;
 public sealed class CalendarProfileJourneyTests
 {
     [Fact]
+    public async Task Missing_microsoft_setup_explains_the_next_step()
+    {
+        var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
+        var executable = Environment.GetEnvironmentVariable("JUSTINA_TEST_BROWSER_EXECUTABLE");
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(executable), "Set dashboard URL and browser executable.");
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = executable, Headless = true });
+        await using var context = await browser.NewContextAsync(new() { Locale = "pt-BR", IgnoreHTTPSErrors = true, ServiceWorkers = ServiceWorkerPolicy.Block });
+        var page = await context.NewPageAsync();
+        await page.RouteAsync("**/api/v1/**", async route =>
+        {
+            var path = new Uri(route.Request.Url).AbsolutePath;
+            object body = path == "/api/v1/auth/session"
+                ? new { user = new { id = Guid.NewGuid(), email = "staff@example.test", name = "Comercial" }, audience = "internal", expiresAt = DateTimeOffset.UtcNow.AddHours(1), visibleMenus = Array.Empty<string>() }
+                : new { configured = false, connected = false, account = (string?)null };
+            await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
+        });
+        await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
+        await page.GetByText("O administrador precisa configurar a integração com a Microsoft.", new() { Exact = false }).WaitForAsync();
+        Assert.Equal(0, await page.GetByRole(AriaRole.Button, new() { Name = "Vincular Outlook" }).CountAsync());
+    }
+
+    [Fact]
     public async Task Profile_shows_read_only_calendar_and_clears_slots_on_lookup_failure()
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
@@ -36,7 +59,9 @@ public sealed class CalendarProfileJourneyTests
             await route.FulfillAsync(new() { Status = status, ContentType = "application/json", Body = status == 204 ? "" : JsonSerializer.Serialize(body) });
         });
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
-        await page.GetByRole(AriaRole.Heading, new() { Name = "Minha agenda", Exact = true }).WaitForAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Sua agenda, em sintonia.", Exact = true }).WaitForAsync();
+        if (Environment.GetEnvironmentVariable("JUSTINA_TEST_SCREENSHOT") is { Length: > 0 } screenshot)
+            await page.ScreenshotAsync(new PageScreenshotOptions { Path = screenshot, FullPage = true });
         await page.GetByRole(AriaRole.Button, new() { Name = "Consultar horários" }).ClickAsync();
         await page.GetByText("Livre", new() { Exact = true }).First.WaitForAsync();
         failed = true;
@@ -45,5 +70,7 @@ public sealed class CalendarProfileJourneyTests
         Assert.Equal(0, await page.GetByText("Livre", new() { Exact = true }).CountAsync());
         await page.GetByRole(AriaRole.Button, new() { Name = "Desvincular agenda" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Vincular Outlook" }).WaitForAsync();
+        await page.GetByText("Você será direcionado à página segura da Microsoft.").WaitForAsync();
+        await page.GetByText("Sua agenda foi desvinculada.").WaitForAsync();
     }
 }

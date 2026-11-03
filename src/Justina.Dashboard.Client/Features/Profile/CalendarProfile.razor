@@ -1,46 +1,76 @@
 @page "/profile/calendar"
-@using System.Net.Http.Json
 @inject HttpClient Http
 @inject NavigationManager Navigation
 
 <PageTitle>Minha agenda — Justina</PageTitle>
-<section class="calendar-profile">
-    <header><p>Meu perfil</p><h1>Minha agenda</h1><p>Conecte sua agenda para consultar seus horários livres e ocupados.</p></header>
-    @if (_loading) { <p role="status">Carregando sua conexão…</p> }
+<section class="calendar-profile" aria-labelledby="calendar-title">
+    <header class="calendar-heading">
+        <p class="eyebrow">MINHA CONTA <span aria-hidden="true">/</span> AGENDA</p>
+        <h1 id="calendar-title">Sua agenda, em sintonia.</h1>
+        <p>Conecte sua conta Outlook para consultar seus horários em um só lugar.</p>
+    </header>
+    @if (_loading)
+    {
+        <div class="connection-card" role="status"><span class="loading-dot"></span> Verificando sua conexão…</div>
+    }
     else
     {
-        @if (_error is not null) { <p role="alert" class="app-alert">@_error</p> }
-        @if (_status is not null)
+        @if (_error is not null) { <div class="notice notice--error" role="alert"><strong>Não foi possível concluir</strong><p>@_error</p></div> }
+        @if (_success is not null) { <div class="notice notice--success" role="status"><strong>@_success</strong></div> }
+        @if (_status is null)
         {
-            <article>
-                <h2>Outlook</h2>
-                <p>A conexão é individual. Entre com sua conta Microsoft e permita que a Justina consulte os horários livres e ocupados. Seus compromissos não serão alterados.</p>
-                @if (_status.Connected)
-                {
-                    <p><strong>Agenda vinculada:</strong> @_status.Account</p>
-                    <button type="button" disabled="@_busy" @onclick="DisconnectAsync">Desvincular agenda</button>
-                }
-                else if (!_status.Configured)
-                { <p role="status">A integração Microsoft precisa ser configurada pelo administrador para habilitar a vinculação.</p> }
-                else
-                { <button type="button" disabled="@_busy" @onclick="ConnectAsync">Vincular Outlook</button><p>Você será levado à Microsoft para entrar e autorizar o acesso.</p> }
-            </article>
+            <div class="connection-card"><h2>Não conseguimos verificar sua conexão</h2><p>Confira sua internet e tente novamente.</p><button type="button" class="button button--secondary" @onclick="RetryAsync">Tentar novamente</button></div>
+        }
+        else
+        {
+            <div class="connection-layout">
+                <article class="connection-card" aria-labelledby="outlook-title">
+                    <div class="card-heading">
+                        <div class="outlook-mark" aria-hidden="true"><span>O</span><span>✉</span></div>
+                        <div><p class="card-kicker">CONEXÃO DE AGENDA</p><h2 id="outlook-title">Microsoft Outlook</h2></div>
+                        <span class="status-pill @(_status.Connected ? "status-pill--connected" : "")"><span aria-hidden="true">●</span> @(_status.Connected ? "Conectada" : "Não conectada")</span>
+                    </div>
+                    @if (_status.Connected)
+                    {
+                        <div class="connected-account"><span aria-hidden="true">✓</span><div><strong>Seu Outlook está conectado</strong><p>@_status.Account</p></div></div>
+                        <p class="card-copy">Você já pode consultar os horários da sua agenda abaixo.</p>
+                        <button type="button" class="button button--text" disabled="@_busy" @onclick="DisconnectAsync">Desvincular agenda</button>
+                    }
+                    else if (!_status.Configured)
+                    {
+                        <div class="setup-notice"><strong>A conexão ainda não está disponível</strong><p>O administrador precisa configurar a integração com a Microsoft. Depois, volte aqui para conectar sua conta.</p></div>
+                    }
+                    else
+                    {
+                        <p class="card-copy">Use sua conta de trabalho para conectar a agenda. Você escolhe e autoriza o acesso na Microsoft.</p>
+                        <ol class="connection-steps"><li>Entre com sua conta Outlook.</li><li>Autorize a leitura da agenda.</li><li>Volte para a Justina e consulte seus horários.</li></ol>
+                        <button type="button" class="button button--primary" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : "Vincular Outlook") <span aria-hidden="true">↗</span></button>
+                        <p class="button-help">Você será direcionado à página segura da Microsoft.</p>
+                    }
+                </article>
+                <aside class="privacy-card" aria-label="Como sua agenda é usada">
+                    <p class="card-kicker">SUA PRIVACIDADE</p><h2>Você mantém o controle</h2>
+                    <ul>
+                        <li><span aria-hidden="true">✓</span><div><strong>Acesso de leitura</strong><p>A Microsoft autoriza a leitura dos dados básicos dos eventos da sua agenda principal. Aqui mostramos apenas horários livres e ocupados.</p></div></li>
+                        <li><span aria-hidden="true">✓</span><div><strong>Sem alterações</strong><p>Seus compromissos não são criados, editados ou excluídos por esta conexão.</p></div></li>
+                        <li><span aria-hidden="true">✓</span><div><strong>Você pode desvincular</strong><p>Remova a conexão quando quiser nesta página.</p></div></li>
+                    </ul>
+                </aside>
+            </div>
             @if (_status.Connected)
             {
-                <article>
-                    <h2>Consultar disponibilidade</h2>
-                    <p>Escolha uma data. Os horários são exibidos no fuso deste dispositivo: @TimeZoneInfo.Local.DisplayName.</p>
-                    <label for="calendar-date">Data</label>
-                    <input id="calendar-date" type="date" @bind="_date" />
-                    <button type="button" disabled="@_busy" @onclick="LoadAvailabilityAsync">@(_busy ? "Consultando…" : "Consultar horários")</button>
+                <article class="availability-card" aria-labelledby="availability-title">
+                    <div class="availability-heading"><div><p class="card-kicker">CONSULTA</p><h2 id="availability-title">Seus horários</h2><p>Escolha uma data para conferir os intervalos sem conflitos na sua agenda.</p></div><span class="timezone">@TimeZoneInfo.Local.DisplayName</span></div>
+                    <div class="date-control"><label for="calendar-date">Data da consulta</label><div><input id="calendar-date" type="date" @bind="_date" /><button type="button" class="button button--primary" disabled="@_busy" @onclick="LoadAvailabilityAsync">@(_busy ? "Consultando…" : "Consultar horários")</button></div></div>
                     @if (_slots is not null)
                     {
-                        <p role="status">Consulta realizada em @_checkedAt.ToString("HH:mm"). Confira novamente antes de combinar uma reunião.</p>
+                        <p class="results-note" role="status">Consulta realizada às @_checkedAt.ToString("HH:mm"). Os intervalos são de 30 minutos, das 8h às 18h. Confira novamente antes de combinar uma reunião.</p>
                         <ul class="calendar-slots">
                             @foreach (var slot in _slots)
-                            { <li @key="slot.Start"><time>@slot.Start.ToString("HH:mm") – @slot.End.ToString("HH:mm")</time><strong>@(slot.Free ? "Livre" : "Ocupado")</strong></li> }
+                            { <li @key="slot.Start"><time>@slot.Start.ToString("HH:mm") – @slot.End.ToString("HH:mm")</time><strong class="@(slot.Free ? "slot-free" : "slot-busy")">@(slot.Free ? "Livre" : "Ocupado")</strong></li> }
                         </ul>
                     }
+                    else { <p class="empty-results">Selecione uma data e clique em <strong>Consultar horários</strong> para ver sua disponibilidade.</p> }
                 </article>
             }
         }

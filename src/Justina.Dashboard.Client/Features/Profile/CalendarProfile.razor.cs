@@ -8,6 +8,7 @@ public partial class CalendarProfile
     private ConnectionStatus? _status;
     private bool _loading = true, _busy;
     private string? _error;
+    private string? _success;
     private DateTime _date = DateTime.Today;
     private DateTime _checkedAt;
     private List<Slot>? _slots;
@@ -16,7 +17,11 @@ public partial class CalendarProfile
     {
         await LoadAsync();
         var query = new Uri(Navigation.Uri).Query;
-        if (query.Contains("result=connected", StringComparison.Ordinal)) _error = null;
+        if (query.Contains("result=connected", StringComparison.Ordinal) && _status?.Connected == true)
+        {
+            _error = null;
+            _success = "Sua agenda foi conectada com sucesso.";
+        }
         else if (query.Contains("result=", StringComparison.Ordinal)) _error = "A vinculação não foi concluída. Tente novamente e autorize a leitura da agenda na Microsoft.";
     }
     private async Task LoadAsync()
@@ -25,6 +30,7 @@ public partial class CalendarProfile
         catch (HttpRequestException) { _error = "Não foi possível carregar sua conexão. Atualize a página para tentar novamente."; }
         finally { _loading = false; }
     }
+    private async Task RetryAsync() { _error = null; _loading = true; await LoadAsync(); }
     private async Task<HttpResponseMessage> CommandAsync(HttpMethod method, string path)
     {
         var csrf = await Http.GetFromJsonAsync<Csrf>("/api/v1/auth/csrf");
@@ -34,7 +40,7 @@ public partial class CalendarProfile
     }
     private async Task ConnectAsync()
     {
-        _busy = true; _error = null;
+        _busy = true; _error = null; _success = null;
         try
         {
             using var response = await CommandAsync(HttpMethod.Post, Api + "/connect");
@@ -49,8 +55,8 @@ public partial class CalendarProfile
     }
     private async Task DisconnectAsync()
     {
-        _busy = true; _error = null;
-        try { using var response = await CommandAsync(HttpMethod.Delete, Api); response.EnsureSuccessStatusCode(); _slots = null; await LoadAsync(); }
+        _busy = true; _error = null; _success = null;
+        try { using var response = await CommandAsync(HttpMethod.Delete, Api); response.EnsureSuccessStatusCode(); _slots = null; await LoadAsync(); if (_error is null) _success = "Sua agenda foi desvinculada."; }
         catch (HttpRequestException) { _error = "Não foi possível desvincular a agenda. Tente novamente."; }
         finally { _busy = false; }
     }

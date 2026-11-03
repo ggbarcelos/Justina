@@ -1,8 +1,25 @@
-.calendar-profile { max-width: 880px; margin: 0 auto; }
-.calendar-profile header { margin-bottom: 2rem; }
-.calendar-profile article { padding: 1.5rem; margin: 1rem 0; background: var(--surface, #fff); border: 1px solid #d8dedb; border-radius: 12px; }
-.calendar-profile button { padding: .7rem 1rem; margin: .5rem; border: 1px solid #294a40; border-radius: 6px; background: #294a40; color: white; }
-.calendar-profile button:disabled { opacity: .6; }
-.calendar-profile input { padding: .65rem; margin: .5rem; }
-.calendar-slots { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .5rem; }
-.calendar-slots li { display: flex; justify-content: space-between; padding: .8rem; background: #f3f5f3; gap: 1rem; border-radius: 6px; }
+.calendar-profile { max-width: 1160px; margin: 0 auto; color: #193c30; padding: 2rem clamp(1rem, 3vw, 2rem) 3rem; }
+.calendar-heading { margin: .5rem 0 2rem; }
+.eyebrow, .card-kicker { font-size: .7rem; font-weight: 750; letter-spacing: .12em; color: #71847a; margin: 0 0 .6rem; }
+.eyebrow span { padding: 0 .45rem; color: #b9c8bf; }
+.calendar-heading h1 { font-family: Georgia, serif; font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: -.035em; margin: 0 0 .55rem; font-weight: 500; }
+.calendar-heading > p:last-child, .availability-heading p, .card-copy { color: #60756a; line-height: 1.6; margin: 0; }
+.connection-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(250px, 1fr); gap: 1.1rem; align-items: stretch; }
+.connection-card, .availability-card { background: #fff; border: 1px solid #dce6df; border-radius: 16px; padding: clamp(1.3rem, 3vw, 2rem); box-shadow: 0 5px 20px #173d3009; }
+.card-heading { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.7rem; }
+.card-heading h2, .privacy-card h2, .availability-card h2 { font-size: 1.22rem; margin: 0; color: #163d2e; }
+.card-heading .card-kicker { margin-bottom: .3rem; }
+.outlook-mark { width: 48px; height: 48px; border-radius: 12px; background: #edf4fb; color: #1767a5; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.1rem; gap: 2px; flex: 0 0 auto; }
+.status-pill { margin-left: auto; padding: .4rem .65rem; border-radius: 99px; background: #f2f4f1; color: #627169; font-size: .72rem; font-weight: 650; white-space: nowrap; }
+.status-pill span { font-size: .58rem; padding-right: .15rem; }.status-pill--connected { background: #eaf5ed; color: #327447; }
+.button { border-radius: 8px; min-height: 44px; padding: .7rem 1.1rem; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.button--primary { margin-top: 1.5rem; border: 1px solid #225b40; color: white; background: #225b40; }.button--primary:hover { background: #17442e; }.button--primary span { padding-left: .5rem; }
+.button--secondary { background: white; color: #225b40; border: 1px solid #a8bbb0; }.button--text { background: transparent; color: #4c6d5a; border: 0; padding-left: 0; text-decoration: underline; text-underline-offset: 3px; }
+.button:disabled { opacity: .6; cursor: wait; }.button:focus-visible, input:focus-visible { outline: 3px solid #9bc8a7; outline-offset: 3px; }
+.button-help { color: #7b8d82; font-size: .78rem; margin: .75rem 0 0; }.setup-notice { padding: 1rem; border-radius: 10px; background: #faf5e9; color: #665324; }.setup-notice p, .connected-account p { margin: .35rem 0 0; line-height: 1.5; font-size: .86rem; }
+.connection-steps { padding-left: 1.2rem; margin: 1rem 0 0; color: #526d5e; font-size: .84rem; line-height: 1.8; }
+.connected-account { display: flex; align-items: start; gap: .8rem; padding: 1rem; margin-bottom: 1rem; border-radius: 10px; background: #edf7f0; }.connected-account > span { display: grid; place-items: center; flex: 0 0 auto; color: #fff; background: #43865b; width: 24px; height: 24px; border-radius: 50%; }.connected-account p { color: #5b7164; overflow-wrap: anywhere; }
+.privacy-card { padding: clamp(1.3rem, 3vw, 2rem); border-radius: 16px; background: #eaf2ec; }.privacy-card ul { list-style: none; padding: 0; margin: 1.4rem 0 0; display: grid; gap: 1.15rem; }.privacy-card li { display: flex; align-items: start; gap: .7rem; }.privacy-card li > span { color: #46865e; font-weight: 800; }.privacy-card strong { font-size: .87rem; }.privacy-card li p { margin: .3rem 0 0; color: #61786a; font-size: .8rem; line-height: 1.5; }
+.availability-card { margin-top: 1.2rem; }.availability-heading { display: flex; justify-content: space-between; gap: 1rem; }.availability-heading p { margin-top: .4rem; font-size: .87rem; }.timezone { color: #71847a; font-size: .73rem; text-align: right; }.date-control { margin: 1.5rem 0 0; }.date-control label { display: block; font-weight: 700; font-size: .82rem; margin-bottom: .4rem; }.date-control > div { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }.date-control input { min-height: 44px; padding: .6rem; border: 1px solid #b9cabf; border-radius: 8px; color: #193c30; }.date-control .button { margin: 0; }.empty-results { padding: 1.2rem; margin: 1.4rem 0 0; background: #f6f8f6; border-radius: 10px; color: #6b7e72; font-size: .85rem; }.results-note { color: #63776a; font-size: .8rem; margin-top: 1.5rem; line-height: 1.5; }.calendar-slots { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .5rem; }.calendar-slots li { display: flex; justify-content: space-between; padding: .8rem; background: #f4f7f4; gap: 1rem; border-radius: 8px; font-size: .83rem; }.slot-free { color: #2f7950; }.slot-busy { color: #855e40; }
+.notice { padding: 1rem 1.2rem; border-radius: 10px; margin-bottom: 1rem; }.notice p { margin: .3rem 0 0; }.notice--error { background: #fff2ed; color: #8c3d27; }.notice--success { background: #e9f5ec; color: #2d6c43; }.loading-dot { display: inline-block; width: 8px; height: 8px; background: #4b8b60; border-radius: 50%; margin-right: .4rem; }
+@media (max-width: 720px) { .connection-layout { grid-template-columns: 1fr; }.availability-heading { flex-direction: column; }.timezone { text-align: left; }.card-heading { flex-wrap: wrap; }.status-pill { margin-left: 0; } }
