@@ -6,8 +6,8 @@
 <section class="calendar-profile" aria-labelledby="calendar-title">
     <header class="calendar-heading">
         <p class="eyebrow">MINHA CONTA <span aria-hidden="true">/</span> AGENDA</p>
-        <h1 id="calendar-title">Sua agenda, em sintonia.</h1>
-        <p>Conecte sua conta Outlook para a Justina consultar somente quando você está livre ou ocupado.</p>
+        <h1 id="calendar-title">Conecte sua agenda</h1>
+        <p>Uma conexão Microsoft atende Outlook.com pessoal e Microsoft 365. Você escolhe a conta ao entrar.</p>
     </header>
     @if (_loading)
     {
@@ -24,34 +24,36 @@
         else
         {
             <div class="connection-layout">
-                <article class="connection-card" aria-labelledby="outlook-title">
-                    <div class="card-heading">
-                        <div class="outlook-mark" aria-hidden="true"><span>O</span><span>✉</span></div>
-                        <div><p class="card-kicker">CONEXÃO DE AGENDA</p><h2 id="outlook-title">Microsoft Outlook</h2></div>
-                        <span class="status-pill @(_status.Connected ? "status-pill--connected" : "")"><span aria-hidden="true">●</span> @(_status.Connected ? "Conectada" : "Não conectada")</span>
-                    </div>
-                    @if (_status.Connected)
-                    {
-                        <div class="connected-account"><span aria-hidden="true">✓</span><div><strong>Seu Outlook está conectado</strong><p>@_status.Account</p></div></div>
-                        <p class="card-copy">Você já pode consultar os horários da sua agenda abaixo.</p>
-                        <button type="button" class="button button--text" disabled="@_busy" @onclick="DisconnectAsync">Desvincular agenda</button>
-                    }
-                    else if (!_status.Configured)
-                    {
-                        <div class="setup-notice">
-                            <strong>A autorização da agenda é feita por você</strong>
-                            <p>Quando conectar, entre na sua conta Outlook.com ou Microsoft 365 e autorize a leitura da sua agenda. O administrador do Dashboard não precisa aprovar o seu usuário.</p>
-                            <p class="button-help">O login Microsoft ainda não está disponível neste ambiente. A Microsoft exige que o aplicativo Justina seja cadastrado uma vez para habilitar o botão; essa configuração não concede acesso às agendas.</p>
+                <div class="provider-stack">
+                    <article class="connection-card provider-card" aria-labelledby="microsoft-title">
+                        <div class="card-heading">
+                            <div class="microsoft-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                            <div class="provider-name"><p class="card-kicker">SUA AGENDA</p><h2 id="microsoft-title">Microsoft</h2><p>Outlook.com pessoal ou Microsoft 365</p></div>
+                            <span class="status-pill @(_status.Connected ? "status-pill--connected" : "")"><span aria-hidden="true">●</span> @(_status.Connected ? "Conectada" : "Não conectada")</span>
                         </div>
-                    }
-                    else
-                    {
-                        <p class="card-copy">Use sua conta Outlook.com gratuita ou Microsoft 365. Você entra na Microsoft e autoriza a leitura da agenda; sua senha não é compartilhada com a Justina.</p>
-                        <ol class="connection-steps"><li>Entre na sua conta Microsoft.</li><li>Confira e aceite a solicitação de leitura da agenda.</li><li>Você voltará à Justina com a conexão pronta.</li></ol>
-                        <button type="button" class="button button--primary" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : "Conectar minha conta Microsoft") <span aria-hidden="true">↗</span></button>
-                        <p class="button-help">Não precisa ser administrador do Dashboard. No Microsoft 365, a política da organização pode exigir aprovação do administrador de TI.</p>
-                    }
-                </article>
+                        @if (_status.Connected)
+                        {
+                            <div class="connected-account"><span aria-hidden="true">✓</span><div><strong>Conta Microsoft conectada</strong><p>@_status.Account</p></div></div>
+                            <p class="card-copy">A Justina já pode consultar os horários livres e ocupados da sua agenda.</p>
+                            <button type="button" class="button button--text" disabled="@_busy" @onclick="DisconnectAsync">Desvincular agenda</button>
+                        }
+                        else if (!_status.Configured)
+                        {
+                            <div class="setup-notice">
+                                <strong>Este conector ainda não está disponível</strong>
+                                <p>Quando estiver disponível, entre na sua conta Microsoft e autorize a leitura da agenda. A autorização é sua; o administrador do Dashboard não precisa aprovar cada usuário.</p>
+                                <p class="button-help">Este ambiente ainda precisa do cadastro único do aplicativo Justina para abrir o login Microsoft. Esse cadastro habilita o conector, mas não dá acesso a nenhuma agenda.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="card-copy">Use o mesmo botão para Outlook.com pessoal ou Microsoft 365 de trabalho. A Microsoft abrirá o login e mostrará a permissão antes de conectar; você escolhe a conta nessa etapa.</p>
+                            <ol class="connection-steps"><li>Entre na conta que contém sua agenda.</li><li>Autorize a leitura e volte para a Justina.</li></ol>
+                            <button type="button" class="button button--primary" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : "Conectar conta Microsoft") <span aria-hidden="true">↗</span></button>
+                            <p class="button-help">Sua senha fica com a Microsoft. O Dashboard não precisa aprovar sua conexão; políticas da organização Microsoft 365 ainda podem exigir aprovação da TI.</p>
+                        }
+                    </article>
+                </div>
                 <aside class="privacy-card" aria-label="Como sua agenda é usada">
                     <p class="card-kicker">SUA PRIVACIDADE</p><h2>Você mantém o controle</h2>
                     <ul>

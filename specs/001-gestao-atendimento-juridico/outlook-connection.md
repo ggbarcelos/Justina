@@ -3,9 +3,9 @@
 ## Experiência da equipe
 
 No Dashboard, abrir **Minha agenda** ou `/profile/calendar` e clicar em
-**Conectar minha conta Microsoft**. A pessoa entra na tela de login Microsoft e
-autoriza apenas a leitura básica da agenda. O fluxo aceita contas Outlook.com
-pessoais gratuitas e contas de trabalho ou escola do Microsoft 365. A Justina não
+**Conectar conta Microsoft**. Há um único conector Microsoft para Outlook.com
+pessoal gratuito e Microsoft 365 de trabalho ou escola; a pessoa escolhe a conta ao
+entrar na tela Microsoft e autoriza apenas a leitura básica da agenda. A Justina não
 solicita nem armazena a senha Microsoft. Não é necessário abrir o Microsoft Entra,
 cadastrar aplicativos ou alterar configurações no perfil de cada integrante.
 
