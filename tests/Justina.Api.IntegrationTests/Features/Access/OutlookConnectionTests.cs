@@ -8,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Justina.Api.IntegrationTests.Features.Access;
 
@@ -50,6 +52,51 @@ public sealed class OutlookConnectionTests
             Assert.Null(consumed.ProtectedVerifier);
             var replay = (Microsoft.AspNetCore.Http.HttpResults.RedirectHttpResult)await handler.CallbackAsync(userId, sessionId, state, "replayed", ct);
             Assert.EndsWith("result=invalid", replay.Url);
+        }
+        finally { await factory.DeleteUserAsync(user.Id, ct); }
+    }
+
+    [Fact]
+    public async Task Internal_user_without_administrator_role_can_start_individual_calendar_consent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase, "An isolated PostgreSQL test database is required.");
+        await factory.MigrateAsync(ct);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, ct, administrator: false);
+        using var configuredFactory = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?> {
+                ["OutlookConnection:TenantId"] = Guid.NewGuid().ToString(),
+                ["OutlookConnection:ClientId"] = Guid.NewGuid().ToString(),
+                ["OutlookConnection:ClientSecret"] = "test-only",
+                ["OutlookConnection:RedirectUri"] = "https://dashboard.justina.test/api/v1/me/outlook/callback" })));
+        try
+        {
+            using var client = configuredFactory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                BaseAddress = new Uri("https://dashboard.justina.test")
+            });
+            client.DefaultRequestHeaders.Add("X-Forwarded-For", "127.0.0.1");
+            client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
+            client.DefaultRequestHeaders.Add("X-Forwarded-Host", "dashboard.justina.test");
+            client.DefaultRequestHeaders.Add("Origin", "https://dashboard.justina.test");
+            client.DefaultRequestHeaders.Add("X-Justina-Client-Version", "1.0.0");
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, ct);
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/me/outlook/connect");
+            request.Headers.Add("X-CSRF-Token", csrf);
+            using var response = await client.SendAsync(request, ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var authorizationUri = new Uri(document.RootElement.GetProperty("url").GetString()!);
+            Assert.Equal("login.microsoftonline.com", authorizationUri.Host);
+
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var userId = (await db.Users.SingleAsync(x => x.Id == user.Id, ct)).AdminUserId;
+            var connection = await db.Set<OutlookConnection>().SingleAsync(x => x.UserId == userId, ct);
+            Assert.NotNull(connection.State);
+            Assert.NotNull(connection.ProtectedVerifier);
         }
         finally { await factory.DeleteUserAsync(user.Id, ct); }
     }

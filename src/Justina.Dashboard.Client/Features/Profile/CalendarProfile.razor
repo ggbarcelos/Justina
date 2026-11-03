@@ -7,7 +7,7 @@
     <header class="calendar-heading">
         <p class="eyebrow">MINHA CONTA <span aria-hidden="true">/</span> AGENDA</p>
         <h1 id="calendar-title">Sua agenda, em sintonia.</h1>
-        <p>Conecte sua conta Outlook para consultar seus horários em um só lugar.</p>
+        <p>Cada integrante conecta a própria conta Outlook e autoriza a consulta diretamente na Microsoft.</p>
     </header>
     @if (_loading)
     {
@@ -38,11 +38,11 @@
                     }
                     else if (!_status.Configured)
                     {
-                        <div class="setup-notice"><strong>A conexão ainda não está disponível</strong><p>O administrador precisa configurar a integração com a Microsoft. Depois, volte aqui para conectar sua conta.</p></div>
+                        <div class="setup-notice"><strong>A integração ainda não foi ativada neste ambiente</strong><p>É necessária uma configuração inicial da integração Microsoft para este ambiente. Depois disso, qualquer integrante da equipe poderá conectar a própria conta aqui, sem aprovação de um administrador do Dashboard. Se a política da sua organização bloquear o consentimento individual, a Microsoft poderá solicitar autorização do administrador do Microsoft 365.</p></div>
                     }
                     else
                     {
-                        <p class="card-copy">Use sua conta de trabalho para conectar a agenda. Você escolhe e autoriza o acesso na Microsoft.</p>
+                        <p class="card-copy">Você não precisa de perfil de administrador no Dashboard. Entre na sua conta e autorize o acesso de leitura diretamente na Microsoft. A política da sua organização pode pedir consentimento do administrador do Microsoft 365.</p>
                         <ol class="connection-steps"><li>Entre com sua conta Outlook.</li><li>Autorize a leitura da agenda.</li><li>Volte para a Justina e consulte seus horários.</li></ol>
                         <button type="button" class="button button--primary" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : "Vincular Outlook") <span aria-hidden="true">↗</span></button>
                         <p class="button-help">Você será direcionado à página segura da Microsoft.</p>

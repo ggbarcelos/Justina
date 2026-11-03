@@ -4,6 +4,11 @@
 
 No dashboard autenticado, abrir **Minha agenda** no cabeçalho ou `/profile/calendar`.
 Escolher **Vincular Outlook**, entrar na conta Microsoft e autorizar a consulta.
+Todo integrante interno ativo pode iniciar essa autorização e conectar a própria
+conta; a rota não exige papel de administrador do Dashboard. A configuração do
+aplicativo Microsoft é feita uma vez para o ambiente. A autorização de calendário
+é delegada e individual. Uma política do Microsoft 365 ainda pode exigir que um
+administrador da organização aprove o consentimento.
 Após o retorno, consultar uma data para visualizar intervalos livres e ocupados
 de 30 minutos, entre 8h e 18h no fuso do dispositivo. Essa janela é uma consulta,
 não uma declaração de horário de trabalho do comercial. Compromissos recorrentes,

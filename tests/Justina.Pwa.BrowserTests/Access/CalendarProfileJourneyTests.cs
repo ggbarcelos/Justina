@@ -24,8 +24,40 @@ public sealed class CalendarProfileJourneyTests
             await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
-        await page.GetByText("O administrador precisa configurar a integração com a Microsoft.", new() { Exact = false }).WaitForAsync();
+        await page.GetByText("Depois disso, qualquer integrante da equipe poderá conectar a própria conta aqui, sem aprovação de um administrador do Dashboard.", new() { Exact = false }).WaitForAsync();
         Assert.Equal(0, await page.GetByRole(AriaRole.Button, new() { Name = "Vincular Outlook" }).CountAsync());
+    }
+
+    [Fact]
+    public async Task Commercial_user_can_start_individual_outlook_consent()
+    {
+        var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
+        var executable = Environment.GetEnvironmentVariable("JUSTINA_TEST_BROWSER_EXECUTABLE");
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(executable), "Set dashboard URL and browser executable.");
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = executable, Headless = true });
+        await using var context = await browser.NewContextAsync(new() { Locale = "pt-BR", IgnoreHTTPSErrors = true, ServiceWorkers = ServiceWorkerPolicy.Block });
+        var page = await context.NewPageAsync();
+        var connectRequestReceived = false;
+        await page.RouteAsync("**/api/v1/**", async route =>
+        {
+            var path = new Uri(route.Request.Url).AbsolutePath;
+            object body = path == "/api/v1/auth/session"
+                ? new { user = new { id = Guid.NewGuid(), email = "commercial@example.test", name = "Comercial" }, audience = "internal", expiresAt = DateTimeOffset.UtcNow.AddHours(1), visibleMenus = Array.Empty<string>() }
+                : path == "/api/v1/auth/csrf"
+                    ? new { token = "synthetic" }
+                    : path == "/api/v1/me/outlook/connect" && route.Request.Method == "POST"
+                        ? new { url = "https://login.microsoftonline.com/test-tenant/oauth2/v2.0/authorize?client_id=test" }
+                        : new { configured = true, connected = false, account = (string?)null };
+            if (path == "/api/v1/me/outlook/connect" && route.Request.Method == "POST") connectRequestReceived = true;
+            await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
+        });
+        await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
+        await page.GetByText("Você não precisa de perfil de administrador no Dashboard.", new() { Exact = false }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Vincular Outlook" }).ClickAsync();
+        await page.WaitForURLAsync("https://login.microsoftonline.com/**", new() { Timeout = 5000 });
+        Assert.True(connectRequestReceived);
+        Assert.Equal("login.microsoftonline.com", new Uri(page.Url).Host);
     }
 
     [Fact]

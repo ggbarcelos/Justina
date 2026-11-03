@@ -161,6 +161,7 @@ public static class OutlookConnectionEndpoints
 {
     public static void MapOutlookConnections(this IEndpointRouteBuilder endpoints)
     {
+        // Calendar consent is per internal user; do not require the Dashboard administrator role here.
         var group = endpoints.MapGroup("/api/v1/me/outlook").RequireAuthorization();
         group.AddEndpointFilter(async (context, next) =>
         {
