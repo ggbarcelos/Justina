@@ -25,10 +25,11 @@ public sealed class OutlookConnection
 }
 
 public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration config,
-    IDataProtectionProvider protection, IHttpClientFactory clients, TimeProvider clock)
+    IDataProtectionProvider protection, IHttpClientFactory clients, TimeProvider clock,
+    ILogger<OutlookConnectionHandler>? logger = null)
 {
     private const string Authority = "common";
-    private const string Scope = "offline_access User.Read Calendars.ReadBasic";
+    private const string Scope = "offline_access User.Read Calendars.Read";
     private IDataProtector Protector => protection.CreateProtector("Justina.OutlookConnection.v1");
     private string? Setting(string name) => config[$"OutlookConnection:{name}"];
     private bool Configured => Guid.TryParse(Setting("ClientId"), out _)
@@ -76,7 +77,7 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         {
             var token = await TokenAsync(new() { ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = verifier }, ct);
             var scopes = token.GetProperty("scope").GetString()?.Split(' ') ?? [];
-            if (!scopes.Any(x => x.Equals("Calendars.ReadBasic", StringComparison.OrdinalIgnoreCase)))
+            if (!scopes.Any(x => x.Equals("Calendars.Read", StringComparison.OrdinalIgnoreCase)))
                 return Results.Redirect("/profile/calendar?result=permission");
             using var request = new HttpRequestMessage(HttpMethod.Get, "https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.GetProperty("access_token").GetString());
@@ -116,7 +117,7 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
                 await db.SaveChangesAsync(ct);
             }
             var busy = new List<BusyInterval>();
-            string? next = QueryHelpers.AddQueryString("https://graph.microsoft.com/v1.0/me/calendarView", new Dictionary<string, string?> {
+            string? next = QueryHelpers.AddQueryString("https://graph.microsoft.com/v1.0/me/calendar/calendarView", new Dictionary<string, string?> {
                 ["startDateTime"] = start.ToUniversalTime().ToString("O"), ["endDateTime"] = end.ToUniversalTime().ToString("O"),
                 ["$select"] = "start,end,showAs,isCancelled", ["$top"] = "100" });
             var pages = 0;
@@ -128,7 +129,7 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.GetProperty("access_token").GetString());
                 request.Headers.TryAddWithoutValidation("Prefer", "outlook.timezone=\"UTC\"");
                 using var response = await clients.CreateClient().SendAsync(request, ct);
-                response.EnsureSuccessStatusCode();
+                await EnsureProviderSuccessAsync(response, "calendar", ct);
                 using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
                 foreach (var item in document.RootElement.GetProperty("value").EnumerateArray())
                 {
@@ -139,8 +140,20 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
             }
             return Results.Ok(new { start, end, busy });
         }
+        catch (OutlookProviderException e) when ((e.Operation == "calendar" && e.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+            || e.Code is "invalid_grant" or "consent_required" or "interaction_required" or "invalid_scope")
+        {
+            logger?.LogWarning("Outlook availability authorization failed: {Operation}, HTTP {Status}, code {Code}", e.Operation, (int?)e.StatusCode, e.Code);
+            return Results.Problem(title: "Autorize novamente a leitura da sua agenda na Microsoft. Sua conexão anterior não permite consultar os horários.",
+                statusCode: 409, extensions: new Dictionary<string, object?> { ["reconnectRequired"] = true, ["code"] = "outlook_consent_required" });
+        }
         catch (Exception e) when (e is HttpRequestException or JsonException or CryptographicException or FormatException or InvalidOperationException)
-        { return Failure("Não foi possível consultar a agenda. Tente novamente ou reconecte o Outlook. Nenhum horário foi considerado livre.", 502); }
+        {
+            if (e is OutlookProviderException provider)
+                logger?.LogWarning("Outlook availability failed: {Operation}, HTTP {Status}, code {Code}", provider.Operation, (int?)provider.StatusCode, provider.Code);
+            else logger?.LogWarning("Outlook availability failed: {FailureType}", e.GetType().Name);
+            return Failure("Não foi possível consultar a agenda. Tente novamente. Nenhum horário foi considerado livre.", 502);
+        }
     }
 
     private static DateTimeOffset ParseTime(JsonElement element) => DateTimeOffset.Parse(
@@ -155,11 +168,34 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         body["redirect_uri"] = Setting("RedirectUri")!; body["scope"] = Scope;
         using var content = new FormUrlEncodedContent(body);
         using var response = await clients.CreateClient().PostAsync($"https://login.microsoftonline.com/{Authority}/oauth2/v2.0/token", content, ct);
-        response.EnsureSuccessStatusCode();
+        await EnsureProviderSuccessAsync(response, "token", ct);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         return document.RootElement.Clone();
     }
     private static IResult Failure(string title, int status) => Results.Problem(title: title, statusCode: status);
+    private static async Task EnsureProviderSuccessAsync(HttpResponseMessage response, string operation, CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode) return;
+        var code = "unknown";
+        try
+        {
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            if (body.RootElement.TryGetProperty("error", out var error))
+            {
+                var value = error.ValueKind == JsonValueKind.String ? error.GetString()
+                    : error.ValueKind == JsonValueKind.Object ? GetText(error, "code") : null;
+                if (value is { Length: > 0 and <= 100 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) code = value;
+            }
+        }
+        catch (JsonException) { }
+        throw new OutlookProviderException(operation, response.StatusCode, code);
+    }
+    private sealed class OutlookProviderException(string operation, System.Net.HttpStatusCode status, string code)
+        : HttpRequestException("Microsoft calendar request failed.", null, status)
+    {
+        public string Operation { get; } = operation;
+        public string Code { get; } = code;
+    }
     private sealed record BusyInterval(DateTimeOffset Start, DateTimeOffset End);
 }
 

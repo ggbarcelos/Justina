@@ -91,7 +91,9 @@ public sealed class OutlookConnectionTests
             Assert.Equal("/common/oauth2/v2.0/authorize", authorizationUri.AbsolutePath);
             var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(authorizationUri.Query);
             Assert.Equal("select_account", query["prompt"]);
-            Assert.Contains("Calendars.ReadBasic", query["scope"].ToString());
+            Assert.Contains("Calendars.Read", query["scope"].ToString());
+            Assert.DoesNotContain("Calendars.ReadBasic", query["scope"].ToString());
+            Assert.DoesNotContain("ReadWrite", query["scope"].ToString());
 
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
@@ -101,6 +103,128 @@ public sealed class OutlookConnectionTests
             Assert.NotNull(connection.ProtectedVerifier);
         }
         finally { await factory.DeleteUserAsync(user.Id, ct); }
+    }
+
+    [Theory]
+    [InlineData("token", 400, "invalid_grant", 409)]
+    [InlineData("calendar", 403, "ErrorAccessDenied", 409)]
+    [InlineData("calendar", 401, "InvalidAuthenticationToken", 409)]
+    [InlineData("calendar", 503, "ServiceUnavailable", 502)]
+    [InlineData("token", 401, "invalid_client", 502)]
+    public async Task Availability_distinguishes_missing_consent_from_provider_failure(string operation, int providerStatus, string code, int expectedStatus)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase, "An isolated PostgreSQL test database is required.");
+        await factory.MigrateAsync(ct);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        try
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var userId = (await db.Users.SingleAsync(x => x.Id == user.Id, ct)).AdminUserId;
+            var protection = new EphemeralDataProtectionProvider();
+            db.Add(new OutlookConnection { UserId = userId, ProtectedRefreshToken = protection.CreateProtector("Justina.OutlookConnection.v1").Protect("test-refresh") });
+            await db.SaveChangesAsync(ct);
+            using var client = new HttpClient(new CalendarProviderStub(async request =>
+            {
+                var isToken = request.RequestUri!.Host == "login.microsoftonline.com";
+                if (isToken)
+                {
+                    var form = await request.Content!.ReadAsStringAsync(ct);
+                    Assert.Contains("Calendars.Read", form);
+                    Assert.DoesNotContain("ReadWrite", form);
+                }
+                else Assert.Equal(HttpMethod.Get, request.Method);
+                var fail = operation == "token" ? isToken : !isToken;
+                return new HttpResponseMessage(fail ? (HttpStatusCode)providerStatus : HttpStatusCode.OK)
+                {
+                    Content = new StringContent(fail
+                        ? isToken ? JsonSerializer.Serialize(new { error = code, error_description = "provider-private-details" })
+                            : JsonSerializer.Serialize(new { error = new { code, message = "provider-private-details" } })
+                        : "{\"access_token\":\"test-access\",\"refresh_token\":\"rotated\"}", System.Text.Encoding.UTF8, "application/json")
+                };
+            }));
+            var handler = new OutlookConnectionHandler(db, CalendarConfiguration(), protection, new CalendarClientFactory(client), TimeProvider.System);
+            var result = Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult>(await handler.AvailabilityAsync(userId, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddDays(1), ct));
+            Assert.Equal(expectedStatus, result.StatusCode);
+            Assert.Equal(expectedStatus == 409, result.ProblemDetails.Extensions.ContainsKey("reconnectRequired"));
+            var serialized = JsonSerializer.Serialize(result.ProblemDetails);
+            Assert.DoesNotContain("provider-private-details", serialized);
+            Assert.DoesNotContain("test-access", serialized);
+            Assert.DoesNotContain("test-refresh", serialized);
+        }
+        finally { await factory.DeleteUserAsync(user.Id, ct); }
+    }
+
+    [Fact]
+    public async Task Availability_only_reads_busy_intervals_and_rotates_refresh_token()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase, "An isolated PostgreSQL test database is required.");
+        await factory.MigrateAsync(ct);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        try
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var userId = (await db.Users.SingleAsync(x => x.Id == user.Id, ct)).AdminUserId;
+            var protection = new EphemeralDataProtectionProvider();
+            var protector = protection.CreateProtector("Justina.OutlookConnection.v1");
+            db.Add(new OutlookConnection { UserId = userId, ProtectedRefreshToken = protector.Protect("test-refresh") });
+            await db.SaveChangesAsync(ct);
+            var calendarCalled = false;
+            using var client = new HttpClient(new CalendarProviderStub(request =>
+            {
+                var isToken = request.RequestUri!.Host == "login.microsoftonline.com";
+                if (!isToken)
+                {
+                    calendarCalled = true;
+                    Assert.Equal(HttpMethod.Get, request.Method);
+                    Assert.Equal("/v1.0/me/calendar/calendarView", request.RequestUri.AbsolutePath);
+                    var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.RequestUri.Query);
+                    Assert.Equal("start,end,showAs,isCancelled", query["$select"].ToString());
+                    Assert.Equal("outlook.timezone=\"UTC\"", request.Headers.GetValues("Prefer").Single());
+                }
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(isToken ? "{\"access_token\":\"test-access\",\"refresh_token\":\"rotated\"}"
+                        : """
+                        {"value":[
+                          {"start":{"dateTime":"2026-11-05T10:00:00.0000000"},"end":{"dateTime":"2026-11-05T11:00:00.0000000"},"showAs":"busy","isCancelled":false},
+                          {"start":{"dateTime":"2026-11-05T12:00:00"},"end":{"dateTime":"2026-11-05T13:00:00"},"showAs":"free","isCancelled":false},
+                          {"start":{"dateTime":"2026-11-05T14:00:00"},"end":{"dateTime":"2026-11-05T15:00:00"},"showAs":"busy","isCancelled":true}
+                        ]}
+                        """, System.Text.Encoding.UTF8, "application/json")
+                });
+            }));
+            var handler = new OutlookConnectionHandler(db, CalendarConfiguration(), protection, new CalendarClientFactory(client), TimeProvider.System);
+            var result = await handler.AvailabilityAsync(userId, new DateTimeOffset(2026, 11, 5, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 6, 0, 0, 0, TimeSpan.Zero), ct);
+            Assert.True(calendarCalled);
+            Assert.Equal(200, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
+            using var json = JsonDocument.Parse(JsonSerializer.Serialize(Assert.IsAssignableFrom<IValueHttpResult>(result).Value));
+            var intervals = json.RootElement.GetProperty("busy");
+            Assert.Equal(1, intervals.GetArrayLength());
+            Assert.Equal(new DateTimeOffset(2026, 11, 5, 10, 0, 0, TimeSpan.Zero), intervals[0].GetProperty("Start").GetDateTimeOffset());
+            Assert.Equal("rotated", protector.Unprotect((await db.Set<OutlookConnection>().SingleAsync(x => x.UserId == userId, ct)).ProtectedRefreshToken!));
+        }
+        finally { await factory.DeleteUserAsync(user.Id, ct); }
+    }
+
+    private static IConfiguration CalendarConfiguration() => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["OutlookConnection:ClientId"] = Guid.NewGuid().ToString(),
+        ["OutlookConnection:ClientSecret"] = "test-only",
+        ["OutlookConnection:RedirectUri"] = "https://dashboard.justina.test/api/v1/me/outlook/callback"
+    }).Build();
+    private sealed class CalendarClientFactory(HttpClient client) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => client;
+    }
+    private sealed class CalendarProviderStub(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => respond(request);
     }
 
     [Theory]
