@@ -38,14 +38,19 @@
                     }
                     else if (!_status.Configured)
                     {
-                        <div class="setup-notice"><strong>A integração ainda não foi ativada neste ambiente</strong><p>É necessária uma configuração inicial da integração Microsoft para este ambiente. Depois disso, qualquer integrante da equipe poderá conectar a própria conta aqui, sem aprovação de um administrador do Dashboard. Se a política da sua organização bloquear o consentimento individual, a Microsoft poderá solicitar autorização do administrador do Microsoft 365.</p></div>
+                        <div class="setup-notice">
+                            <strong>Falta uma configuração inicial da Microsoft</strong>
+                            <p>A Microsoft só abre a autorização da agenda depois que a Justina tiver um aplicativo registrado no Microsoft Entra. Essa configuração é feita uma vez para o ambiente e não libera a agenda de ninguém.</p>
+                            <a class="button button--secondary setup-link" href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener noreferrer">Abrir Microsoft Entra <span aria-hidden="true">↗</span></a>
+                            <p class="button-help">Use uma conta com permissão para registrar aplicativos. Depois, cada pessoa conecta a própria agenda nesta página.</p>
+                        </div>
                     }
                     else
                     {
-                        <p class="card-copy">Você não precisa de perfil de administrador no Dashboard. Entre na sua conta e autorize o acesso de leitura diretamente na Microsoft. A política da sua organização pode pedir consentimento do administrador do Microsoft 365.</p>
-                        <ol class="connection-steps"><li>Entre com sua conta Outlook.</li><li>Autorize a leitura da agenda.</li><li>Volte para a Justina e consulte seus horários.</li></ol>
-                        <button type="button" class="button button--primary" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : "Vincular Outlook") <span aria-hidden="true">↗</span></button>
-                        <p class="button-help">Você será direcionado à página segura da Microsoft.</p>
+                        <p class="card-copy">Este botão abre o login da Microsoft para você entrar e autorizar a leitura da sua agenda. Sua senha fica com a Microsoft e não é compartilhada com a Justina.</p>
+                        <ol class="connection-steps"><li>Entre na sua conta Microsoft.</li><li>Confira e aceite a solicitação de leitura da agenda.</li><li>Você voltará à Justina com a conexão pronta.</li></ol>
+                        <button type="button" class="button button--primary" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : "Conectar minha conta Microsoft") <span aria-hidden="true">↗</span></button>
+                        <p class="button-help">Não precisa ser administrador do Dashboard. A política do Microsoft 365 pode pedir consentimento organizacional.</p>
                     }
                 </article>
                 <aside class="privacy-card" aria-label="Como sua agenda é usada">

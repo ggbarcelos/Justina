@@ -3,7 +3,13 @@
 ## Uso
 
 No dashboard autenticado, abrir **Minha agenda** no cabeçalho ou `/profile/calendar`.
-Escolher **Vincular Outlook**, entrar na conta Microsoft e autorizar a consulta.
+Com a integração ativada, escolher **Conectar minha conta Microsoft**, entrar na
+conta que contém a agenda e aceitar a solicitação de leitura apresentada pela
+Microsoft. O Dashboard redireciona ao login e consentimento pelo fluxo OAuth;
+nenhuma senha Microsoft é solicitada ou armazenada pela Justina. Se a integração
+ainda não estiver configurada, **Abrir Microsoft Entra** leva ao cadastro da
+aplicação que precisa ser feito uma vez para o ambiente; isso não autoriza uma
+agenda individual.
 Todo integrante interno ativo pode iniciar essa autorização e conectar a própria
 conta; a rota não exige papel de administrador do Dashboard. A configuração do
 aplicativo Microsoft é feita uma vez para o ambiente. A autorização de calendário
@@ -34,7 +40,7 @@ armazenados pela Justina; a autorização Microsoft pode ser revogada no portal 
    O valor só fica visível na criação. Controlar a expiração e substituí-lo antes do vencimento.
 7. Recriar somente a API para carregar os dados:
    `docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml up -d --no-deps api`.
-   Abrir **Minha agenda → Vincular Outlook** e concluir o consentimento da própria conta.
+   Abrir **Minha agenda → Conectar minha conta Microsoft** e concluir o consentimento da própria conta.
 
 Referências: [consentimento com authorization code e PKCE](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow)
 e [leitura da calendarView](https://learn.microsoft.com/en-us/graph/api/calendar-list-calendarview?view=graph-rest-1.0).

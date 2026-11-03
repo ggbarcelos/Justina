@@ -24,8 +24,19 @@ public sealed class CalendarProfileJourneyTests
             await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
-        await page.GetByText("Depois disso, qualquer integrante da equipe poderá conectar a própria conta aqui, sem aprovação de um administrador do Dashboard.", new() { Exact = false }).WaitForAsync();
-        Assert.Equal(0, await page.GetByRole(AriaRole.Button, new() { Name = "Vincular Outlook" }).CountAsync());
+        await page.GetByText("Essa configuração é feita uma vez para o ambiente e não libera a agenda de ninguém.", new() { Exact = false }).WaitForAsync();
+        var setupLink = page.GetByRole(AriaRole.Link, new() { Name = "Abrir Microsoft Entra" });
+        Assert.Equal("https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade", await setupLink.GetAttributeAsync("href"));
+        Assert.Equal("_blank", await setupLink.GetAttributeAsync("target"));
+        Assert.Equal(0, await page.GetByRole(AriaRole.Button, new() { Name = "Conectar minha conta Microsoft" }).CountAsync());
+        if (Environment.GetEnvironmentVariable("JUSTINA_TEST_SETUP_SCREENSHOT") is { Length: > 0 } desktopScreenshot)
+        {
+            await page.ScreenshotAsync(new() { Path = desktopScreenshot, FullPage = true });
+            await page.SetViewportSizeAsync(390, 844);
+            var mobileScreenshot = Path.ChangeExtension(desktopScreenshot, ".mobile.png");
+            await setupLink.ScrollIntoViewIfNeededAsync();
+            await page.ScreenshotAsync(new() { Path = mobileScreenshot });
+        }
     }
 
     [Fact]
@@ -53,8 +64,8 @@ public sealed class CalendarProfileJourneyTests
             await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
-        await page.GetByText("Você não precisa de perfil de administrador no Dashboard.", new() { Exact = false }).WaitForAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Vincular Outlook" }).ClickAsync();
+        await page.GetByText("Este botão abre o login da Microsoft", new() { Exact = false }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Conectar minha conta Microsoft" }).ClickAsync();
         await page.WaitForURLAsync("https://login.microsoftonline.com/**", new() { Timeout = 5000 });
         Assert.True(connectRequestReceived);
         Assert.Equal("login.microsoftonline.com", new Uri(page.Url).Host);
@@ -101,8 +112,8 @@ public sealed class CalendarProfileJourneyTests
         await page.GetByRole(AriaRole.Alert).GetByText("Nenhum horário foi considerado livre.", new() { Exact = false }).WaitForAsync();
         Assert.Equal(0, await page.GetByText("Livre", new() { Exact = true }).CountAsync());
         await page.GetByRole(AriaRole.Button, new() { Name = "Desvincular agenda" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Vincular Outlook" }).WaitForAsync();
-        await page.GetByText("Você será direcionado à página segura da Microsoft.").WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Conectar minha conta Microsoft" }).WaitForAsync();
+        await page.GetByText("Este botão abre o login da Microsoft", new() { Exact = false }).WaitForAsync();
         await page.GetByText("Sua agenda foi desvinculada.").WaitForAsync();
     }
 }
