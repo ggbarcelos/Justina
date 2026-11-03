@@ -94,7 +94,15 @@
                         </section>
                         <section class="day-panel" aria-labelledby="selected-day-title" aria-busy="@(_availabilityBusy ? "true" : "false")">
                             <div class="day-heading"><div><p class="card-kicker">DISPONIBILIDADE</p><h3 id="selected-day-title">@SelectedDateLabel</h3></div></div>
-                            <div class="date-control"><label for="calendar-date">Data da consulta</label><div><input id="calendar-date" type="date" @bind="_date" @bind:after="DateChangedAsync" /><button type="button" class="button button--secondary" disabled="@_availabilityBusy" @onclick="LoadAvailabilityAsync">@(_availabilityBusy ? "Consultando…" : "Consultar horários")</button></div></div>
+                            <div class="date-control">
+                                <label for="calendar-date">Data da consulta</label>
+                                <div>
+                                    <input id="calendar-date" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/aaaa" aria-describedby="calendar-date-help @(_dateError is null ? string.Empty : "calendar-date-error")" value="@_dateInput" @onchange="DateInputChangedAsync" />
+                                    <button type="button" class="button button--secondary" disabled="@_availabilityBusy" @onclick="LoadAvailabilityAsync">@(_availabilityBusy ? "Consultando…" : "Consultar horários")</button>
+                                </div>
+                                <p id="calendar-date-help" class="date-help">Formato: dia/mês/ano.</p>
+                                @if (_dateError is not null) { <p id="calendar-date-error" class="date-error" role="alert">@_dateError</p> }
+                            </div>
                             @if (_availabilityBusy)
                             { <div class="calendar-empty" role="status"><span class="loading-dot"></span> Consultando sua agenda Microsoft…</div> }
                             else if (_slots is not null)
@@ -102,7 +110,7 @@
                                 <div class="availability-summary" role="status"><strong>@((_slots.Count(s => s.Free) / 2m).ToString("0.#", CalendarCulture)) h sem conflitos</strong><span>Entre 8h e 18h · atualizado às @_checkedAt.ToString("HH:mm")</span></div>
                                 <ol class="day-timeline" aria-label="Horários do dia">
                                     @foreach (var slot in _slots)
-                                    { <li @key="slot.Start" class="@(slot.Free ? "timeline-free" : "timeline-busy")"><time>@slot.Start.ToString("HH:mm")</time><div><strong>@(slot.Free ? "Livre" : "Ocupado")</strong><span>@slot.Start.ToString("HH:mm") – @slot.End.ToString("HH:mm")</span></div></li> }
+                                    { <li @key="slot.Start" class="@(slot.Free ? "timeline-free" : "timeline-busy")"><time>@slot.Start.ToString("HH:mm")</time><div class="timeline-slot"><span class="timeline-indicator" aria-hidden="true"></span><strong>@(slot.Free ? "Livre" : "Ocupado")</strong><span class="timeline-range">@slot.Start.ToString("HH:mm") – @slot.End.ToString("HH:mm")</span></div></li> }
                                 </ol>
                                 <p class="calendar-help">Intervalos de 30 minutos. Consulte novamente antes de combinar uma reunião; esta visualização não define seu horário de trabalho.</p>
                             }

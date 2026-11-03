@@ -52,15 +52,17 @@
 .month-footer > span { color: #526d5e; font-size: .75rem; }.month-footer .button { font-size: .78rem; padding-right: 0; }
 .calendar-help { color: #64786b; font-size: .76rem; line-height: 1.6; margin: 1rem 0 0; }
 .day-heading h3 { font-size: 1.1rem; margin: 0; line-height: 1.5; }
-.day-panel .date-control { margin-top: 1rem; }.day-panel .date-control input { min-width: 0; }
+.day-panel .date-control { margin-top: 1rem; }.day-panel .date-control input { min-width: 0; width: 148px; font-variant-numeric: tabular-nums; }.date-help, .date-error { margin: .35rem 0 0; font-size: .75rem; line-height: 1.45; }.date-help { color: #61786a; }.date-error { color: #8c3028; font-weight: 650; }
 .availability-summary { display: grid; gap: .3rem; margin: 1.2rem 0; padding: 1rem; background: #edf5ee; border-radius: 10px; }
 .availability-summary strong { color: #225b40; font-size: .95rem; }.availability-summary span { color: #526e5d; font-size: .76rem; }
 .day-timeline { display: grid; gap: .5rem; padding: 0 .4rem 0 0; margin: 1rem 0 0; list-style: none; max-height: 530px; overflow-y: auto; }
 .day-timeline li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: .8rem; align-items: center; }
 .day-timeline time { color: #657c6c; font-size: .76rem; font-variant-numeric: tabular-nums; }
-.day-timeline li > div { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-radius: 8px; font-size: .8rem; }
-.day-timeline li > div span { font-size: .73rem; font-variant-numeric: tabular-nums; }
-.timeline-free > div { background: #edf6ef; color: #2c6842; }.timeline-busy > div { background: #e6eae7; color: #3f5145; }
+.day-timeline li > div { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: .7rem; padding: .8rem 1rem; border: 1px solid transparent; border-radius: 8px; font-size: .84rem; }
+.day-timeline li > div .timeline-range { font-size: .73rem; font-variant-numeric: tabular-nums; }
+.timeline-indicator { width: 9px; height: 9px; border-radius: 50%; }
+.timeline-free > div { background: #edf6ef; color: #2c6842; border-color: #d8e8dc; }.timeline-free .timeline-indicator { background: #43865b; }
+.timeline-busy > div { background: #fae3df; color: #742b25; border-color: #e4aaa1; }.timeline-busy > div strong { font-weight: 800; }.timeline-busy .timeline-indicator { background: #a63f35; box-shadow: 0 0 0 3px #efc0b9; }.timeline-busy .timeline-range { color: #7f3931; }
 .calendar-empty { display: grid; gap: .5rem; min-height: 170px; align-content: center; padding: 1.5rem; margin-top: 1.2rem; border: 1px dashed #bfcfc3; border-radius: 12px; background: #fafcf9; color: #526c5d; font-size: .87rem; line-height: 1.6; }.calendar-empty p { margin: 0; }
 @media (max-width: 850px) { .calendar-workspace { grid-template-columns: 1fr; gap: 1.5rem; }.month-panel { max-width: 420px; width: 100%; box-sizing: border-box; }.day-timeline { max-height: 520px; } }
-@media (max-width: 420px) { .calendar-profile { padding-inline: .8rem; }.month-panel { padding: .7rem; }.month-day { min-height: 40px; }.day-timeline li > div { padding: .75rem; }.day-timeline li { gap: .4rem; grid-template-columns: 42px minmax(0,1fr); }.linked-account-actions { margin-left: 0; }.linked-account-bar { padding: 1rem; gap: .7rem; } }
+@media (max-width: 420px) { .calendar-profile { padding-inline: .8rem; }.month-panel { padding: .7rem; }.month-day { min-height: 40px; }.day-timeline li > div { padding: .75rem .6rem; gap: .45rem; grid-template-columns: 9px minmax(0,1fr) auto; }.day-timeline li { gap: .4rem; grid-template-columns: 42px minmax(0,1fr); }.day-panel .date-control > div { align-items: stretch; }.day-panel .date-control input { width: 100%; }.day-panel .date-control .button { width: 100%; }.linked-account-actions { margin-left: 0; }.linked-account-bar { padding: 1rem; gap: .7rem; } }

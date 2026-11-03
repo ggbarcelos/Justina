@@ -11,6 +11,8 @@ public partial class CalendarProfile : IAsyncDisposable
     private string? _error;
     private string? _success;
     private DateTime _date = DateTime.Today;
+    private string _dateInput = DateTime.Today.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"));
+    private string? _dateError;
     private DateTime _checkedAt;
     private List<Slot>? _slots;
     private bool _availabilityBusy, _reconnectRequired;
@@ -116,10 +118,26 @@ public partial class CalendarProfile : IAsyncDisposable
     private async Task SelectDateAsync(DateTime date)
     {
         _date = date.Date;
+        _dateInput = _date.ToString("dd/MM/yyyy", CalendarCulture);
+        _dateError = null;
         _month = new DateTime(date.Year, date.Month, 1);
         await LoadAvailabilityAsync();
     }
-    private Task DateChangedAsync() => SelectDateAsync(_date);
+    private async Task DateInputChangedAsync(ChangeEventArgs args)
+    {
+        var input = args.Value?.ToString()?.Trim() ?? string.Empty;
+        _dateInput = input;
+        _dateError = null;
+
+        if (!DateTime.TryParseExact(input, "dd/MM/yyyy", CalendarCulture, DateTimeStyles.None, out var date))
+        {
+            _dateError = "Informe uma data válida no formato dd/mm/aaaa.";
+            return;
+        }
+
+        _dateInput = date.ToString("dd/MM/yyyy", CalendarCulture);
+        await SelectDateAsync(date);
+    }
     public ValueTask DisposeAsync()
     {
         _availabilityCancellation?.Cancel();
