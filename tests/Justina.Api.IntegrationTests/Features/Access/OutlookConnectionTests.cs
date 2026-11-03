@@ -30,7 +30,6 @@ public sealed class OutlookConnectionTests
             var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
             var userId = (await db.Users.SingleAsync(x => x.Id == user.Id, ct)).AdminUserId;
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
-                ["OutlookConnection:TenantId"] = Guid.NewGuid().ToString(),
                 ["OutlookConnection:ClientId"] = Guid.NewGuid().ToString(),
                 ["OutlookConnection:ClientSecret"] = "test-only",
                 ["OutlookConnection:RedirectUri"] = "https://dashboard.justina.test/api/v1/me/outlook/callback" }).Build();
@@ -66,7 +65,6 @@ public sealed class OutlookConnectionTests
         var user = await factory.CreateUserAsync(emailConfirmed: true, ct, administrator: false);
         using var configuredFactory = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?> {
-                ["OutlookConnection:TenantId"] = Guid.NewGuid().ToString(),
                 ["OutlookConnection:ClientId"] = Guid.NewGuid().ToString(),
                 ["OutlookConnection:ClientSecret"] = "test-only",
                 ["OutlookConnection:RedirectUri"] = "https://dashboard.justina.test/api/v1/me/outlook/callback" })));
@@ -90,6 +88,10 @@ public sealed class OutlookConnectionTests
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var authorizationUri = new Uri(document.RootElement.GetProperty("url").GetString()!);
             Assert.Equal("login.microsoftonline.com", authorizationUri.Host);
+            Assert.Equal("/common/oauth2/v2.0/authorize", authorizationUri.AbsolutePath);
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(authorizationUri.Query);
+            Assert.Equal("select_account", query["prompt"]);
+            Assert.Contains("Calendars.ReadBasic", query["scope"].ToString());
 
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();

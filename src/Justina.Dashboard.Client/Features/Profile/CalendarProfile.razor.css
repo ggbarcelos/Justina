@@ -15,7 +15,6 @@
 .button { border-radius: 8px; min-height: 44px; padding: .7rem 1.1rem; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
 .button--primary { margin-top: 1.5rem; border: 1px solid #225b40; color: white; background: #225b40; }.button--primary:hover { background: #17442e; }.button--primary span { padding-left: .5rem; }
 .button--secondary { background: white; color: #225b40; border: 1px solid #a8bbb0; }.button--text { background: transparent; color: #4c6d5a; border: 0; padding-left: 0; text-decoration: underline; text-underline-offset: 3px; }
-.setup-link { display: inline-flex; align-items: center; gap: .4rem; margin-top: 1rem; text-decoration: none; }
 .button:disabled { opacity: .6; cursor: wait; }.button:focus-visible, input:focus-visible { outline: 3px solid #9bc8a7; outline-offset: 3px; }
 .button-help { color: #7b8d82; font-size: .78rem; margin: .75rem 0 0; }.setup-notice { padding: 1rem; border-radius: 10px; background: #faf5e9; color: #665324; }.setup-notice p, .connected-account p { margin: .35rem 0 0; line-height: 1.5; font-size: .86rem; }
 .connection-steps { padding-left: 1.2rem; margin: 1rem 0 0; color: #526d5e; font-size: .84rem; line-height: 1.8; }

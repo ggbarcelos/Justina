@@ -6,7 +6,7 @@ namespace Justina.Pwa.BrowserTests.Access;
 public sealed class CalendarProfileJourneyTests
 {
     [Fact]
-    public async Task Missing_microsoft_setup_explains_the_next_step()
+    public async Task Missing_microsoft_setup_keeps_technical_configuration_out_of_the_user_flow()
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
         var executable = Environment.GetEnvironmentVariable("JUSTINA_TEST_BROWSER_EXECUTABLE");
@@ -24,17 +24,15 @@ public sealed class CalendarProfileJourneyTests
             await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
-        await page.GetByText("Essa configuração é feita uma vez para o ambiente e não libera a agenda de ninguém.", new() { Exact = false }).WaitForAsync();
-        var setupLink = page.GetByRole(AriaRole.Link, new() { Name = "Abrir Microsoft Entra" });
-        Assert.Equal("https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade", await setupLink.GetAttributeAsync("href"));
-        Assert.Equal("_blank", await setupLink.GetAttributeAsync("target"));
+        await page.GetByText("A conexão do Outlook ainda não está ativada", new() { Exact = false }).WaitForAsync();
+        await page.GetByText("Você não precisa cadastrar aplicativos nem alterar configurações no Dashboard.", new() { Exact = false }).WaitForAsync();
+        Assert.Equal(0, await page.GetByRole(AriaRole.Link, new() { Name = "Abrir Microsoft Entra" }).CountAsync());
         Assert.Equal(0, await page.GetByRole(AriaRole.Button, new() { Name = "Conectar minha conta Microsoft" }).CountAsync());
         if (Environment.GetEnvironmentVariable("JUSTINA_TEST_SETUP_SCREENSHOT") is { Length: > 0 } desktopScreenshot)
         {
             await page.ScreenshotAsync(new() { Path = desktopScreenshot, FullPage = true });
             await page.SetViewportSizeAsync(390, 844);
             var mobileScreenshot = Path.ChangeExtension(desktopScreenshot, ".mobile.png");
-            await setupLink.ScrollIntoViewIfNeededAsync();
             await page.ScreenshotAsync(new() { Path = mobileScreenshot });
         }
     }
@@ -58,17 +56,18 @@ public sealed class CalendarProfileJourneyTests
                 : path == "/api/v1/auth/csrf"
                     ? new { token = "synthetic" }
                     : path == "/api/v1/me/outlook/connect" && route.Request.Method == "POST"
-                        ? new { url = "https://login.microsoftonline.com/test-tenant/oauth2/v2.0/authorize?client_id=test" }
+                        ? new { url = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=test" }
                         : new { configured = true, connected = false, account = (string?)null };
             if (path == "/api/v1/me/outlook/connect" && route.Request.Method == "POST") connectRequestReceived = true;
             await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
-        await page.GetByText("Este botão abre o login da Microsoft", new() { Exact = false }).WaitForAsync();
+        await page.GetByText("Use sua conta Outlook.com gratuita ou Microsoft 365.", new() { Exact = false }).WaitForAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Conectar minha conta Microsoft" }).ClickAsync();
         await page.WaitForURLAsync("https://login.microsoftonline.com/**", new() { Timeout = 5000 });
         Assert.True(connectRequestReceived);
         Assert.Equal("login.microsoftonline.com", new Uri(page.Url).Host);
+        Assert.Equal("/common/oauth2/v2.0/authorize", new Uri(page.Url).AbsolutePath);
     }
 
     [Fact]
@@ -113,7 +112,7 @@ public sealed class CalendarProfileJourneyTests
         Assert.Equal(0, await page.GetByText("Livre", new() { Exact = true }).CountAsync());
         await page.GetByRole(AriaRole.Button, new() { Name = "Desvincular agenda" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Conectar minha conta Microsoft" }).WaitForAsync();
-        await page.GetByText("Este botão abre o login da Microsoft", new() { Exact = false }).WaitForAsync();
+        await page.GetByText("Use sua conta Outlook.com gratuita ou Microsoft 365.", new() { Exact = false }).WaitForAsync();
         await page.GetByText("Sua agenda foi desvinculada.").WaitForAsync();
     }
 }

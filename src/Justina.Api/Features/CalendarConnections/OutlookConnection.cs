@@ -27,11 +27,11 @@ public sealed class OutlookConnection
 public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration config,
     IDataProtectionProvider protection, IHttpClientFactory clients, TimeProvider clock)
 {
+    private const string Authority = "common";
     private const string Scope = "offline_access User.Read Calendars.ReadBasic";
     private IDataProtector Protector => protection.CreateProtector("Justina.OutlookConnection.v1");
     private string? Setting(string name) => config[$"OutlookConnection:{name}"];
     private bool Configured => Guid.TryParse(Setting("ClientId"), out _)
-        && Guid.TryParse(Setting("TenantId"), out _)
         && !string.IsNullOrWhiteSpace(Setting("ClientSecret"))
         && Uri.TryCreate(Setting("RedirectUri"), UriKind.Absolute, out var uri) && uri.Scheme == "https";
 
@@ -52,7 +52,7 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         row.SessionId = sessionId;
         row.ExpiresAt = clock.GetUtcNow().AddMinutes(10);
         await db.SaveChangesAsync(ct);
-        var url = QueryHelpers.AddQueryString($"https://login.microsoftonline.com/{Setting("TenantId")}/oauth2/v2.0/authorize",
+        var url = QueryHelpers.AddQueryString($"https://login.microsoftonline.com/{Authority}/oauth2/v2.0/authorize",
             new Dictionary<string, string?> { ["client_id"] = Setting("ClientId"), ["redirect_uri"] = Setting("RedirectUri"),
                 ["response_type"] = "code", ["response_mode"] = "query", ["scope"] = Scope, ["state"] = row.State,
                 ["code_challenge"] = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))),
@@ -83,7 +83,9 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
             using var response = await clients.CreateClient().SendAsync(request, ct);
             response.EnsureSuccessStatusCode();
             using var profile = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var account = profile.RootElement.GetProperty("userPrincipalName").GetString();
+            var account = GetText(profile.RootElement, "mail")
+                ?? GetText(profile.RootElement, "userPrincipalName")
+                ?? "Conta Microsoft";
             var refresh = Protector.Protect(token.GetProperty("refresh_token").GetString()!);
             await db.Set<OutlookConnection>().Where(x => x.UserId == userId).ExecuteUpdateAsync(s =>
                 s.SetProperty(x => x.ProtectedRefreshToken, refresh).SetProperty(x => x.Account, account), ct);
@@ -143,12 +145,16 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
 
     private static DateTimeOffset ParseTime(JsonElement element) => DateTimeOffset.Parse(
         element.GetProperty("dateTime").GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).ToUniversalTime();
+    private static string? GetText(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
     private async Task<JsonElement> TokenAsync(Dictionary<string, string> body, CancellationToken ct)
     {
         body["client_id"] = Setting("ClientId")!; body["client_secret"] = Setting("ClientSecret")!;
         body["redirect_uri"] = Setting("RedirectUri")!; body["scope"] = Scope;
         using var content = new FormUrlEncodedContent(body);
-        using var response = await clients.CreateClient().PostAsync($"https://login.microsoftonline.com/{Setting("TenantId")}/oauth2/v2.0/token", content, ct);
+        using var response = await clients.CreateClient().PostAsync($"https://login.microsoftonline.com/{Authority}/oauth2/v2.0/token", content, ct);
         response.EnsureSuccessStatusCode();
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         return document.RootElement.Clone();

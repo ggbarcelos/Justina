@@ -7,7 +7,7 @@
     <header class="calendar-heading">
         <p class="eyebrow">MINHA CONTA <span aria-hidden="true">/</span> AGENDA</p>
         <h1 id="calendar-title">Sua agenda, em sintonia.</h1>
-        <p>Cada integrante conecta a própria conta Outlook e autoriza a consulta diretamente na Microsoft.</p>
+        <p>Conecte sua conta Outlook para a Justina consultar somente quando você está livre ou ocupado.</p>
     </header>
     @if (_loading)
     {
@@ -39,18 +39,17 @@
                     else if (!_status.Configured)
                     {
                         <div class="setup-notice">
-                            <strong>Falta uma configuração inicial da Microsoft</strong>
-                            <p>A Microsoft só abre a autorização da agenda depois que a Justina tiver um aplicativo registrado no Microsoft Entra. Essa configuração é feita uma vez para o ambiente e não libera a agenda de ninguém.</p>
-                            <a class="button button--secondary setup-link" href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener noreferrer">Abrir Microsoft Entra <span aria-hidden="true">↗</span></a>
-                            <p class="button-help">Use uma conta com permissão para registrar aplicativos. Depois, cada pessoa conecta a própria agenda nesta página.</p>
+                            <strong>A conexão do Outlook ainda não está ativada</strong>
+                            <p>Quando a equipe Justina liberar a conexão, basta clicar em <strong>Conectar minha conta Microsoft</strong>, entrar no Outlook.com ou no Microsoft 365 e aceitar a leitura da agenda.</p>
+                            <p class="button-help">Você não precisa cadastrar aplicativos nem alterar configurações no Dashboard. Essa ativação é feita uma única vez pela equipe Justina.</p>
                         </div>
                     }
                     else
                     {
-                        <p class="card-copy">Este botão abre o login da Microsoft para você entrar e autorizar a leitura da sua agenda. Sua senha fica com a Microsoft e não é compartilhada com a Justina.</p>
+                        <p class="card-copy">Use sua conta Outlook.com gratuita ou Microsoft 365. Você entra na Microsoft e autoriza a leitura da agenda; sua senha não é compartilhada com a Justina.</p>
                         <ol class="connection-steps"><li>Entre na sua conta Microsoft.</li><li>Confira e aceite a solicitação de leitura da agenda.</li><li>Você voltará à Justina com a conexão pronta.</li></ol>
                         <button type="button" class="button button--primary" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : "Conectar minha conta Microsoft") <span aria-hidden="true">↗</span></button>
-                        <p class="button-help">Não precisa ser administrador do Dashboard. A política do Microsoft 365 pode pedir consentimento organizacional.</p>
+                        <p class="button-help">Não precisa ser administrador do Dashboard. No Microsoft 365, a política da organização pode exigir aprovação do administrador de TI.</p>
                     }
                 </article>
                 <aside class="privacy-card" aria-label="Como sua agenda é usada">
