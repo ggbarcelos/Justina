@@ -17,8 +17,9 @@ no Dashboard. Uma política da organização Microsoft 365 pode exigir aprovaç�
 equipe de TI para consentimento.
 
 Quando a integração central ainda não estiver ativada, o Dashboard informa que a
-equipe Justina está preparando a conexão. O usuário final não recebe um link para
-fazer a configuração técnica.
+autorização é individual e que o login Microsoft ainda não está disponível no
+ambiente. Um administrador do Dashboard não precisa aprovar cada usuário. O usuário
+final não recebe um link para fazer a configuração técnica.
 
 Após conectar, consultar uma data para visualizar intervalos livres e ocupados de
 30 minutos, entre 8h e 18h no fuso do dispositivo. Essa janela é uma consulta, não

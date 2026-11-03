@@ -24,8 +24,9 @@ public sealed class CalendarProfileJourneyTests
             await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
-        await page.GetByText("A conexão do Outlook ainda não está ativada", new() { Exact = false }).WaitForAsync();
-        await page.GetByText("Você não precisa cadastrar aplicativos nem alterar configurações no Dashboard.", new() { Exact = false }).WaitForAsync();
+        await page.GetByText("A autorização da agenda é feita por você", new() { Exact = false }).WaitForAsync();
+        await page.GetByText("O administrador do Dashboard não precisa aprovar o seu usuário.", new() { Exact = false }).WaitForAsync();
+        await page.GetByText("O login Microsoft ainda não está disponível neste ambiente.", new() { Exact = false }).WaitForAsync();
         Assert.Equal(0, await page.GetByRole(AriaRole.Link, new() { Name = "Abrir Microsoft Entra" }).CountAsync());
         Assert.Equal(0, await page.GetByRole(AriaRole.Button, new() { Name = "Conectar minha conta Microsoft" }).CountAsync());
         if (Environment.GetEnvironmentVariable("JUSTINA_TEST_SETUP_SCREENSHOT") is { Length: > 0 } desktopScreenshot)
