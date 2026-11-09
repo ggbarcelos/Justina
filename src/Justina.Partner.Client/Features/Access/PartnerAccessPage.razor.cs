@@ -22,7 +22,6 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
     private readonly EmailInput _requestModel = new();
     private readonly VerificationInput _verificationModel = new();
     private bool _showCode;
-    private bool _verified;
     private bool _busy;
     private string _returnUrl = "/";
     private string? _message;
@@ -76,11 +75,6 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
         return RequestCodeAsync(_verificationModel.Email.Trim(), isRetry: true);
     }
 
-    private void ContinueToPartnerArea()
-    {
-        Navigation.NavigateTo(_returnUrl);
-    }
-
     private async Task RequestCodeAsync(string email, bool isRetry)
     {
         _message = null;
@@ -93,7 +87,6 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
             {
                 _verificationModel.Email = email;
                 _showCode = true;
-                _verified = false;
                 _message = isRetry
                     ? "Se este e-mail estiver cadastrado e ativo, um novo código será enviado. O código anterior deixa de funcionar."
                     : "Se este e-mail estiver cadastrado e ativo, um código será enviado. Confira sua caixa de entrada.";
@@ -159,10 +152,8 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
 
             if (response.StatusCode == HttpStatusCode.OK)
             {
-                _verified = true;
-                _message = "Código confirmado. Sua sessão da área parceira está ativa neste dispositivo.";
-                _messageIsError = false;
                 await PublishSessionChangeAsync();
+                Navigation.NavigateTo(_returnUrl);
             }
             else if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -202,7 +193,6 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
         _requestModel.Email = _verificationModel.Email;
         _verificationModel.Code = string.Empty;
         _showCode = false;
-        _verified = false;
         _message = null;
         _messageIsError = false;
     }

@@ -29,48 +29,39 @@
             <section class="internal-access__panel" aria-labelledby="access-heading">
                 @if (_screen == InternalAccessScreen.Login)
                 {
-                    @if (_loginConfirmed)
+                    @if (_pushRevocationUnconfirmed)
                     {
-                        <h1 class="internal-access__heading" id="access-heading">Acesso confirmado</h1>
-                        <p class="internal-access__intro">@_message</p>
-                        <button class="internal-access__button" type="button" @onclick="ContinueToDashboard">Continuar para a área interna</button>
-                    }
-                    else
-                    {
-                        @if (_pushRevocationUnconfirmed)
-                        {
-                            <div class="internal-access__notice internal-access__notice--warning" role="status" aria-live="polite">
-                                Você saiu neste navegador, mas a revogação remota das notificações push não pôde ser confirmada sem conexão. Encerre a sessão novamente quando estiver online para confirmar.
-                            </div>
-                        }
-                        <h1 class="internal-access__heading" id="access-heading">Bem-vindo à Justina</h1>
-                        <p class="internal-access__intro">Use seu e-mail de trabalho e sua senha.</p>
-
-                        @if (!string.IsNullOrWhiteSpace(_message))
-                        {
-                            <div class="internal-access__notice @NoticeClass" role="@NoticeRole" aria-live="@NoticeLive">@_message</div>
-                        }
-
-                        <EditForm Model="_loginModel" OnValidSubmit="SubmitLoginAsync" class="internal-access__form" aria-busy="@_busy">
-                            <DataAnnotationsValidator />
-                            <div class="internal-access__field">
-                                <label class="internal-access__label" for="internal-login-email">E-mail</label>
-                                <InputText id="internal-login-email" class="internal-access__input" type="email" autocomplete="username" aria-describedby="internal-login-email-validation" @bind-Value="_loginModel.Email" />
-                                <div id="internal-login-email-validation"><ValidationMessage For="@(() => _loginModel.Email)" class="internal-access__validation" /></div>
-                            </div>
-                            <div class="internal-access__field">
-                                <label class="internal-access__label" for="internal-login-password">Senha</label>
-                                <InputText id="internal-login-password" class="internal-access__input" type="password" autocomplete="current-password" aria-describedby="internal-login-password-validation" @bind-Value="_loginModel.Password" />
-                                <div id="internal-login-password-validation"><ValidationMessage For="@(() => _loginModel.Password)" class="internal-access__validation" /></div>
-                            </div>
-                            <button class="internal-access__button" type="submit" disabled="@_busy">@(_busy ? "Entrando…" : "Entrar")</button>
-                        </EditForm>
-
-                        <div class="internal-access__links">
-                            <button class="internal-access__text-button" type="button" @onclick="ShowRecovery">Esqueci minha senha</button>
+                        <div class="internal-access__notice internal-access__notice--warning" role="status" aria-live="polite">
+                            Você saiu neste navegador, mas a revogação remota das notificações push não pôde ser confirmada sem conexão. Encerre a sessão novamente quando estiver online para confirmar.
                         </div>
-                        <p class="internal-access__hint">Para ativar uma conta, abra o link recebido do administrador.</p>
                     }
+                    <h1 class="internal-access__heading" id="access-heading">Bem-vindo à Justina</h1>
+                    <p class="internal-access__intro">Use seu e-mail de trabalho e sua senha.</p>
+
+                    @if (!string.IsNullOrWhiteSpace(_message))
+                    {
+                        <div class="internal-access__notice @NoticeClass" role="@NoticeRole" aria-live="@NoticeLive">@_message</div>
+                    }
+
+                    <EditForm Model="_loginModel" OnValidSubmit="SubmitLoginAsync" class="internal-access__form" aria-busy="@_busy">
+                        <DataAnnotationsValidator />
+                        <div class="internal-access__field">
+                            <label class="internal-access__label" for="internal-login-email">E-mail</label>
+                            <InputText id="internal-login-email" class="internal-access__input" type="email" autocomplete="username" aria-describedby="internal-login-email-validation" @bind-Value="_loginModel.Email" />
+                            <div id="internal-login-email-validation"><ValidationMessage For="@(() => _loginModel.Email)" class="internal-access__validation" /></div>
+                        </div>
+                        <div class="internal-access__field">
+                            <label class="internal-access__label" for="internal-login-password">Senha</label>
+                            <InputText id="internal-login-password" class="internal-access__input" type="password" autocomplete="current-password" aria-describedby="internal-login-password-validation" @bind-Value="_loginModel.Password" />
+                            <div id="internal-login-password-validation"><ValidationMessage For="@(() => _loginModel.Password)" class="internal-access__validation" /></div>
+                        </div>
+                        <button class="internal-access__button" type="submit" disabled="@_busy">@(_busy ? "Entrando…" : "Entrar")</button>
+                    </EditForm>
+
+                    <div class="internal-access__links">
+                        <button class="internal-access__text-button" type="button" @onclick="ShowRecovery">Esqueci minha senha</button>
+                    </div>
+                    <p class="internal-access__hint">Para ativar uma conta, abra o link recebido do administrador.</p>
                 }
                 else if (_screen == InternalAccessScreen.Recovery)
                 {

@@ -26,7 +26,6 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
     private bool _messageIsError;
     private bool _busy;
     private bool _completed;
-    private bool _loginConfirmed;
     private bool _removingTokenFromUrl;
     private bool _pushRevocationUnconfirmed;
 
@@ -98,10 +97,7 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
 
             if (response.StatusCode == HttpStatusCode.OK)
             {
-                _loginModel.Password = string.Empty;
-                _loginConfirmed = true;
-                _message = "Sua sessão interna está ativa. Continue para a área interna.";
-                _messageIsError = false;
+                Navigation.NavigateTo(_returnUrl);
             }
             else if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -236,7 +232,6 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
     private void ShowRecovery()
     {
         _screen = InternalAccessScreen.Recovery;
-        _loginConfirmed = false;
         _message = null;
         _messageIsError = false;
         _recoveryModel.Email = _loginModel.Email;
@@ -245,17 +240,11 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
     private void ReturnToLogin()
     {
         _screen = InternalAccessScreen.Login;
-        _loginConfirmed = false;
         _completed = false;
         _message = null;
         _messageIsError = false;
         _token = string.Empty;
         Navigation.NavigateTo("/login", replace: true);
-    }
-
-    private void ContinueToDashboard()
-    {
-        Navigation.NavigateTo(_returnUrl);
     }
 
     private async void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
@@ -271,7 +260,6 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
                 if (nextScreen == InternalAccessScreen.Login)
                 {
                     _returnUrl = GetSafeReturnUrl(ReadQueryValue(uri.Query, "returnUrl"));
-                    _loginConfirmed = false;
                 }
 
                 if (screenChanged)
@@ -279,7 +267,6 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
                     _screen = nextScreen;
                     if (nextScreen == InternalAccessScreen.Activate) _passwordModel.Email = null;
                     _completed = false;
-                    _loginConfirmed = false;
                     _message = null;
                     _messageIsError = false;
                 }

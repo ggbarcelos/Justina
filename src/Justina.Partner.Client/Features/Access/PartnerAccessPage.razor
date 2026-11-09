@@ -53,11 +53,6 @@
                 </EditForm>
                 <p class="partner-access__footnote">Se seu e-mail estiver cadastrado e ativo, você receberá um link e um código válido por dez minutos.</p>
             }
-            else if (_verified)
-            {
-                <p class="partner-access__footnote">O acesso foi confirmado por você ao digitar o código. Continue pela navegação da área parceira.</p>
-                <button class="partner-access__button" type="button" @onclick="ContinueToPartnerArea">Continuar para a área parceira</button>
-            }
             else
             {
                 <EditForm Model="_verificationModel" OnSubmit="SubmitVerificationAsync" class="partner-access__form" aria-busy="@_busy">
