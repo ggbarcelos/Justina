@@ -4,7 +4,7 @@
 
 ## Pré-requisitos
 
-- Docker Engine/Compose recente, espaço suficiente para SDK .NET 11 RC2, PostgreSQL e stack Supabase local; navegador desktop e móvel/emulação para validação PWA. Versões de imagem e SDK devem estar fixadas por tag/digest e `global.json` quando a implementação começar.
+- Docker Engine/Compose recente, SDK .NET 11.0.100, PostgreSQL e stack Supabase local; navegador desktop e móvel/emulação para validação PWA. Versões de imagem e SDK ficam fixadas por tag e `global.json`.
 - Integrações Microsoft 365 e IA em sandbox com credenciais de teste para cenários end-to-end que as exercitam; cenários determinísticos de falha usam adaptadores locais. O tenant de teste deve ter organizador com calendário/Teams, consentimento para permissões Graph de calendário e, para o cenário de ata automática, política e permissão próprias para transcrição. Nunca usar conta, bucket, banco ou chave de produção. SMTP de teste é capturado no Mailpit; chaves VAPID de teste são próprias de cada origem. Gates externos não usam identidades, destinatários, chaves ou dados de produção.
 - `localhost` é permitido para teste de service worker; host remoto precisa HTTPS válido. Não colocar segredos em `appsettings` públicos, `wwwroot`, build args, manifesto ou repositório.
 

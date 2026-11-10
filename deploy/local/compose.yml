@@ -3,7 +3,7 @@
 name: ${COMPOSE_PROJECT_NAME:?Run prepare-env.sh dev or test first}
 
 x-test-runner: &test-runner
-  image: justina/local-tests:${COMPOSE_PROJECT_NAME}-net11-rc2
+  image: justina/local-tests:${COMPOSE_PROJECT_NAME}-net11.0.100
   build:
     context: ../..
     dockerfile: deploy/local/Dockerfile.tests
@@ -34,7 +34,7 @@ x-test-runner: &test-runner
 
 services:
   api:
-    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -103,7 +103,7 @@ services:
       - application
 
   worker:
-    image: justina/local-worker:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-worker:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -153,7 +153,7 @@ services:
       - application
 
   dashboard:
-    image: justina/local-dashboard:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-dashboard:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -169,7 +169,7 @@ services:
       - application
 
   partner:
-    image: justina/local-partner:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-partner:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -236,7 +236,7 @@ services:
     restart: unless-stopped
 
   migrate:
-    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -259,7 +259,7 @@ services:
       - application
 
   bootstrap-admin:
-    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile

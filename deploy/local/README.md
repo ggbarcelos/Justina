@@ -87,7 +87,7 @@ The normal xUnit run receives deterministic Graph and push mode settings. Each r
 
 ## Components and provenance
 
-The application build uses the pinned .NET SDK image `mcr.microsoft.com/dotnet/sdk:11.0.100-rc.2`, matching `global.json`. Runtime images are also fixed to .NET 11 RC2; nginx, PostgreSQL, Mailpit, and the Storage provisioning curl image use fixed tags.
+The application build uses the pinned .NET 11 GA SDK image `mcr.microsoft.com/dotnet/sdk:11.0.100`, matching `global.json`. API and worker images use the pinned ASP.NET Core runtime `mcr.microsoft.com/dotnet/aspnet:11.0.0`; nginx, PostgreSQL, Mailpit, and the Storage provisioning curl image also use fixed tags.
 
 The self-hosted Supabase subset follows the official [`self-hosted/v0.8.3` Docker Compose configuration](https://github.com/supabase/supabase/blob/self-hosted/v0.8.3/docker/docker-compose.yml): PostgreSQL, PostgREST, Storage API, and imgproxy. The image tags match that release's Compose file. The upstream database init scripts are kept under `supabase/volumes/db/` and mounted read-only at their upstream init paths. Supabase Auth, Studio, Realtime, Supavisor, Edge Runtime, and analytics are not started. In particular, application identities live in the separate Justina app database and use the host's ASP.NET Identity implementation.
 

@@ -1,9 +1,9 @@
 <!--
 Sync Impact Report
-- Version change: 1.2.0 -> 1.3.0 (user-testable increments and notification requirements).
+- Version change: 1.3.0 -> 1.3.1 (.NET 11 GA migration and pinned package policy).
 - Modified principles: none.
 - Added principles: X. Incrementos testáveis pelo usuário.
-- Modified sections: Fluxo de desenvolvimento e qualidade.
+- Modified sections: Restrições técnicas.
 - Added sections: none.
 - Removed sections: none.
 - Follow-up TODOs: entregar primeiro a fatia testável de gestão de usuários e cadastro de parceiros descrita na US1.
@@ -142,9 +142,13 @@ sem repetir avisos enquanto o escopo não mudar.
 
 - O alvo da aplicação é .NET 11, com Blazor para a interface, Minimal API para HTTP,
   Entity Framework Core para persistência e xUnit para testes.
-- O ambiente atual usa o SDK .NET 11 RC2. Enquanto a versão utilizada for prévia,
-  o SDK e os pacotes compatíveis DEVEM ser fixados e verificados no build e nos testes;
-  a migração para outra versão DEVE ser deliberada e registrada.
+- O ambiente usa o SDK .NET 11 GA, fixado na versão exata `11.0.100` em `global.json`,
+  com pré-lançamentos desabilitados. Pacotes ASP.NET Core DEVEM acompanhar a versão
+  estável `11.0.0`. EF Core e providers DEVEM usar versões mutuamente compatíveis e
+  permanecer fixados. Como a última prévia do provider
+  `Npgsql.EntityFrameworkCore.PostgreSQL` (`11.0.0-rc.3`) exige exatamente EF Core
+  RC3, a família de pacotes EF Core permanece nessa versão até a publicação de um
+  provider estável; então ambas devem ser reavaliadas e atualizadas em conjunto.
 - Soluções .NET novas DEVEM usar o formato `.slnx`.
 - Em produção, o Justina DEVE usar o banco de dados e o armazenamento de arquivos do
   Supabase para dados da aplicação e documentos anexados. Buckets, políticas de
@@ -201,4 +205,4 @@ normativa. A data de alteração DEVE ser atualizada em cada emenda; a data de
 ratificação original permanece. Regras de negócio e decisões de implementação de
 uma feature não alteram esta constituição por si só.
 
-**Version**: 1.3.0 | **Ratified**: 2026-10-20 | **Last Amended**: 2026-10-21
+**Version**: 1.3.1 | **Ratified**: 2026-10-20 | **Last Amended**: 2026-11-10
