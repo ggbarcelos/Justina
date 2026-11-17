@@ -1,0 +1,50 @@
+# Implantação da Justina na Hostinger
+
+O workflow **Justina CI/CD** valida o Compose e executa as suítes unitárias, de integração e de navegador em Docker isolado a cada push e pull request. O deploy é iniciado manualmente em **Actions → Justina CI/CD → Run workflow**, na branch `main`. Após os testes, o GitHub Actions publica as imagens da API, do worker, do Dashboard e do Portal do Parceiro no GHCR, transfere o Compose e implanta as quatro imagens pelos respectivos digests.
+
+A VPS confirmada no hPanel é a `srv2151209.hstgr.cloud` (`187.53.106.40`), com Ubuntu 24.04 e Portainer. O Compose usa o Docker Engine desse servidor. O Portainer pode acompanhar os contêineres. PostgreSQL e Storage são fornecidos pelo Supabase do ambiente.
+
+## Preparar a VPS e o GitHub
+
+1. Confirme na VPS o Docker Engine, o plugin Docker Compose com suporte a `up --wait`, a arquitetura (`uname -m`) e a disponibilidade de `bash`, `flock`, `jq`, `curl` e `tar`. Verifique quem usa a porta 443 e se a rede `172.30.12.0/29` está livre. Se já houver proxy na porta, planeje a integração antes de ativar este Compose. Somente o proxy da Justina publica uma porta.
+2. Configure dois nomes DNS distintos apontando para a VPS e um certificado público cuja cadeia cubra ambos. O proxy atende HTTPS na porta 443. Planeje a renovação dos arquivos TLS e recrie o proxy após renová-los para carregar a nova cadeia. Confirme no firewall da Hostinger o acesso HTTPS e o SSH a partir do runner autorizado.
+3. Crie o diretório `/opt/justina/releases` com escrita para o usuário de deploy. Configure uma chave SSH exclusiva para o workflow e acesso Docker para esse usuário. O acesso ao Docker Engine convencional equivale a privilégios de administrador no host. Verifique a chave pública do servidor pelo console autenticado da Hostinger antes de gravá-la em `known_hosts`.
+4. No ambiente `production` do GitHub, configure as variáveis `VPS_HOST`, `VPS_USER` e, se necessário, `VPS_PORT`. Configure os segredos `VPS_SSH_KEY` e `VPS_KNOWN_HOSTS`, este com a linha completa para o host e porta configurados. O build usa `ubuntu-24.04` (x86-64) por padrão. Para uma VPS ARM64, defina a variável de repositório `VPS_BUILD_RUNNER=ubuntu-24.04-arm`. Se os pacotes GHCR já existirem, conceda ao repositório acesso pelos workflows em **Manage Actions access**.
+5. Copie o [modelo de configuração](.env.production.example) para `/opt/justina/production.env` na VPS e preencha os valores reais. Mantenha o arquivo com modo `0600`, acessível ao usuário de deploy. O arquivo `images.env` de cada release é gerado pelo workflow.
+
+### Configuração da aplicação
+
+- Configure duas conexões Npgsql do Supabase. `JUSTINA_DATABASE` é usada pela aplicação. Use `JUSTINA_MIGRATION_DATABASE` para a conexão direta, com credenciais separadas e permissões sobre o schema da Justina. Confirme a conectividade IPv6 ou o acesso IPv4 da conexão direta. Valide a cadeia de confiança PostgreSQL com seu provedor.
+- Configure a URL HTTPS da Storage API, incluindo `/storage/v1`, a chave privada aceita pelo gateway e o bucket de documentos. O job cria o bucket privado ou verifica a privacidade de um bucket existente. Revise no Supabase as políticas de `storage.objects` e `storage.buckets` para manter o acesso por padrão negado aos papéis `anon` e `authenticated`. Valide o acesso autorizado pela API e a negação de acesso direto a objetos com a chave pública. A aplicação atual lê `Storage:DocumentsBucket`; a configuração de artefatos adicionais deve acompanhar a implementação que os consumir.
+- Configure SMTP com TLS, remetente e credenciais. Para Outlook, registre a URL HTTPS do Dashboard com o caminho `/api/v1/me/outlook/callback` na configuração do aplicativo. Preencha as chaves VAPID separadas por público quando o push for habilitado. Valide integrações e os respectivos gates em homologação conforme o quickstart da feature.
+- Forneça o certificado PFX e a senha de Data Protection, e uma chave HMAC de alta entropia para os códigos de parceiros. Preserve o volume `justina-production_data-protection-keys` e o PFX em backup protegido. O PFX deve ser legível pelo UID do usuário da imagem .NET dentro do contêiner. Restrinja o acesso no host com um diretório de segredos privado e conceda leitura ao UID do contêiner no arquivo. Preserve a chave HMAC e o PFX em novas versões.
+
+## Primeira publicação
+
+Antes da liberação pública, a tarefa T093 exige evidência de restauração do PostgreSQL, dos arquivos do Storage e do key ring, além de limites numéricos aprovados para latência dos fluxos principais, download inicial e tempo de instalação das PWAs. Registre aqui os valores, método, ambiente e responsável pela aprovação quando houver evidência. Os limites e a restauração continuam pendentes.
+
+1. Integre à `main` o código da Justina que deve ser publicado e os arquivos do workflow. Execute **Run workflow** com `production_readiness_confirmed` após confirmar a prontidão exigida por T093 e a janela de implantação. Sem essa confirmação, o workflow executa apenas o CI.
+2. O script serializa a implantação no host. Ele baixa as imagens e provisiona o bucket antes de parar a API e o worker. Em seguida, executa `--migrate` e inicia os serviços. Planeje uma janela de indisponibilidade para a migração e a troca dos contêineres.
+3. O deploy só registra a versão em `/opt/justina/current` depois que, a partir da VPS, os domínios passam nas verificações HTTPS do service worker e do endpoint CSRF. O processo também verifica se o contêiner do worker está em execução sem reinícios. Em uma rede externa, valide DNS, HTTPS e a instalação das duas PWAs. Execute os cenários de login, e-mail, autorização e documentos do quickstart.
+
+Em uma base nova, configure `BOOTSTRAP_ADMIN_EMAIL` com o endereço autorizado e rode uma vez no servidor após o primeiro deploy:
+
+```bash
+cd /opt/justina/current
+docker compose --env-file /opt/justina/production.env --env-file images.env \
+  -f compose.yml run --rm --no-deps --pull never bootstrap-admin
+```
+
+O worker envia a ativação pelo SMTP de produção. Para emitir novamente um convite expirado à mesma identidade, acrescente `--resend-bootstrap-admin` após o nome do serviço.
+
+## Recuperar uma implantação
+
+`/opt/justina/current` aponta para a última release validada. Se a implantação falhar na migração, a API e o worker ficam parados para diagnóstico. Se falhar depois da migração, a versão pode ter chegado a subir. Verifique o estado efetivo do Compose e compare os digests com o manifesto da release. A versão anterior só pode ser restaurada se for compatível com o schema e os dados pós-migração.
+
+Para reaplicar uma versão compatível já disponível no Docker local, aponte para seu diretório em `/opt/justina/releases`:
+
+```bash
+bash /opt/justina/releases/<run-id>-<attempt>/deploy.sh rollback
+```
+
+O rollback recria os serviços, testa as duas origens e atualiza `current`. Ele usa o schema existente. Se for necessário restaurar dados, siga o procedimento de restauração validado e coordene PostgreSQL, Storage e key ring com a mesma versão. Preserve imagens recentes no host e os digests correspondentes no GHCR durante a janela de recuperação.

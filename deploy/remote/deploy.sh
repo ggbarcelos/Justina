@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+root=/opt/justina
+release_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+release_id=${release_dir##*/}
+mode=${1:-}
+
+if [[ "$release_dir" != "$root/releases/$release_id" || ! "$release_id" =~ ^[0-9]+-[0-9]+$ ]]; then
+    echo "Run deploy.sh from /opt/justina/releases/<run-id>-<attempt>." >&2
+    exit 2
+fi
+
+case "$mode" in
+    deploy)
+        : "${2:?Registry actor required}"
+        ;;
+    rollback)
+        ;;
+    *)
+        echo "Usage: deploy.sh deploy <registry-actor> | rollback" >&2
+        exit 2
+        ;;
+esac
+
+exec 9>"$root/deploy.lock"
+flock -x 9
+
+compose=(docker compose --env-file "$root/production.env" --env-file "$release_dir/images.env" -f "$release_dir/compose.yml")
+running_services=(api worker dashboard partner proxy)
+
+settings=$("${compose[@]}" config --format json | jq -ce '
+    .services.proxy as $proxy |
+    {
+        hosts: [$proxy.environment.JUSTINA_DASHBOARD_HOST, $proxy.environment.JUSTINA_PARTNER_HOST],
+        files: ([$proxy.volumes[].source] + [.secrets["data-protection"].file])
+    }')
+hosts=$(jq -er '
+    .hosts | select(.[0] != .[1]) |
+    select(all(.[]; test("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9]+$"))) | .[]
+' <<<"$settings")
+
+while IFS= read -r file; do
+    if [[ ! -s "$file" ]]; then
+        echo "Missing or empty deployment file: $file" >&2
+        exit 2
+    fi
+done < <(jq -r '.files[]' <<<"$settings")
+
+if [[ "$mode" == deploy ]]; then
+    docker_config=$(mktemp -d)
+    trap 'rm -rf -- "$docker_config"' EXIT
+    export DOCKER_CONFIG="$docker_config"
+    docker login ghcr.io --username "$2" --password-stdin
+    "${compose[@]}" pull "${running_services[@]}" provision-storage
+    "${compose[@]}" run --rm --no-deps --pull never -T provision-storage <"$release_dir/provision-storage.sh"
+
+    # Quiesce the existing writers before a schema change.
+    "${compose[@]}" stop worker api
+    "${compose[@]}" run --rm --no-deps --pull never -T migrate </dev/null
+fi
+
+"${compose[@]}" up -d --pull never --force-recreate --wait --wait-timeout 90 "${running_services[@]}"
+
+probe_origin() {
+    local host=$1
+    local curl_args=(--fail --silent --show-error --max-time 5 --noproxy '*' --resolve "$host:443:127.0.0.1")
+    curl "${curl_args[@]}" --output /dev/null "https://$host/service-worker.js" &&
+        curl "${curl_args[@]}" "https://$host/api/v1/auth/csrf" |
+        jq -e '.token | strings | length > 0' >/dev/null
+}
+
+while IFS= read -r host; do
+    ready=false
+    for attempt in {1..15}; do
+        if probe_origin "$host"; then
+            ready=true
+            break
+        fi
+        sleep 2
+    done
+    if [[ "$ready" != true ]]; then
+        echo "HTTPS, PWA or API check failed for $host." >&2
+        exit 1
+    fi
+done <<<"$hosts"
+
+worker=$("${compose[@]}" ps -q worker)
+if [[ -z "$worker" || "$(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$worker")" != "true 0" ]]; then
+    echo "The worker is not running stably." >&2
+    exit 1
+fi
+
+ln -sfn "$release_dir" "$root/current"
+printf 'Release %s active.\n' "$release_id"
