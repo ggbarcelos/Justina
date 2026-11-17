@@ -20,10 +20,8 @@
 
     channel?.addEventListener("message", event => {
         if (event.data?.change === "logout") {
-            void (async () => {
-                await window.justinaPush?.endSession();
-                window.location.replace(`/login?returnUrl=${encodeURIComponent(getSafeLocalPath())}`);
-            })();
+            window.justinaPush?.acceptRemoteLogout?.();
+            window.location.replace(`/login?returnUrl=${encodeURIComponent(getSafeLocalPath())}`);
         } else if (event.data?.change === "session-changed") {
             void (async () => {
                 await window.justinaPush?.takeOverSession();

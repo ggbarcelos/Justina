@@ -16,7 +16,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261024161348_T106CanonicalOrganizerTenant";
+    public override string LastMigrationId => "20261103165419_IndividualOutlookConnections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -528,7 +528,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_partners_access_revision", "access_revision > 0");
 
-                        t.HasCheckConstraint("ck_partners_kind_identification", "(kind = 'individual' AND cpf ~ '^[0-9]{11}$' AND cnpj IS NULL) OR (kind = 'company' AND cnpj ~ '^[0-9]{14}$' AND cpf IS NULL)");
+                        t.HasCheckConstraint("ck_partners_kind_identification", "(kind = 'individual' AND cpf ~ '^[0-9]{11}$' AND cnpj IS NULL) OR (kind = 'company' AND cnpj ~ '^[A-Z0-9]{12}[0-9]{2}$' AND cpf IS NULL)");
 
                         t.HasCheckConstraint("ck_partners_state", "status IN ('active', 'inactive')");
                     });
@@ -990,6 +990,18 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("lead_id");
 
+                b.Property<string>("NextAction")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("none")
+                    .HasColumnName("next_action");
+
+                b.Property<DateTimeOffset?>("NextActionAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_action_at");
+
                 b.Property<Guid>("PartnerId")
                     .HasColumnType("uuid")
                     .HasColumnName("partner_id");
@@ -1014,6 +1026,14 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
                     .HasColumnName("status");
+
+                b.Property<string>("Temperature")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasDefaultValue("unclassified")
+                    .HasColumnName("temperature");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1040,9 +1060,13 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_attendances_codes", "stage ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$' AND status ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'");
 
+                        t.HasCheckConstraint("ck_attendances_next_action", "next_action IN ('none', 'contact', 'schedule_meeting', 'request_documents', 'follow_up') AND ((next_action = 'none' AND next_action_at IS NULL) OR (next_action <> 'none' AND next_action_at IS NOT NULL))");
+
                         t.HasCheckConstraint("ck_attendances_partner_creator", "partner_id <> created_by_user_id");
 
                         t.HasCheckConstraint("ck_attendances_revision_and_pending", "revision > 0 AND pending_count >= 0");
+
+                        t.HasCheckConstraint("ck_attendances_temperature", "temperature IN ('unclassified', 'cold', 'warm', 'hot')");
                     });
             });
 
@@ -1088,11 +1112,27 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("partner_id");
 
+                b.Property<string>("PartyKind")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasDefaultValue("unknown")
+                    .HasColumnName("party_kind");
+
                 b.Property<string>("Reason")
                     .IsRequired()
                     .HasMaxLength(4000)
                     .HasColumnType("character varying(4000)")
                     .HasColumnName("reason");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("unspecified")
+                    .HasColumnName("source");
 
                 b.HasKey("Id")
                     .HasName("pk_leads");
@@ -1111,6 +1151,8 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_leads_contact_text", "length(btrim(name)) > 0 AND length(btrim(contact)) > 0 AND length(btrim(email)) > 0 AND length(btrim(reason)) > 0");
 
                         t.HasCheckConstraint("ck_leads_origin", "origin IN ('internal', 'partner')");
+
+                        t.HasCheckConstraint("ck_leads_party_kind", "party_kind IN ('unknown', 'individual', 'company')");
                     });
             });
 
@@ -4468,6 +4510,42 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Justina.Api.Features.Scheduling.OrganizerSchedule", b =>
             {
                 b.Navigation("Reservations");
+            });
+        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Account")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ProtectedRefreshToken")
+                    .HasColumnType("text");
+
+                b.Property<string>("ProtectedVerifier")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("State")
+                    .HasColumnType("text");
+
+                b.HasKey("UserId");
+
+                b.ToTable("outlook_connections", "justina");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
+            {
+                b.HasOne("Justina.Api.Features.Access.AdminUserEntity", null)
+                    .WithOne()
+                    .HasForeignKey("Justina.Api.Features.CalendarConnections.OutlookConnection", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

@@ -14,7 +14,7 @@ case "$PRIVATE_STORAGE_BUCKET" in
     ;;
 esac
 
-status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+status="$(curl --silent --show-error --connect-timeout 10 --max-time 30 --output /dev/null --write-out '%{http_code}' \
   --request POST "${storage_base_url}/bucket" \
   --header "apikey: ${STORAGE_SERVICE_KEY}" \
   --header "Authorization: Bearer ${STORAGE_SERVICE_KEY}" \
@@ -28,7 +28,7 @@ case "$status" in
   # Storage versions may report an existing bucket as HTTP 400 or 409.
   # Neither response is accepted without verifying the existing private bucket.
   400|409)
-    details="$(curl --silent --show-error --fail \
+    details="$(curl --silent --show-error --fail --connect-timeout 10 --max-time 30 \
       --header "apikey: ${STORAGE_SERVICE_KEY}" \
       --header "Authorization: Bearer ${STORAGE_SERVICE_KEY}" \
       "${storage_base_url}/bucket/${PRIVATE_STORAGE_BUCKET}")" || {

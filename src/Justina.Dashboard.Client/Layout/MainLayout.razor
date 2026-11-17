@@ -1,50 +1,78 @@
 @inherits LayoutComponentBase
 @using Microsoft.AspNetCore.Components.Routing
-
-<Justina.Dashboard.Client.Shared.PwaStatus />
+@using Justina.Ui.Shared.Branding
 
 @if (IsAccessRoute)
 {
+    <Justina.Dashboard.Client.Shared.PwaStatus />
     @Body
 }
 else if (_isLoading)
 {
-    <main class="session-shell__state" role="status" aria-live="polite">Verificando sua sessão…</main>
+    <main class="session-state" role="status" aria-live="polite">
+        <img src="images/brand/icone-justina.png" alt="" width="1254" height="1254" />
+        <p>Preparando sua área de trabalho…</p>
+    </main>
 }
 else if (_session is null)
 {
-    <main class="session-shell__state" role="alert">
+    <main class="session-state" role="alert">
+        <img src="images/brand/logo-justina.png" alt="Justina" class="brand-logo" />
         <p>@(_loadError ?? "Não foi possível confirmar sua sessão.")</p>
-        <button class="session-shell__retry" @onclick="LoadSessionAsync">Tentar novamente</button>
+        <button type="button" @onclick="LoadSessionAsync">Tentar novamente</button>
     </main>
 }
 else
 {
-    <a class="session-shell__skip" href="#main-content">Pular para o conteúdo</a>
-    <header class="session-shell__header">
-        <a class="session-shell__brand" href="/" aria-label="Justina — início da área interna">
-            <span class="session-shell__mark" aria-hidden="true">J</span>
-            <span>Justina</span>
-        </a>
-        <div class="session-shell__account">
-            <span class="session-shell__account-name">@(_session.User.Name ?? _session.User.Email)</span>
-            <span class="session-shell__account-label">Equipe interna</span>
+    <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
+    <div class="app-shell app-shell--dashboard">
+        <aside class="app-sidebar">
+            <a class="app-sidebar__brand" href="/" aria-label="Justina — início">
+                <img class="brand-logo" src="images/brand/logo-justina.png" alt="Justina" width="1944" height="809" />
+            </a>
+            <p class="app-sidebar__area">Gestão jurídica</p>
+            <nav class="app-sidebar__nav" aria-label="Navegação principal">
+
+                @foreach (var item in NavigationItems)
+                {
+                    <NavLink @key="item.Path" class="app-sidebar__link" href="@item.Path" Match="@item.Match">
+                        <NavigationIcon Name="@item.Path" /><span>@item.Label</span>
+                    </NavLink>
+                }
+            </nav>
+            <div class="app-sidebar__footer">
+                <div class="app-sidebar__rule"></div>
+                <strong>Conexões que fazem avançar.</strong>
+                <p>Organização para acompanhar cada atendimento.</p>
+            </div>
+        </aside>
+        <div class="app-workspace">
+            <header class="app-topbar">
+                <div class="app-topbar__context"><strong>Equipe Justina</strong><span>Área de trabalho</span></div>
+                <div class="app-topbar__account">
+                    <details class="account-menu" open="@_accountMenuOpen" @onkeydown="HandleAccountMenuKey">
+                        <summary aria-label="Abrir menu da conta" @onclick="ToggleAccountMenu" @onclick:preventDefault>
+                            <span class="app-avatar"><NavigationIcon Name="/administration" /></span>
+                            <span class="account-menu__identity"><strong>@(_session.User.Name ?? _session.User.Email)</strong><small>Minha conta</small></span>
+                            <span aria-hidden="true" class="account-menu__chevron">⌄</span>
+                        </summary>
+                        <div class="account-menu__panel">
+                            <div class="account-menu__user"><strong>@(_session.User.Name ?? _session.User.Email)</strong><small>@_session.User.Email</small></div>
+                            <a href="/profile/calendar" @onclick="CloseAccountMenu">Minha agenda <small>Conectar Outlook e consultar horários</small></a>
+                            <a href="/notifications/preferences" @onclick="CloseAccountMenu">Notificações <small>Escolher como receber avisos</small></a>
+                            <button type="button" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">@(_isLoggingOut ? "Saindo…" : "Sair da conta")</button>
+                        </div>
+                    </details>
+                </div>
+            </header>
+            <Justina.Dashboard.Client.Shared.PwaStatus />
+            @if (!string.IsNullOrWhiteSpace(_logoutError))
+            {
+                <p role="alert" aria-live="assertive" class="app-alert">@_logoutError</p>
+            }
+            <main id="main-content" class="app-content">
+                @Body
+            </main>
         </div>
-        <button class="session-shell__logout" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">
-            @(_isLoggingOut ? "Saindo…" : "Sair")
-        </button>
-    </header>
-    @if (!string.IsNullOrWhiteSpace(_logoutError))
-    {
-        <p role="alert" aria-live="assertive" class="session-shell__logout-error">@_logoutError</p>
-    }
-    <nav class="session-shell__nav" aria-label="Navegação principal">
-        @foreach (var item in NavigationItems)
-        {
-            <NavLink class="session-shell__link" href="@item.Path" Match="@item.Match">@item.Label</NavLink>
-        }
-    </nav>
-    <main id="main-content" class="session-shell__content">
-        @Body
-    </main>
+    </div>
 }

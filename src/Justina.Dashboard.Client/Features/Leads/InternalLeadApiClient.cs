@@ -33,6 +33,7 @@ internal sealed class InternalLeadApiClient(HttpClient http)
     public Task<LeadApiResponse<AttendanceQueueResponse>> GetQueueAsync(
         string? stage,
         string? status,
+        string? temperature,
         int page,
         int pageSize,
         CancellationToken cancellationToken)
@@ -48,6 +49,11 @@ internal sealed class InternalLeadApiClient(HttpClient http)
             query.Add($"status={Uri.EscapeDataString(status.Trim())}");
         }
 
+        if (!string.IsNullOrWhiteSpace(temperature))
+        {
+            query.Add($"temperature={Uri.EscapeDataString(temperature.Trim())}");
+        }
+
         return SendAsync<AttendanceQueueResponse>($"{Api}/attendances?{string.Join('&', query)}", cancellationToken);
     }
 
@@ -55,6 +61,17 @@ internal sealed class InternalLeadApiClient(HttpClient http)
         Guid attendanceId,
         CancellationToken cancellationToken) =>
         SendAsync<AttendanceDetailResponse>($"{Api}/attendances/{attendanceId:D}", cancellationToken);
+
+    public Task<LeadApiResponse<CommercialFollowUpResponse>> UpdateCommercialFollowUpAsync(
+        Guid attendanceId,
+        CommercialFollowUpRequest requestBody,
+        CancellationToken cancellationToken) =>
+        SendJsonAsync<CommercialFollowUpRequest, CommercialFollowUpResponse>(
+            HttpMethod.Put,
+            $"{Api}/attendances/{attendanceId:D}/commercial-follow-up",
+            requestBody,
+            idempotencyKey: null,
+            cancellationToken);
 
     public Task<LeadApiResponse<IReadOnlyList<AttendanceDocument>>> GetDocumentsAsync(
         Guid attendanceId,
@@ -198,18 +215,23 @@ internal sealed record LeadApiResponse<T>(HttpStatusCode StatusCode, T? Value, I
 }
 
 internal sealed record CsrfTokenResponse(string Token);
-internal sealed record RegisterLeadRequest(Guid? PartnerId, string? Name, string? Contact, string? Email, string? Reason);
+internal sealed record RegisterLeadRequest(Guid? PartnerId, string? Name, string? Contact, string? Email, string? Reason, string? Source = null, string? PartyKind = null);
 internal sealed record RegisterLeadResponse(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
+internal sealed record CommercialFollowUpRequest(string Temperature, string NextAction, DateTimeOffset? NextActionAt, long ExpectedVersion);
+internal sealed record CommercialFollowUpResponse(Guid AttendanceId, string Temperature, string NextAction, DateTimeOffset? NextActionAt, long Version);
 internal sealed record PagedLeadResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 internal sealed record LeadPartnerOption(Guid Id, string Kind, string Name, string State);
 internal sealed record AttendanceQueueResponse(IReadOnlyList<AttendanceQueueItem> Items, int Page, int PageSize, int TotalCount);
-internal sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo);
+internal sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo, string Temperature, string NextAction, DateTimeOffset? NextActionAt);
 internal sealed record AttendanceDetailResponse(
     Guid Id,
     string Stage,
     string Status,
     int PendingCount,
     Guid? AssignedTo,
+    string Temperature,
+    string NextAction,
+    DateTimeOffset? NextActionAt,
     long Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
@@ -224,6 +246,8 @@ internal sealed record AttendanceLeadDetails(
     string Email,
     string Reason,
     string Origin,
+    string Source,
+    string PartyKind,
     DateTimeOffset CreatedAt);
 internal sealed record AttendanceHistoryItem(
     Guid Id,

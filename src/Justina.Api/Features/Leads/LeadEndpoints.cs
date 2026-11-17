@@ -59,6 +59,16 @@ public static class LeadEndpoints
             .RequireAuthorization()
             .AddEndpointFilter<CsrfEndpointFilter>();
 
+        group.MapPut("/attendances/{attendanceId:guid}/commercial-follow-up", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromBody] CommercialFollowUpRequest request,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.UpdateCommercialFollowUpAsync(context, attendanceId, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
         group.MapPut("/settings/assignment", async (
                 HttpContext context,
                 [FromBody] AssignmentPolicyRequest request,

@@ -13,11 +13,13 @@ public sealed record RegisterLeadRequest(
     string? Name,
     string? Contact,
     string? Email,
-    string? Reason);
+    string? Reason,
+    string? Source = null,
+    string? PartyKind = null);
 
 public sealed record RegisterLeadResponse(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
 
-public sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo);
+public sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo, string Temperature, string NextAction, DateTimeOffset? NextActionAt);
 
 public sealed record AttendanceQueueResponse(
     IReadOnlyList<AttendanceQueueItem> Items,
@@ -34,6 +36,8 @@ public sealed record AttendanceLeadDetails(
     string Email,
     string Reason,
     string Origin,
+    string Source,
+    string PartyKind,
     DateTimeOffset CreatedAt);
 
 public sealed record AttendanceHistoryItem(
@@ -56,6 +60,9 @@ public sealed record AttendanceDetailResponse(
     string Status,
     int PendingCount,
     Guid? AssignedTo,
+    string Temperature,
+    string NextAction,
+    DateTimeOffset? NextActionAt,
     long Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
@@ -63,6 +70,10 @@ public sealed record AttendanceDetailResponse(
     IReadOnlyList<AttendanceHistoryItem> History);
 
 public sealed record AssignmentRequest(Guid? CommercialUserId, long ExpectedVersion);
+
+public sealed record CommercialFollowUpRequest(string? Temperature, string? NextAction, DateTimeOffset? NextActionAt, long ExpectedVersion);
+
+public sealed record CommercialFollowUpResponse(Guid AttendanceId, string Temperature, string NextAction, DateTimeOffset? NextActionAt, long Version);
 
 public sealed record AssignmentResponse(Guid AttendanceId, Guid CommercialUserId, long Version, string Status);
 
@@ -196,7 +207,9 @@ public sealed class LeadCommandHandler(
             validRequest.Email!,
             validRequest.Reason!,
             actor.Audience == PublicAudience.Internal ? "internal" : "partner",
-            now);
+            now,
+            string.IsNullOrWhiteSpace(validRequest.Source) ? LeadSources.Unspecified : validRequest.Source.Trim(),
+            string.IsNullOrWhiteSpace(validRequest.PartyKind) ? LeadPartyKinds.Unknown : validRequest.PartyKind.Trim());
         var attendance = new AttendanceEntity(
             attendanceId,
             leadId,
@@ -281,6 +294,17 @@ public sealed class LeadCommandHandler(
             query = query.Where(item => item.Status == status);
         }
 
+        var temperature = context.Request.Query["temperature"].ToString().Trim();
+        if (!string.IsNullOrEmpty(temperature))
+        {
+            if (!LeadTemperatures.IsValid(temperature))
+            {
+                return InvalidField("temperature", "Choose a valid lead temperature.");
+            }
+
+            query = query.Where(item => item.Temperature == temperature);
+        }
+
         if (context.Request.Query.ContainsKey("partnerId"))
         {
             if (!TryReadOptionalGuid(context.Request.Query["partnerId"].ToString(), out var partnerId))
@@ -311,12 +335,24 @@ public sealed class LeadCommandHandler(
         }
 
         var totalCount = await query.CountAsync(cancellationToken).ConfigureAwait(false);
-        var items = await query
-            .OrderByDescending(item => item.CreatedAt)
-            .ThenByDescending(item => item.Id)
+        var orderedQuery = actor.Audience == PublicAudience.Internal
+            ? query.OrderBy(item => item.NextActionAt == null)
+                .ThenBy(item => item.NextActionAt)
+                .ThenByDescending(item => item.CreatedAt)
+                .ThenByDescending(item => item.Id)
+            : query.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id);
+        var items = await orderedQuery
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(item => new AttendanceQueueItem(item.Id, item.Stage, item.Status, item.PendingCount, item.AssignedToUserId))
+            .Select(item => new AttendanceQueueItem(
+                item.Id,
+                item.Stage,
+                item.Status,
+                item.PendingCount,
+                item.AssignedToUserId,
+                item.Temperature,
+                actor.Audience == PublicAudience.Partner ? LeadNextActions.None : item.NextAction,
+                actor.Audience == PublicAudience.Partner ? null : item.NextActionAt))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(new AttendanceQueueResponse(items, page, pageSize, totalCount));
@@ -366,13 +402,19 @@ public sealed class LeadCommandHandler(
             return Results.NotFound();
         }
 
-        var history = await ReadHistoryAsync(attendanceId, cancellationToken).ConfigureAwait(false);
+        var history = await ReadHistoryAsync(
+            attendanceId,
+            includeCommercialFollowUpEvents: actor.Audience == PublicAudience.Internal,
+            cancellationToken).ConfigureAwait(false);
         return Results.Ok(new AttendanceDetailResponse(
             attendance.Id,
             attendance.Stage,
             attendance.Status,
             attendance.PendingCount,
             attendance.AssignedToUserId,
+            attendance.Temperature,
+            actor.Audience == PublicAudience.Partner ? LeadNextActions.None : attendance.NextAction,
+            actor.Audience == PublicAudience.Partner ? null : attendance.NextActionAt,
             attendance.Revision,
             attendance.CreatedAt,
             attendance.UpdatedAt,
@@ -385,6 +427,8 @@ public sealed class LeadCommandHandler(
                 lead.Email,
                 lead.Reason,
                 lead.Origin,
+                lead.Source,
+                lead.PartyKind,
                 lead.CreatedAt),
             history));
     }
@@ -422,7 +466,10 @@ public sealed class LeadCommandHandler(
             return Results.NotFound();
         }
 
-        return Results.Ok(await ReadHistoryAsync(attendanceId, cancellationToken).ConfigureAwait(false));
+        return Results.Ok(await ReadHistoryAsync(
+            attendanceId,
+            includeCommercialFollowUpEvents: actor.Audience == PublicAudience.Internal,
+            cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<IResult> AssignAsync(
@@ -587,12 +634,119 @@ public sealed class LeadCommandHandler(
             policy.UpdatedAt));
     }
 
-    private async Task<IReadOnlyList<AttendanceHistoryItem>> ReadHistoryAsync(
+    public async Task<IResult> UpdateCommercialFollowUpAsync(
+        HttpContext context,
         Guid attendanceId,
+        CommercialFollowUpRequest? request,
         CancellationToken cancellationToken)
     {
-        var attendanceEvents = await dbContext.AttendanceEvents.AsNoTracking()
-            .Where(item => item.AttendanceId == attendanceId)
+        if (!TryGetInternalActor(context, out var actor))
+        {
+            return context.Features.Get<PublicRequestContext>()?.Audience == PublicAudience.Partner
+                ? Results.Forbid()
+                : Results.Unauthorized();
+        }
+
+        if (!assignmentAuthorizationPolicy.IsConfigured
+            || request is null
+            || !LeadTemperatures.IsValid(request.Temperature)
+            || !LeadNextActions.IsValid(request.NextAction)
+            || request.ExpectedVersion < 1
+            || ((request.NextAction == LeadNextActions.None) != (request.NextActionAt is null)))
+        {
+            return InvalidField("commercialFollowUp", "A valid temperature, next action, date and positive expected version are required.");
+        }
+
+        var isAdministrator = await assignmentAuthorizationPolicy
+            .CanManageAssignmentsAsync(actor.AdminUserId, cancellationToken)
+            .ConfigureAwait(false);
+        var isCommercial = await assignmentAuthorizationPolicy
+            .IsEligibleCommercialAsync(actor.AdminUserId, cancellationToken)
+            .ConfigureAwait(false);
+        if (!isAdministrator && !isCommercial)
+        {
+            return Results.Forbid();
+        }
+
+        var attendance = await dbContext.Attendances
+            .SingleOrDefaultAsync(item => item.Id == attendanceId, cancellationToken)
+            .ConfigureAwait(false);
+        if (attendance is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (!isAdministrator && attendance.AssignedToUserId != actor.AdminUserId)
+        {
+            return Results.Forbid();
+        }
+
+        if (attendance.Revision != request.ExpectedVersion)
+        {
+            return Results.Conflict(new { code = "stale_attendance_version" });
+        }
+
+        var requestedNextActionAt = request.NextActionAt?.ToUniversalTime();
+        if (attendance.Temperature == request.Temperature
+            && attendance.NextAction == request.NextAction
+            && attendance.NextActionAt == requestedNextActionAt)
+        {
+            return Results.Ok(new CommercialFollowUpResponse(
+                attendance.Id,
+                attendance.Temperature,
+                attendance.NextAction,
+                attendance.NextActionAt,
+                attendance.Revision));
+        }
+
+        var previousState = FollowUpState(attendance.Temperature, attendance.NextAction, attendance.NextActionAt);
+        var now = timeProvider.GetUtcNow();
+        attendance.UpdateCommercialFollowUp(request.Temperature!, request.NextAction!, requestedNextActionAt, now);
+        var newState = FollowUpState(attendance.Temperature, attendance.NextAction, attendance.NextActionAt);
+        dbContext.AttendanceEvents.Add(new AttendanceEvent(
+            attendanceId,
+            actor.AdminUserId,
+            "lead.follow_up.updated",
+            "attendance",
+            attendanceId,
+            attendance.Revision,
+            now,
+            previousState,
+            newState));
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Results.Conflict(new { code = "stale_attendance_version" });
+        }
+
+        return Results.Ok(new CommercialFollowUpResponse(
+            attendance.Id,
+            attendance.Temperature,
+            attendance.NextAction,
+            attendance.NextActionAt,
+            attendance.Revision));
+    }
+
+    private static string FollowUpState(string temperature, string nextAction, DateTimeOffset? nextActionAt) =>
+        $"{temperature}:{nextAction}:{(nextActionAt is null ? "none" : nextActionAt.Value.ToUniversalTime().ToString("yyyyMMddTHHmmssZ"))}";
+
+    private async Task<IReadOnlyList<AttendanceHistoryItem>> ReadHistoryAsync(
+        Guid attendanceId,
+        bool includeCommercialFollowUpEvents,
+        CancellationToken cancellationToken)
+    {
+        var eventsQuery = dbContext.AttendanceEvents.AsNoTracking()
+            .Where(item => item.AttendanceId == attendanceId);
+        if (!includeCommercialFollowUpEvents)
+        {
+            eventsQuery = eventsQuery.Where(item => item.Action != "lead.follow_up.updated");
+        }
+
+        var attendanceEvents = await eventsQuery
             .Select(item => new AttendanceHistoryItem(
                 item.Id,
                 item.ActorUserId,
@@ -701,6 +855,16 @@ public sealed class LeadCommandHandler(
         if (!IsValidRequiredText(request.Reason, 4000))
         {
             return InvalidField("reason", "Reason is required and must be at most 4000 characters.");
+        }
+
+        if (request.Source is not null && !LeadSources.IsValid(request.Source.Trim()))
+        {
+            return InvalidField("source", "Choose a valid lead source.");
+        }
+
+        if (request.PartyKind is not null && !LeadPartyKinds.IsValid(request.PartyKind.Trim()))
+        {
+            return InvalidField("partyKind", "Choose individual, company or unknown.");
         }
 
         return null;

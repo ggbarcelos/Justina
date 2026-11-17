@@ -31,7 +31,7 @@ internal static class AccessPersistenceConfiguration
         {
             table.HasCheckConstraint(
                 "ck_partners_kind_identification",
-                "(kind = 'individual' AND cpf ~ '^[0-9]{11}$' AND cnpj IS NULL) OR (kind = 'company' AND cnpj ~ '^[0-9]{14}$' AND cpf IS NULL)");
+                "(kind = 'individual' AND cpf ~ '^[0-9]{11}$' AND cnpj IS NULL) OR (kind = 'company' AND cnpj ~ '^[A-Z0-9]{12}[0-9]{2}$' AND cpf IS NULL)");
             table.HasCheckConstraint("ck_partners_state", "status IN ('active', 'inactive')");
             table.HasCheckConstraint("ck_partners_access_revision", "access_revision > 0");
         });

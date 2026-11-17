@@ -22,7 +22,6 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
     private readonly EmailInput _requestModel = new();
     private readonly VerificationInput _verificationModel = new();
     private bool _showCode;
-    private bool _verified;
     private bool _busy;
     private string _returnUrl = "/";
     private string? _message;
@@ -37,8 +36,33 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
 
     protected override void OnInitialized()
     {
-        SetReturnUrl(Navigation.ToAbsoluteUri(Navigation.Uri));
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        SetReturnUrl(uri);
+        if (TryInitializeCodeEntryFromLink(uri))
+        {
+            // Keep the address out of browser history after pre-filling the verification form.
+            Navigation.NavigateTo(PartnerLoginPath, replace: true);
+        }
+
         Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private bool TryInitializeCodeEntryFromLink(Uri uri)
+    {
+        var step = PartnerAccessReturnNavigation.ReadQueryValue(uri.Query, "step");
+        var email = PartnerAccessReturnNavigation.ReadQueryValue(uri.Query, "email");
+        if (!string.Equals(step, "code", StringComparison.Ordinal)
+            || string.IsNullOrWhiteSpace(email)
+            || email.Length > 320
+            || email.Any(char.IsControl)
+            || !new EmailAddressAttribute().IsValid(email))
+        {
+            return false;
+        }
+
+        _verificationModel.Email = email;
+        _showCode = true;
+        return true;
     }
 
     private async Task SubmitInitialRequestAsync()
@@ -49,11 +73,6 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
     private Task RequestAnotherCodeAsync()
     {
         return RequestCodeAsync(_verificationModel.Email.Trim(), isRetry: true);
-    }
-
-    private void ContinueToPartnerArea()
-    {
-        Navigation.NavigateTo(_returnUrl);
     }
 
     private async Task RequestCodeAsync(string email, bool isRetry)
@@ -68,11 +87,15 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
             {
                 _verificationModel.Email = email;
                 _showCode = true;
-                _verified = false;
                 _message = isRetry
                     ? "Se este e-mail estiver cadastrado e ativo, um novo código será enviado. O código anterior deixa de funcionar."
                     : "Se este e-mail estiver cadastrado e ativo, um código será enviado. Confira sua caixa de entrada.";
                 _messageIsError = false;
+            }
+            else if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                _message = "Este e-mail não está cadastrado na área de parceiros. Confira o endereço ou entre em contato com a equipe responsável.";
+                _messageIsError = true;
             }
             else
             {
@@ -129,10 +152,8 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
 
             if (response.StatusCode == HttpStatusCode.OK)
             {
-                _verified = true;
-                _message = "Código confirmado. Sua sessão da área parceira está ativa neste dispositivo.";
-                _messageIsError = false;
                 await PublishSessionChangeAsync();
+                Navigation.NavigateTo(_returnUrl);
             }
             else if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -172,7 +193,6 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
         _requestModel.Email = _verificationModel.Email;
         _verificationModel.Code = string.Empty;
         _showCode = false;
-        _verified = false;
         _message = null;
         _messageIsError = false;
     }

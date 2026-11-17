@@ -11,9 +11,12 @@ namespace Justina.Partner.Client.Layout;
 
 public partial class MainLayout : LayoutComponentBase
 {
+    private static readonly TimeSpan LogoutBrowserCleanupTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LogoutRequestTimeout = TimeSpan.FromSeconds(15);
+
     private static readonly PartnerMenu[] PartnerMenus =
     [
-        new("leads", "Leads", "/leads"),
+        new("leads", "CRM", "/leads"),
         new("notifications", "Notificações", "/notifications/preferences"),
         new("meetings", "Reuniões", "/meetings"),
         new("proposals", "Propostas", "/proposals"),
@@ -111,6 +114,11 @@ public partial class MainLayout : LayoutComponentBase
             }
 
             _session = session;
+            // Rendering the authenticated shell must not wait for optional push setup.
+            // Push reconciliation can make several network requests and should not
+            // leave a successfully authenticated partner on the loading screen.
+            _isLoading = false;
+            await InvokeAsync(StateHasChanged);
             await InitializePushSessionAsync(session.User.Id);
             if (announceLoginTransition)
             {
@@ -167,17 +175,19 @@ public partial class MainLayout : LayoutComponentBase
         {
             try
             {
-                var cleanup = await JS.InvokeAsync<PushLogoutCleanup>("justinaPartnerPush.endSession");
+                using var timeout = new CancellationTokenSource(LogoutBrowserCleanupTimeout);
+                var cleanup = await JS.InvokeAsync<PushLogoutCleanup>("justinaPartnerPush.endSession", timeout.Token);
                 pendingRevocationMarker = cleanup.PendingRevocationMarker;
                 pendingRevocationPersisted = cleanup.PendingRevocationPersisted;
             }
-            catch (Exception exception) when (exception is JSException or InvalidOperationException)
+            catch (Exception exception) when (exception is JSException or InvalidOperationException or OperationCanceledException)
             {
-                // Logout still proceeds if the browser cannot access its local push manager.
+                // Logout still proceeds if browser cleanup is unavailable or slow.
             }
 
+            using var logoutTimeout = new CancellationTokenSource(LogoutRequestTimeout);
             using var csrfRequest = CreateRequest(HttpMethod.Get, "api/v1/auth/csrf");
-            using var csrfResponse = await Http.SendAsync(csrfRequest);
+            using var csrfResponse = await Http.SendAsync(csrfRequest, logoutTimeout.Token);
             csrfResponse.EnsureSuccessStatusCode();
             var csrf = await csrfResponse.Content.ReadFromJsonAsync<CsrfSnapshot>();
             if (string.IsNullOrWhiteSpace(csrf?.Token))
@@ -187,11 +197,11 @@ public partial class MainLayout : LayoutComponentBase
 
             using var logoutRequest = CreateRequest(HttpMethod.Post, "api/v1/auth/logout");
             logoutRequest.Headers.Add("X-CSRF-Token", csrf.Token);
-            using var logoutResponse = await Http.SendAsync(logoutRequest);
+            using var logoutResponse = await Http.SendAsync(logoutRequest, logoutTimeout.Token);
             logoutResponse.EnsureSuccessStatusCode();
             logoutConfirmed = true;
-            await JS.InvokeVoidAsync("justinaPartnerPush.confirmRemoteLogout", pendingRevocationMarker);
             await PublishSessionChangeAsync("logout");
+            await ConfirmRemoteLogoutAsync(pendingRevocationMarker);
         }
         catch (HttpRequestException)
         {
@@ -242,6 +252,22 @@ public partial class MainLayout : LayoutComponentBase
         catch (Exception exception) when (exception is JSException or InvalidOperationException)
         {
             // Session and local UI cleanup must still complete when browser signaling is unavailable.
+        }
+    }
+
+    private async Task ConfirmRemoteLogoutAsync(string? pendingRevocationMarker)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(LogoutBrowserCleanupTimeout);
+            await JS.InvokeVoidAsync(
+                "justinaPartnerPush.confirmRemoteLogout",
+                timeout.Token,
+                pendingRevocationMarker);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or OperationCanceledException)
+        {
+            // Logout was already confirmed by the API. Keep local browser cleanup best-effort.
         }
     }
 

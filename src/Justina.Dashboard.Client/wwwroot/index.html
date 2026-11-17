@@ -5,19 +5,22 @@
     <meta charset="utf-8" />
     <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#00483c" />
     <title>Justina | Dashboard</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
     <link href="Justina.Dashboard.Client.styles.css" rel="stylesheet" />
+    <link href="_content/Justina.Ui.Shared/justina-theme.css" rel="stylesheet" />
+    <link rel="icon" type="image/png" href="images/brand/icone-justina.png" />
     <link href="manifest.webmanifest" rel="manifest" />
-    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="images/brand/icone-justina.png" />
     <script type="importmap"></script>
 </head>
 
 <body>
     <div id="app">
+        <img class="loading-brand" src="images/brand/logo-justina.png" alt="Justina" />
         <svg class="loading-progress">
             <circle r="40%" cx="50%" cy="50%" />
             <circle r="40%" cx="50%" cy="50%" />
@@ -26,8 +29,8 @@
     </div>
 
     <div id="blazor-error-ui">
-        An unhandled error has occurred.
-        <a href="." class="reload">Reload</a>
+        Não foi possível concluir esta ação. Recarregue a página para continuar.
+        <a href="." class="reload">Recarregar</a>
         <span class="dismiss">🗙</span>
     </div>
     <script src="session-change.js"></script>

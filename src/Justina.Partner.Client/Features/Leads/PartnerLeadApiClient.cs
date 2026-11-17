@@ -15,6 +15,22 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
         PropertyNameCaseInsensitive = true
     };
 
+    public async Task<PartnerLeadApiResult<PartnerAttendancePage>> ListAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Get, $"{Api}/attendances?page={page}&pageSize={pageSize}");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<PartnerAttendancePage>(JsonOptions, cancellationToken).ConfigureAwait(false) : null;
+        return new(response.StatusCode, body, new Dictionary<string, string[]>());
+    }
+
+    public async Task<PartnerLeadApiResult<PartnerAttendanceDetail>> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Get, $"{Api}/attendances/{id:D}");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<PartnerAttendanceDetail>(JsonOptions, cancellationToken).ConfigureAwait(false) : null;
+        return new(response.StatusCode, body, new Dictionary<string, string[]>());
+    }
+
     public async Task<PartnerLeadApiResult<PartnerLeadCreated>> CreateAsync(
         PartnerLeadRequest payload,
         CancellationToken cancellationToken)
@@ -113,10 +129,15 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
     private sealed record CsrfResponse(string Token);
 }
 
-internal sealed record PartnerLeadRequest(string Name, string Contact, string Email, string Reason);
+internal sealed record PartnerLeadRequest(string Name, string Contact, string Email, string Reason, string Source, string PartyKind);
 internal sealed record PartnerLeadCreated(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
 internal sealed record PartnerLeadDocumentUploaded(Guid DocumentId, Guid AttendanceId, DateTimeOffset UploadedAt, string State);
 internal sealed record PartnerLeadApiResult<T>(HttpStatusCode StatusCode, T? Value, IReadOnlyDictionary<string, string[]> Errors)
 {
     public bool IsSuccess => (int)StatusCode is >= 200 and < 300;
 }
+
+internal sealed record PartnerAttendancePage(IReadOnlyList<PartnerAttendanceItem> Items, int Page, int PageSize, int TotalCount);
+internal sealed record PartnerAttendanceItem(Guid Id, string Stage, string Status, string Temperature, string NextAction, DateTimeOffset? NextActionAt);
+internal sealed record PartnerAttendanceDetail(Guid Id, string Stage, string Status, string Temperature, string NextAction, DateTimeOffset? NextActionAt, PartnerAttendanceLead Lead);
+internal sealed record PartnerAttendanceLead(string Name, string Contact, string Email, string Reason, string Source, string PartyKind, DateTimeOffset CreatedAt);

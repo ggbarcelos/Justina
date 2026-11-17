@@ -1,0 +1,211 @@
+@using Justina.Ui.Shared.Administration
+
+@if (_isLoading)
+{
+    <p class="admin-state admin-state--loading" role="status">Carregando parceiros…</p>
+}
+else if (_selectedPartner is null)
+{
+    <section class="management-list" aria-labelledby="management-heading">
+        <header class="management-list__header">
+            <div>
+                <h2 id="management-heading">Parceiros cadastrados</h2>
+                <p>Abra um cadastro para editar os dados e administrar os contatos.</p>
+            </div>
+            <div class="management-list__actions">
+                <button class="admin-button admin-button--secondary" type="button" @onclick="ReloadPartnersAsync">Atualizar</button>
+                <button class="admin-button admin-button--primary" type="button" @onclick="OnRegisterPartnerRequested">Cadastrar parceiro</button>
+            </div>
+        </header>
+
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <p class="management-message management-message--error" role="alert">@_error</p>
+        }
+
+        @if (_partners.Count == 0)
+        {
+            <section class="admin-state admin-state--empty">
+                <h3>Nenhum parceiro cadastrado</h3>
+                <p>Cadastre uma parceria para começar a gerenciar os acessos.</p>
+            </section>
+        }
+        else
+        {
+            <div class="management-partner-list">
+                @foreach (var partner in _partners)
+                {
+                    <article class="management-partner" @key="partner.Id">
+                        <div class="management-partner__identity">
+                            <h3>@partner.Name</h3>
+                            <p>@PartnerKindName(partner.Kind) · @PartnerDocument(partner)</p>
+                            <p>@partner.Address.City, @partner.Address.State</p>
+                        </div>
+                        <div class="management-partner__actions">
+                            <span class="management-status @(partner.State == "active" ? "management-status--active" : "management-status--inactive")">
+                                @(partner.State == "active" ? "Ativo" : "Inativo")
+                            </span>
+                            <button class="admin-button admin-button--secondary" type="button" @onclick="() => OpenPartnerAsync(partner)">Gerenciar</button>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+}
+else
+{
+    <button class="management-back" type="button" @onclick="BackToPartners">← Todos os parceiros</button>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <p class="management-message management-message--error" role="alert">@_error</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(_success))
+    {
+        <p class="management-message management-message--success" role="status">@_success</p>
+    }
+
+    <section class="management-detail" aria-labelledby="selected-partner-heading">
+        <div class="management-detail__identity">
+            <p class="admin-page__eyebrow">@PartnerKindName(_selectedPartner.Kind)</p>
+            <h2 id="selected-partner-heading">@_selectedPartner.Name</h2>
+            <p>@PartnerDocument(_selectedPartner) · @_selectedPartner.Address.Street</p>
+            <p>@_selectedPartner.Address.City, @_selectedPartner.Address.State</p>
+        </div>
+        <div class="management-detail__actions">
+            <span class="management-status @(_selectedPartner.State == "active" ? "management-status--active" : "management-status--inactive")">
+                @(_selectedPartner.State == "active" ? "Ativo" : "Inativo")
+            </span>
+            <button class="admin-button admin-button--secondary" type="button" @onclick="BeginPartnerEdit" disabled="@_isSavingPartner">Editar dados</button>
+            <button class="admin-button admin-button--danger" type="button" @onclick="TogglePartnerConfirmation" disabled="@_isSavingPartner">
+                @(_selectedPartner.State == "active" ? "Desativar parceiro" : "Reativar parceiro")
+            </button>
+        </div>
+    </section>
+
+    @if (_confirmPartnerState is not null)
+    {
+        <section class="management-confirm" role="group" aria-label="Confirmar alteração do parceiro">
+            <p>@(_confirmPartnerState == "inactive"
+                ? "Desativar interrompe o acesso de todos os contatos. O cadastro e o histórico serão mantidos."
+                : "Reativar o parceiro permitirá novamente o acesso dos contatos que estiverem ativos.")</p>
+            <button class="admin-button admin-button--danger" type="button" @onclick="SavePartnerStateAsync" disabled="@_isSavingPartner">
+                @(_isSavingPartner ? "Salvando…" : _confirmPartnerState == "inactive" ? "Confirmar desativação" : "Confirmar reativação")
+            </button>
+            <button class="admin-button admin-button--secondary" type="button" @onclick="CancelPartnerConfirmation">Cancelar</button>
+        </section>
+    }
+
+    @if (_partnerEdit is not null)
+    {
+        <section class="management-edit" aria-labelledby="partner-edit-heading">
+            <h3 id="partner-edit-heading">Editar dados do parceiro</h3>
+            <div class="admin-field-grid admin-field-grid--two">
+                <div class="admin-field">
+                    <label for="managed-partner-name">Nome ou razão social</label>
+                    <input id="managed-partner-name" @bind="_partnerEdit.Name" maxlength="256" />
+                </div>
+                <div class="admin-field">
+                    <label for="managed-partner-street">Rua e número</label>
+                    <input id="managed-partner-street" @bind="_partnerEdit.Street" maxlength="256" />
+                </div>
+                <div class="admin-field">
+                    <label for="managed-partner-city">Cidade</label>
+                    <input id="managed-partner-city" @bind="_partnerEdit.City" maxlength="128" />
+                </div>
+                <div class="admin-field">
+                    <label for="managed-partner-state">Estado (sigla)</label>
+                    <input id="managed-partner-state" @bind="_partnerEdit.State" maxlength="2" />
+                </div>
+            </div>
+            <div class="management-edit__actions">
+                <button class="admin-button admin-button--primary" type="button" @onclick="SavePartnerAsync" disabled="@_isSavingPartner">
+                    @(_isSavingPartner ? "Salvando…" : "Salvar alterações")
+                </button>
+                <button class="admin-button admin-button--secondary" type="button" @onclick="CancelPartnerEdit" disabled="@_isSavingPartner">Cancelar</button>
+            </div>
+        </section>
+    }
+
+    <section class="management-contacts" aria-labelledby="managed-contacts-heading">
+        <header class="management-contacts__header">
+            <div>
+                <h2 id="managed-contacts-heading">Contatos</h2>
+                <p>Edite os dados de acesso ou bloqueie um contato. Bloqueios preservam o histórico.</p>
+            </div>
+            <button class="admin-button admin-button--secondary" type="button" @onclick="ReloadContactsAsync" disabled="@_isLoadingContacts">Atualizar contatos</button>
+        </header>
+
+        @if (_isLoadingContacts)
+        {
+            <p class="admin-state admin-state--loading" role="status">Carregando contatos…</p>
+        }
+        else if (_contacts.Count == 0)
+        {
+            <section class="admin-state admin-state--empty">
+                <h3>Nenhum contato cadastrado</h3>
+                <p>Este parceiro ainda não tem contatos de acesso.</p>
+            </section>
+        }
+        else
+        {
+            <div class="management-contact-list">
+                @foreach (var contact in _contacts)
+                {
+                    <article class="management-contact" @key="contact.Id">
+                        <div class="management-contact__header">
+                            <div>
+                                <h3>@contact.Name</h3>
+                                <p>@contact.Email</p>
+                            </div>
+                            <span class="management-status @ContactStatusClass(contact.State)">@ContactStatusName(contact.State)</span>
+                        </div>
+
+                        @if (_editingContactId == contact.Id)
+                        {
+                            <div class="admin-field-grid admin-field-grid--two management-contact__edit">
+                                <div class="admin-field">
+                                    <label for="managed-contact-name-@contact.Id">Nome</label>
+                                    <input id="managed-contact-name-@contact.Id" @bind="_contactEditName" maxlength="256" />
+                                </div>
+                                <div class="admin-field">
+                                    <label for="managed-contact-email-@contact.Id">E-mail de acesso</label>
+                                    <input id="managed-contact-email-@contact.Id" type="email" @bind="_contactEditEmail" maxlength="320" />
+                                </div>
+                            </div>
+                        }
+
+                        <div class="management-contact__actions">
+                            @if (_editingContactId == contact.Id)
+                            {
+                                <button class="admin-button admin-button--primary" type="button" @onclick="() => SaveContactAsync(contact)" disabled="@_isSavingContact">@(_isSavingContact ? "Salvando…" : "Salvar contato")</button>
+                                <button class="admin-button admin-button--secondary" type="button" @onclick="CancelContactEdit" disabled="@_isSavingContact">Cancelar</button>
+                            }
+                            else
+                            {
+                                <button class="admin-button admin-button--secondary" type="button" @onclick="() => BeginContactEdit(contact)">Editar contato</button>
+                                <button class="admin-button admin-button--danger" type="button" @onclick="() => ToggleContactConfirmation(contact)">
+                                    @(contact.State == "blocked" ? "Desbloquear contato" : "Bloquear contato")
+                                </button>
+                            }
+                        </div>
+
+                        @if (_confirmContactId == contact.Id)
+                        {
+                            <div class="management-confirm management-confirm--compact" role="group" aria-label="Confirmar alteração do contato">
+                                <p>@(_confirmContactState == "blocked"
+                                    ? "O contato perderá acesso ao portal. Seus dados e histórico serão mantidos."
+                                    : "O contato será desbloqueado como pendente e precisará receber um novo código de acesso.")</p>
+                                <button class="admin-button admin-button--danger" type="button" @onclick="() => SaveContactStateAsync(contact)" disabled="@_isSavingContact">
+                                    @(_isSavingContact ? "Salvando…" : _confirmContactState == "blocked" ? "Confirmar bloqueio" : "Confirmar desbloqueio")
+                                </button>
+                                <button class="admin-button admin-button--secondary" type="button" @onclick="CancelContactConfirmation">Cancelar</button>
+                            </div>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </section>
+}

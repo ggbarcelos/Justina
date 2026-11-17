@@ -1,7 +1,12 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<section class="pwa-status" aria-label="Estado da aplicação">
+<details class="pwa-status" open="@(!_isOnline || _updateReady || !string.IsNullOrWhiteSpace(_error))">
+    <summary>
+        <span class="pwa-status__summary-state"><span class="pwa-status__dot @(!_isOnline ? "pwa-status__dot--offline" : null)"></span>@(_isOnline ? "Conectado" : "Sem conexão")@(_updateReady ? " · Atualização disponível" : string.Empty)</span>
+        <span class="pwa-status__summary-action">Aplicativo e instalação</span>
+    </summary>
+    <div class="pwa-status__panel">
     <div class="pwa-status__messages">
         <p class="pwa-status__connection" role="status" aria-live="polite">@ConnectionText</p>
         @if (_updateReady)
@@ -32,7 +37,8 @@
         <summary>Como instalar o Justina</summary>
         <p>Se o botão de instalação não aparecer, use o menu do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”. No iPhone ou iPad, abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</p>
     </details>
-</section>
+    </div>
+</details>
 
 @code {
     private DotNetObjectReference<PwaStatus>? _selfReference;

@@ -26,7 +26,6 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
     private bool _messageIsError;
     private bool _busy;
     private bool _completed;
-    private bool _loginConfirmed;
     private bool _removingTokenFromUrl;
     private bool _pushRevocationUnconfirmed;
 
@@ -70,6 +69,7 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
             if (!string.IsNullOrEmpty(uri.Query))
             {
                 // Keep the one-time credential in this component only after the link is opened.
+                _removingTokenFromUrl = true;
                 Navigation.NavigateTo(uri.AbsolutePath, replace: true);
             }
         }
@@ -97,10 +97,7 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
 
             if (response.StatusCode == HttpStatusCode.OK)
             {
-                _loginModel.Password = string.Empty;
-                _loginConfirmed = true;
-                _message = "Sua sessão interna está ativa. Continue para a área interna.";
-                _messageIsError = false;
+                Navigation.NavigateTo(_returnUrl);
             }
             else if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -176,6 +173,12 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
     private async Task SubmitPasswordAsync()
     {
         _message = null;
+        if (_screen == InternalAccessScreen.Reset && string.IsNullOrWhiteSpace(_passwordModel.Email))
+        {
+            _message = "Informe o e-mail da conta para redefinir a senha.";
+            _messageIsError = true;
+            return;
+        }
         _busy = true;
         var submittedScreen = _screen;
         try
@@ -185,7 +188,7 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
                 : "api/v1/auth/internal/password-reset";
             object payload = submittedScreen == InternalAccessScreen.Activate
                 ? new { token = _token, newPassword = _passwordModel.NewPassword }
-                : new { email = _passwordModel.Email.Trim(), token = _token, newPassword = _passwordModel.NewPassword };
+                : new { email = _passwordModel.Email!.Trim(), token = _token, newPassword = _passwordModel.NewPassword };
 
             using var response = await PostJsonAsync(endpoint, payload);
             if (response.StatusCode == HttpStatusCode.NoContent)
@@ -229,7 +232,6 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
     private void ShowRecovery()
     {
         _screen = InternalAccessScreen.Recovery;
-        _loginConfirmed = false;
         _message = null;
         _messageIsError = false;
         _recoveryModel.Email = _loginModel.Email;
@@ -238,17 +240,11 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
     private void ReturnToLogin()
     {
         _screen = InternalAccessScreen.Login;
-        _loginConfirmed = false;
         _completed = false;
         _message = null;
         _messageIsError = false;
         _token = string.Empty;
         Navigation.NavigateTo("/login", replace: true);
-    }
-
-    private void ContinueToDashboard()
-    {
-        Navigation.NavigateTo(_returnUrl);
     }
 
     private async void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
@@ -264,14 +260,13 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
                 if (nextScreen == InternalAccessScreen.Login)
                 {
                     _returnUrl = GetSafeReturnUrl(ReadQueryValue(uri.Query, "returnUrl"));
-                    _loginConfirmed = false;
                 }
 
                 if (screenChanged)
                 {
                     _screen = nextScreen;
+                    if (nextScreen == InternalAccessScreen.Activate) _passwordModel.Email = null;
                     _completed = false;
-                    _loginConfirmed = false;
                     _message = null;
                     _messageIsError = false;
                 }
@@ -438,7 +433,7 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
     {
         [EmailAddress(ErrorMessage = "Informe um e-mail válido.")]
         [StringLength(320, ErrorMessage = "O e-mail deve ter até 320 caracteres.")]
-        public string Email { get; set; } = string.Empty;
+        public string? Email { get; set; }
 
         [Required(ErrorMessage = "Informe uma nova senha.")]
         [StringLength(256, ErrorMessage = "A senha deve ter até 256 caracteres.")]

@@ -78,7 +78,8 @@ public sealed class SmtpIdentityDeliveryTests
                 factory.Services.GetRequiredService<IHostEnvironment>()),
             "The configured test SMTP settings must be valid for Mailpit.");
 
-        var sender = new SmtpIdentityMessageSender(Options.Create(mailOptions));
+        var sender = new SmtpIdentityMessageSender(
+            Options.Create(mailOptions), factory.Services.GetRequiredService<IHttpClientFactory>());
         await WaitForMailpitAsync(factory.MailpitHost!, factory.MailpitPort!.Value, cancellationToken);
         await using var deliveryScope = factory.Services.CreateAsyncScope();
         var deliveryDb = deliveryScope.ServiceProvider.GetRequiredService<JustinaDbContext>();

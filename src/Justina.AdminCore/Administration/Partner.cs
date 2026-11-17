@@ -273,20 +273,53 @@ internal static class BrazilianDocument
 
     public static string NormalizeAndValidateCnpj(string value)
     {
-        var digits = Digits(value, nameof(value));
-        if (digits.Length != 14 || digits.All(character => character == digits[0]))
+        var cnpj = Alphanumeric(value, nameof(value));
+        if (cnpj.Length != 14
+            || cnpj[..12].Any(character => !char.IsAsciiLetterOrDigit(character))
+            || !cnpj[12..].All(char.IsAsciiDigit)
+            || cnpj.All(character => character == cnpj[0]))
         {
-            throw new ArgumentException("CNPJ must contain fourteen valid digits.", nameof(value));
+            throw new ArgumentException("CNPJ must contain twelve letters or digits followed by two valid digits.", nameof(value));
         }
 
-        var first = CheckDigit(digits[..12], [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-        var second = CheckDigit(digits[..13], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-        if (digits[12] - '0' != first || digits[13] - '0' != second)
+        var first = CnpjCheckDigit(cnpj[..12], [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+        var second = CnpjCheckDigit(cnpj[..13], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+        if (cnpj[12] - '0' != first || cnpj[13] - '0' != second)
         {
             throw new ArgumentException("CNPJ check digits are invalid.", nameof(value));
         }
 
-        return digits;
+        return cnpj;
+    }
+
+    private static string Alphanumeric(string value, string parameterName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value, parameterName);
+        var builder = new StringBuilder(value.Length);
+        foreach (var character in value)
+        {
+            if (char.IsAsciiLetterOrDigit(character))
+            {
+                builder.Append(char.ToUpperInvariant(character));
+            }
+            else if (character is not '.' and not '-' and not '/' and not ' ')
+            {
+                throw new ArgumentException("CNPJ may contain only letters, digits, and standard punctuation.", parameterName);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private static int CnpjCheckDigit(string source, IReadOnlyList<int> weights)
+    {
+        var sum = source.Select((character, index) =>
+        {
+            var value = char.IsAsciiDigit(character) ? character - '0' : character - 'A' + 17;
+            return value * weights[index];
+        }).Sum();
+        var remainder = sum % 11;
+        return remainder < 2 ? 0 : 11 - remainder;
     }
 
     private static string Digits(string value, string parameterName)

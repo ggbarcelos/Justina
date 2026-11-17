@@ -3,25 +3,25 @@
 
     @if (Levels.Count == 0)
     {
-        <p class="admin-control__empty">No reusable access levels are available for this scope.</p>
+        <p class="admin-control__empty">Não há perfis de acesso disponíveis para estas permissões.</p>
     }
     else
     {
-        <label class="admin-control__label" for="@InputId">Reusable access level</label>
+        <label class="admin-control__label" for="@InputId">Perfil de acesso</label>
         <select id="@InputId" class="admin-control__select" value="@SelectedLevelId" @onchange="ChangeLevelAsync">
-            <option value="">Choose a starting level</option>
+            <option value="">Selecione um perfil</option>
             @foreach (var level in Levels)
             {
-                <option @key="level.Id" value="@level.Id">@level.Name (version @level.Version)</option>
+                <option @key="level.Id" value="@level.Id">@level.Name (versão @level.Version)</option>
             }
         </select>
-        <p class="admin-control__hint">The level is a starting point. Adjust actions below for this contact.</p>
+        <p class="admin-control__hint">Use o perfil como ponto de partida e ajuste as permissões abaixo.</p>
     }
 </fieldset>
 
 @code {
     [Parameter, EditorRequired] public string InputId { get; set; } = string.Empty;
-    [Parameter] public string Legend { get; set; } = "Access level";
+    [Parameter] public string Legend { get; set; } = "Perfil de acesso";
     [Parameter] public IReadOnlyList<AdministrationLevelOption> Levels { get; set; } = Array.Empty<AdministrationLevelOption>();
     [Parameter] public Guid? SelectedLevelId { get; set; }
     [Parameter] public EventCallback<Guid?> SelectedLevelChanged { get; set; }

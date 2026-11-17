@@ -39,6 +39,8 @@ function isAllowedShellAsset(value) {
     }
 
     return path === 'index.html'
+        || path === 'Justina.Partner.Client.styles.css'
+        || path === '_content/Justina.Ui.Shared/justina-theme.css'
         || path === 'manifest.webmanifest'
         || path === 'session-change.js'
         || path === 'js/push-subscriptions.js'

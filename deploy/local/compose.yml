@@ -3,7 +3,7 @@
 name: ${COMPOSE_PROJECT_NAME:?Run prepare-env.sh dev or test first}
 
 x-test-runner: &test-runner
-  image: justina/local-tests:${COMPOSE_PROJECT_NAME}-net11-rc2
+  image: justina/local-tests:${COMPOSE_PROJECT_NAME}-net11.0.100
   build:
     context: ../..
     dockerfile: deploy/local/Dockerfile.tests
@@ -34,7 +34,7 @@ x-test-runner: &test-runner
 
 services:
   api:
-    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -44,6 +44,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
       ASPNETCORE_URLS: http://+:8080
+      OutlookConnection__ClientId: ${OUTLOOK_CLIENT_ID:-}
+      OutlookConnection__ClientSecret: ${OUTLOOK_CLIENT_SECRET:-}
+      OutlookConnection__RedirectUri: https://${TEST_DASHBOARD_HOST:-dashboard.localhost}:${PROXY_HTTPS_PORT}/api/v1/me/outlook/callback
       TrustedProxy__DashboardOrigin: https://${TEST_DASHBOARD_HOST:-dashboard.localhost}:${PROXY_HTTPS_PORT}
       TrustedProxy__PartnerOrigin: https://${TEST_PARTNER_HOST:-partner.localhost}:${PROXY_HTTPS_PORT}
       TrustedProxy__KnownProxies__0: ${TRUSTED_PROXY_IP:?Add the proxy IP from the environment template}
@@ -51,10 +54,15 @@ services:
       Storage__BaseUrl: http://storage:5000
       Storage__ServiceKey: ${STORAGE_SERVICE_KEY}
       Storage__DocumentsBucket: ${PRIVATE_STORAGE_BUCKET}
-      Mail__Host: mailpit
-      Mail__Port: 1025
-      Mail__UseSsl: "false"
+      Mail__Host: ${MAIL_HOST:-mailpit}
+      Mail__Port: ${MAIL_PORT:-1025}
+      Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__Authentication: ${MAIL_AUTHENTICATION:-Auto}
+      Mail__UserName: ${MAIL_USERNAME:-}
+      Mail__Password: ${MAIL_PASSWORD:-}
+      Mail__OAuthClientId: ${MAIL_OAUTH_CLIENT_ID:-}
+      Mail__OAuthRefreshToken: ${MAIL_OAUTH_REFRESH_TOKEN:-}
       DataProtection__KeyRingPath: /var/lib/justina/keyring
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
@@ -95,7 +103,7 @@ services:
       - application
 
   worker:
-    image: justina/local-worker:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-worker:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -109,10 +117,15 @@ services:
       Storage__BaseUrl: http://storage:5000
       Storage__ServiceKey: ${STORAGE_SERVICE_KEY}
       Storage__DocumentsBucket: ${PRIVATE_STORAGE_BUCKET}
-      Mail__Host: mailpit
-      Mail__Port: 1025
-      Mail__UseSsl: "false"
+      Mail__Host: ${MAIL_HOST:-mailpit}
+      Mail__Port: ${MAIL_PORT:-1025}
+      Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__Authentication: ${MAIL_AUTHENTICATION:-Auto}
+      Mail__UserName: ${MAIL_USERNAME:-}
+      Mail__Password: ${MAIL_PASSWORD:-}
+      Mail__OAuthClientId: ${MAIL_OAUTH_CLIENT_ID:-}
+      Mail__OAuthRefreshToken: ${MAIL_OAUTH_REFRESH_TOKEN:-}
       DataProtection__KeyRingPath: /var/lib/justina/keyring
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
@@ -140,7 +153,7 @@ services:
       - application
 
   dashboard:
-    image: justina/local-dashboard:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-dashboard:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -156,7 +169,7 @@ services:
       - application
 
   partner:
-    image: justina/local-partner:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-partner:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -223,7 +236,7 @@ services:
     restart: unless-stopped
 
   migrate:
-    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -246,7 +259,7 @@ services:
       - application
 
   bootstrap-admin:
-    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11-rc2
+    image: justina/local-api:${COMPOSE_PROJECT_NAME}-net11.0.100
     build:
       context: ../..
       dockerfile: deploy/local/Dockerfile
@@ -265,10 +278,15 @@ services:
       DataProtection__KeyRingPath: /var/lib/justina/keyring
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD}
-      Mail__Host: mailpit
-      Mail__Port: 1025
-      Mail__UseSsl: "false"
+      Mail__Host: ${MAIL_HOST:-mailpit}
+      Mail__Port: ${MAIL_PORT:-1025}
+      Mail__UseSsl: "${MAIL_USE_SSL:-false}"
       Mail__From: ${MAIL_FROM}
+      Mail__Authentication: ${MAIL_AUTHENTICATION:-Auto}
+      Mail__UserName: ${MAIL_USERNAME:-}
+      Mail__Password: ${MAIL_PASSWORD:-}
+      Mail__OAuthClientId: ${MAIL_OAUTH_CLIENT_ID:-}
+      Mail__OAuthRefreshToken: ${MAIL_OAUTH_REFRESH_TOKEN:-}
     secrets:
       - source: data-protection-certificate
         target: dataprotection.pfx
@@ -284,6 +302,7 @@ services:
     networks:
       - application
       - mail
+      - outbound
     profiles:
       - setup
     restart: "no"
@@ -426,6 +445,7 @@ services:
       - "127.0.0.1:${MAILPIT_SMTP_PORT}:1025"
     networks:
       - mail
+      - mailpit-host
     restart: unless-stopped
 
   tests:
@@ -536,6 +556,9 @@ networks:
     internal: true
   mail:
     internal: true
+  # Separate host-published access for the local Mailpit UI; application services
+  # remain connected only to the isolated mail network.
+  mailpit-host: {}
   storage:
     internal: true
   outbound:

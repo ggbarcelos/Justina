@@ -12,6 +12,49 @@ public static class AttendanceStates
     public const string Assigned = "assigned";
 }
 
+public static class LeadSources
+{
+    public const string Unspecified = "unspecified";
+    public const string Referral = "referral";
+    public const string WhatsApp = "whatsapp";
+    public const string Website = "website";
+    public const string SocialMedia = "social_media";
+    public const string Event = "event";
+    public const string Other = "other";
+
+    public static bool IsValid(string? value) => value is Unspecified or Referral or WhatsApp or Website or SocialMedia or Event or Other;
+}
+
+public static class LeadPartyKinds
+{
+    public const string Unknown = "unknown";
+    public const string Individual = "individual";
+    public const string Company = "company";
+
+    public static bool IsValid(string? value) => value is Unknown or Individual or Company;
+}
+
+public static class LeadTemperatures
+{
+    public const string Unclassified = "unclassified";
+    public const string Cold = "cold";
+    public const string Warm = "warm";
+    public const string Hot = "hot";
+
+    public static bool IsValid(string? value) => value is Unclassified or Cold or Warm or Hot;
+}
+
+public static class LeadNextActions
+{
+    public const string None = "none";
+    public const string Contact = "contact";
+    public const string ScheduleMeeting = "schedule_meeting";
+    public const string RequestDocuments = "request_documents";
+    public const string FollowUp = "follow_up";
+
+    public static bool IsValid(string? value) => value is None or Contact or ScheduleMeeting or RequestDocuments or FollowUp;
+}
+
 /// <summary>Client contact data submitted as a lead. The email is contact information, never an identity.</summary>
 public sealed class LeadEntity
 {
@@ -28,7 +71,9 @@ public sealed class LeadEntity
         string email,
         string reason,
         string origin,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        string source = LeadSources.Unspecified,
+        string partyKind = LeadPartyKinds.Unknown)
     {
         Id = PersistenceValue.RequiredId(id, nameof(id));
         PartnerId = PersistenceValue.RequiredId(partnerId, nameof(partnerId));
@@ -38,6 +83,8 @@ public sealed class LeadEntity
         Email = RequiredText(email, nameof(email), 320);
         Reason = RequiredText(reason, nameof(reason), 4000);
         Origin = ValidateOrigin(origin);
+        Source = ValidateSource(source);
+        PartyKind = ValidatePartyKind(partyKind);
         CreatedAt = createdAt.ToUniversalTime();
     }
 
@@ -49,6 +96,8 @@ public sealed class LeadEntity
     public string Email { get; private set; } = string.Empty;
     public string Reason { get; private set; } = string.Empty;
     public string Origin { get; private set; } = string.Empty;
+    public string Source { get; private set; } = LeadSources.Unspecified;
+    public string PartyKind { get; private set; } = LeadPartyKinds.Unknown;
     public DateTimeOffset CreatedAt { get; private set; }
 
     private static string RequiredText(string value, string parameterName, int maxLength)
@@ -68,6 +117,26 @@ public sealed class LeadEntity
         if (value is not "internal" and not "partner")
         {
             throw new ArgumentOutOfRangeException(nameof(value), "Lead origin must be internal or partner.");
+        }
+
+        return value;
+    }
+
+    private static string ValidateSource(string value)
+    {
+        if (!LeadSources.IsValid(value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), "Lead source is not supported.");
+        }
+
+        return value;
+    }
+
+    private static string ValidatePartyKind(string value)
+    {
+        if (!LeadPartyKinds.IsValid(value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), "Lead party kind is not supported.");
         }
 
         return value;
@@ -98,6 +167,8 @@ public sealed class AttendanceEntity
             : PersistenceValue.RequiredId(assignedToUserId.Value, nameof(assignedToUserId));
         Stage = AttendanceStates.New;
         Status = AssignedToUserId is null ? AttendanceStates.AwaitingAssignment : AttendanceStates.Assigned;
+        Temperature = LeadTemperatures.Unclassified;
+        NextAction = LeadNextActions.None;
         PendingCount = 0;
         CreatedAt = createdAt.ToUniversalTime();
         UpdatedAt = CreatedAt;
@@ -111,6 +182,9 @@ public sealed class AttendanceEntity
     public Guid? AssignedToUserId { get; private set; }
     public string Stage { get; private set; } = AttendanceStates.New;
     public string Status { get; private set; } = AttendanceStates.AwaitingAssignment;
+    public string Temperature { get; private set; } = LeadTemperatures.Unclassified;
+    public string NextAction { get; private set; } = LeadNextActions.None;
+    public DateTimeOffset? NextActionAt { get; private set; }
     public int PendingCount { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -121,6 +195,33 @@ public sealed class AttendanceEntity
     {
         AssignedToUserId = PersistenceValue.RequiredId(commercialUserId, nameof(commercialUserId));
         Status = AttendanceStates.Assigned;
+        Touch(changedAt);
+    }
+
+    public void UpdateCommercialFollowUp(
+        string temperature,
+        string nextAction,
+        DateTimeOffset? nextActionAt,
+        DateTimeOffset changedAt)
+    {
+        if (!LeadTemperatures.IsValid(temperature))
+        {
+            throw new ArgumentOutOfRangeException(nameof(temperature), "Lead temperature is not supported.");
+        }
+
+        if (!LeadNextActions.IsValid(nextAction))
+        {
+            throw new ArgumentOutOfRangeException(nameof(nextAction), "Lead next action is not supported.");
+        }
+
+        if ((nextAction == LeadNextActions.None) != (nextActionAt is null))
+        {
+            throw new ArgumentException("A next-action date is required only when an action is selected.", nameof(nextActionAt));
+        }
+
+        Temperature = temperature;
+        NextAction = nextAction;
+        NextActionAt = nextActionAt?.ToUniversalTime();
         Touch(changedAt);
     }
 
@@ -274,6 +375,7 @@ internal sealed class LeadEntityConfiguration : IEntityTypeConfiguration<LeadEnt
         builder.ToTable("leads", table =>
         {
             table.HasCheckConstraint("ck_leads_origin", "origin IN ('internal', 'partner')");
+            table.HasCheckConstraint("ck_leads_party_kind", "party_kind IN ('unknown', 'individual', 'company')");
             table.HasCheckConstraint("ck_leads_contact_text", "length(btrim(name)) > 0 AND length(btrim(contact)) > 0 AND length(btrim(email)) > 0 AND length(btrim(reason)) > 0");
         });
         builder.HasKey(item => item.Id).HasName("pk_leads");
@@ -287,6 +389,8 @@ internal sealed class LeadEntityConfiguration : IEntityTypeConfiguration<LeadEnt
         builder.Property(item => item.Email).HasColumnName("email").HasMaxLength(320).IsRequired();
         builder.Property(item => item.Reason).HasColumnName("reason").HasMaxLength(4000).IsRequired();
         builder.Property(item => item.Origin).HasColumnName("origin").HasMaxLength(24).IsRequired();
+        builder.Property(item => item.Source).HasColumnName("source").HasMaxLength(32).HasDefaultValue(LeadSources.Unspecified).IsRequired();
+        builder.Property(item => item.PartyKind).HasColumnName("party_kind").HasMaxLength(24).HasDefaultValue(LeadPartyKinds.Unknown).IsRequired();
         builder.Property(item => item.CreatedAt).HasColumnName("created_at");
         builder.HasIndex(item => new { item.PartnerId, item.CreatedAt, item.Id })
             .HasDatabaseName("ix_leads_partner_created_at");
@@ -312,6 +416,8 @@ internal sealed class AttendanceEntityConfiguration : IEntityTypeConfiguration<A
         {
             table.HasCheckConstraint("ck_attendances_revision_and_pending", "revision > 0 AND pending_count >= 0");
             table.HasCheckConstraint("ck_attendances_codes", "stage ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$' AND status ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'");
+            table.HasCheckConstraint("ck_attendances_temperature", "temperature IN ('unclassified', 'cold', 'warm', 'hot')");
+            table.HasCheckConstraint("ck_attendances_next_action", "next_action IN ('none', 'contact', 'schedule_meeting', 'request_documents', 'follow_up') AND ((next_action = 'none' AND next_action_at IS NULL) OR (next_action <> 'none' AND next_action_at IS NOT NULL))");
             table.HasCheckConstraint("ck_attendances_partner_creator", "partner_id <> created_by_user_id");
         });
         builder.HasKey(item => item.Id).HasName("pk_attendances");
@@ -322,6 +428,9 @@ internal sealed class AttendanceEntityConfiguration : IEntityTypeConfiguration<A
         builder.Property(item => item.AssignedToUserId).HasColumnName("assigned_to_user_id");
         builder.Property(item => item.Stage).HasColumnName("stage").HasMaxLength(64).IsRequired();
         builder.Property(item => item.Status).HasColumnName("status").HasMaxLength(64).IsRequired();
+        builder.Property(item => item.Temperature).HasColumnName("temperature").HasMaxLength(24).HasDefaultValue(LeadTemperatures.Unclassified).IsRequired();
+        builder.Property(item => item.NextAction).HasColumnName("next_action").HasMaxLength(32).HasDefaultValue(LeadNextActions.None).IsRequired();
+        builder.Property(item => item.NextActionAt).HasColumnName("next_action_at");
         builder.Property(item => item.PendingCount).HasColumnName("pending_count");
         builder.Property(item => item.CreatedAt).HasColumnName("created_at");
         builder.Property(item => item.UpdatedAt).HasColumnName("updated_at");

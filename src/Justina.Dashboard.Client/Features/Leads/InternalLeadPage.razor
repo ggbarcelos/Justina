@@ -130,6 +130,27 @@
                         <label for="lead-email">E-mail de contato</label>
                         <input id="lead-email" type="email" @bind="_email" @bind:event="oninput" autocomplete="email" maxlength="320" required disabled="@_isSubmitting" />
                     </div>
+                    <div class="lead-field">
+                        <label for="lead-source">Como esse lead chegou?</label>
+                        <select id="lead-source" @bind="_source" disabled="@_isSubmitting">
+                            <option value="unspecified">Não informado</option>
+                            <option value="referral">Indicação</option>
+                            <option value="whatsapp">WhatsApp</option>
+                            <option value="website">Site</option>
+                            <option value="social_media">Redes sociais</option>
+                            <option value="event">Evento</option>
+                            <option value="other">Outro</option>
+                        </select>
+                    </div>
+                    <div class="lead-field">
+                        <label for="lead-party-kind">Tipo de cliente</label>
+                        <select id="lead-party-kind" @bind="_partyKind" disabled="@_isSubmitting">
+                            <option value="unknown">Ainda não sei</option>
+                            <option value="individual">Pessoa física</option>
+                            <option value="company">Pessoa jurídica</option>
+                        </select>
+                        <small>CPF/CNPJ será solicitado somente quando os dados cadastrais forem necessários para o contrato.</small>
+                    </div>
                     <div class="lead-field lead-field--wide">
                         <label for="lead-reason">Motivo do contato</label>
                         <textarea id="lead-reason" @bind="_reason" @bind:event="oninput" rows="5" maxlength="4000" required disabled="@_isSubmitting"></textarea>

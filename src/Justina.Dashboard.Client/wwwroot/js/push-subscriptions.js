@@ -369,7 +369,7 @@
     };
 
     const endSession = async () => {
-        const pending = await withRevocationLock(markPendingRevocation);
+        const pending = markPendingRevocation();
         if (!pending.persisted) {
             state.message = 'Não foi possível salvar a revogação desta sessão neste navegador. Mantenha esta página aberta e conecte-se para confirmar a revogação antes de entrar em outra conta.';
             state.level = 'error';
@@ -381,29 +381,23 @@
                 hardBlocked: true
             };
         }
-        const priorAccount = state.accountId;
-        state.accountId = null;
-        let remoteRevocationConfirmed = false;
-        try {
-            if (priorAccount && state.ownSubscriptionId && navigator.onLine) {
-                await mutate(`/notifications/push/subscriptions/${encodeURIComponent(state.ownSubscriptionId)}`, 'DELETE');
-                remoteRevocationConfirmed = true;
-            }
-        } catch {
-            // Logout still clears browser-local subscription state; the logout API owns authoritative revocation.
-        }
-        state.ownSubscriptionId = null;
-        await unsubscribeNative();
-        await closeNotifications();
-        state.activeSubscriptions = 0;
-        state.preferences = [];
-        publish();
+        await clearLocalPushSession();
         return {
-            remoteRevocationConfirmed,
+            remoteRevocationConfirmed: false,
             pendingRevocationMarker: pending.marker,
             pendingRevocationPersisted: true,
             hardBlocked: false
         };
+    };
+
+    const clearLocalPushSession = () => {
+        state.accountId = null;
+        state.ownSubscriptionId = null;
+        state.nativeSubscription = false;
+        state.activeSubscriptions = 0;
+        state.preferences = [];
+        publish();
+        return Promise.all([unsubscribeNative(), closeNotifications()]);
     };
 
     const clearPendingRevocation = expectedMarker => {
@@ -430,17 +424,25 @@
         return true;
     };
 
-    const confirmRemoteLogout = expectedMarker => withRevocationLock(async () => {
-        if (!clearPendingRevocation(expectedMarker)) return false;
-        state.accountId = null;
-        state.ownSubscriptionId = null;
-        await unsubscribeNative();
-        await closeNotifications();
-        state.activeSubscriptions = 0;
-        state.preferences = [];
-        publish();
+    const confirmRemoteLogout = expectedMarker => {
+        const marker = typeof expectedMarker === 'string' && expectedMarker
+            ? expectedMarker
+            : readPendingRevocation().marker;
+        const cleared = marker ? clearPendingRevocation(marker) : clearPendingRevocation();
+        if (!cleared) return false;
+        void clearLocalPushSession();
         return true;
-    });
+    };
+
+    const acceptRemoteLogout = () => {
+        const pending = readPendingRevocation();
+        const cleared = pending.marker
+            ? clearPendingRevocation(pending.marker)
+            : clearPendingRevocation();
+        if (!cleared) return false;
+        void clearLocalPushSession();
+        return true;
+    };
 
     const retryPendingRevocation = () => withRevocationLock(async () => {
         const pending = readPendingRevocation();
@@ -450,6 +452,7 @@
             const csrf = await request('/auth/csrf');
             if (!csrf?.token) return false;
             const response = await fetch(`${api}/auth/logout`, { method: 'POST', cache: 'no-store', credentials: 'same-origin', mode: 'same-origin', headers: { 'X-CSRF-Token': csrf.token } });
+            if (response.status === 401) return clearPendingRevocation(pending.marker);
             if (!response.ok) return false;
             return clearPendingRevocation(pending.marker);
         } catch { return false; }
@@ -500,6 +503,7 @@
         async reconcile() { return reconcile(); },
         endSession,
         confirmRemoteLogout,
+        acceptRemoteLogout,
         retryPendingRevocation,
         takeOverSession,
         disposePage

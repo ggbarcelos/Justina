@@ -17,14 +17,13 @@ The host loads its identity defaults from the `IDENTITY_*` values in the environ
 
 ## Start and stop
 
-Run from the repository root. The default profile starts only supporting infrastructure and provisions the private bucket. App services use `application`; the migration job runs before API/worker in that profile and is also available explicitly through `setup`. The bootstrap job remains in `setup` until T103 implements its command mode.
+Run from the repository root. The default profile starts supporting infrastructure and provisions the private bucket. App services use `application`; the migration and first-administrator bootstrap jobs use `setup`. The bootstrap command is implemented and can be run after migrations.
 
 ```sh
 docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml up -d
-# Apply schema changes explicitly when the application profile is stopped:
-docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile setup run --rm migrate
-# After T103 implements first-admin provisioning:
-docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile setup run --rm bootstrap-admin
+# Apply schema changes and provision the first administrator in a fresh environment:
+docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile setup run --rm --build migrate
+docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile setup run --rm --build bootstrap-admin
 # After both prerequisites have succeeded:
 docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile application up --build -d
 docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml down
@@ -41,6 +40,23 @@ The API and proxy have fixed, distinct addresses on a dedicated `proxy-api` netw
 `TrustedProxy:DashboardOrigin`, `TrustedProxy:PartnerOrigin` and `TrustedProxy:KnownProxies` are mandatory for the HTTP host; migration mode does not need them. The boundary accepts one forwarded hop, requires HTTPS, validates the original and forwarded authorities against configuration, and rejects a supplied browser Origin from another public/environment. `HttpContext.GetPublicRequestContext()` exposes the server-selected audience, origin and session-cookie name for T008/T098. A cookie or `X-Justina-Audience`/`X-Justina-Origin` input cannot select the audience. Session validation and CSRF remain separate gates. OpenAPI is available only in Development at `/api/openapi/v1.json` through the same boundary.
 
 PostgreSQL and Mailpit ports bind to loopback only. The API and worker can reach the app database, Storage, Mailpit, and outbound network; the app database, Storage stack, Mailpit, and proxy-facing network are otherwise isolated. API and worker replicas alone mount the project's persistent Data Protection key volume and the certificate used to encrypt its contents.
+
+## Test the first partner access flow
+
+Use this sequence on the development stack before testing leads or other partner workflows:
+
+1. Prepare `.env.dev` once with `sh deploy/local/prepare-env.sh dev` if it does not exist. The helper will not overwrite an existing environment or its generated secrets. To use Outlook.com delivery, complete the app registration and run `python3 deploy/local/authorize-outlook-smtp.py` now, before bootstrapping the administrator, so the activation email also reaches the Outlook inbox.
+2. Start infrastructure with `docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml up -d`.
+3. On a fresh database, apply migrations and create the initial administrator using the `setup` commands above. Skip bootstrap if this database already has its initial administrator. The job reads the address from `BOOTSTRAP_ADMIN_EMAIL` in the ignored environment file and queues an activation message; it does not print the activation token.
+4. Start the application with `docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile application up --build -d`.
+5. Open Mailpit at `http://127.0.0.1:8025` (or the configured sender's inbox when real SMTP is enabled), open the initial administrator activation message, follow its link, and set the administrator password. Sign in at `https://dashboard.localhost:8443/login` and open **Parceiros e acessos** (`/administration`). Trust the local development certificate in the browser if prompted.
+6. Create a partner, set its maximum access scope, then add a contact with an email address you can identify in Mailpit or access directly. Select an access level and at least one effective permission; a contact without effective access cannot authenticate. The contact account is passwordless and does not receive a message until it requests a code.
+7. Open `https://partner.localhost:8443/login`, enter that contact's email, and request a code. In Mailpit (or the contact's inbox when real SMTP is configured), open the Justina access message and follow its link. The link opens the code-entry step with the registered email filled in; enter the code from the message. The code is valid for ten minutes and is consumed on successful use.
+8. Confirm that the contact reaches the partner area. Requesting another code replaces the previous one. Use the partner PWA origin for browser testing; the same origin serves the site and installable PWA.
+
+Development email defaults to Mailpit and is not sent to external mailboxes. Outlook.com uses `smtp-mail.outlook.com`, port `587`, STARTTLS, and OAuth2; this Outlook setup uses OAuth2 instead of a Microsoft account password or app password. Register an app in [Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) that supports personal Microsoft accounts, configure it as a public client for [device-code sign-in](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code), and grant delegated `SMTP.Send` as described in Microsoft's [SMTP OAuth guide](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth). Then run `python3 deploy/local/authorize-outlook-smtp.py` and complete the Microsoft sign-in shown by the script. The script stores the client ID and refresh token in the ignored `deploy/local/.env.dev` with restrictive file permissions, and sets the SMTP host, port, TLS, sender, and account name. Do not share the refresh token or commit `.env.dev`. Recreate the API and worker containers with `docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile application up --build -d api worker`. The address on the partner contact remains the recipient, so its code is delivered to that real mailbox. This switches all local identity mail (including activation and recovery links) to the configured SMTP server. The test environment stays pinned to Mailpit. To test with a different contact, add that contact through the administrator area and repeat from step 7. If the initial administrator activation expires before it is used, reissue it for the same bootstrap identity with `docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile setup run --rm --build bootstrap-admin --resend-bootstrap-admin`. Do not run bootstrap against a database that already has a different bootstrap identity.
+
+The code for this flow is implemented. Its full browser acceptance cycle and real Mailpit delivery remain validation gates; this procedure makes the local manual flow available without claiming those gates have passed.
 
 ## Run the local test suites
 
@@ -71,14 +87,14 @@ The normal xUnit run receives deterministic Graph and push mode settings. Each r
 
 ## Components and provenance
 
-The application build uses the pinned .NET SDK image `mcr.microsoft.com/dotnet/sdk:11.0.100-rc.2`, matching `global.json`. Runtime images are also fixed to .NET 11 RC2; nginx, PostgreSQL, Mailpit, and the Storage provisioning curl image use fixed tags.
+The application build uses the pinned .NET 11 GA SDK image `mcr.microsoft.com/dotnet/sdk:11.0.100`, matching `global.json`. API and worker images use the pinned ASP.NET Core runtime `mcr.microsoft.com/dotnet/aspnet:11.0.0`; nginx, PostgreSQL, Mailpit, and the Storage provisioning curl image also use fixed tags.
 
 The self-hosted Supabase subset follows the official [`self-hosted/v0.8.3` Docker Compose configuration](https://github.com/supabase/supabase/blob/self-hosted/v0.8.3/docker/docker-compose.yml): PostgreSQL, PostgREST, Storage API, and imgproxy. The image tags match that release's Compose file. The upstream database init scripts are kept under `supabase/volumes/db/` and mounted read-only at their upstream init paths. Supabase Auth, Studio, Realtime, Supavisor, Edge Runtime, and analytics are not started. In particular, application identities live in the separate Justina app database and use the host's ASP.NET Identity implementation.
 
-`migrate` runs `dotnet Justina.Api.dll --migrate` in `setup` and `application`; it requires a database connection and exits after migration. `provision-storage` runs with the default infrastructure profile, creates the environment-specific private bucket, and treats an existing bucket as success. `bootstrap-admin` is also in the `setup` profile; T103 must implement its CLI mode before running it. Run it only after migration succeeds:
+`migrate` runs `dotnet Justina.Api.dll --migrate` in `setup` and `application`; it requires a database connection and exits after migration. `provision-storage` runs with the default infrastructure profile, creates the environment-specific private bucket, and treats an existing bucket as success. `bootstrap-admin` is in the `setup` profile and creates the first internal administrator only after migration succeeds:
 
 ```sh
-docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile setup run --rm bootstrap-admin
+docker compose --env-file deploy/local/.env.dev -f deploy/local/compose.yml --profile setup run --rm --build bootstrap-admin
 ```
 
-The bootstrap credentials are development-only and read from the ignored environment file; do not copy them to another environment. Enable first-admin setup only after T103 is complete. Docker/Nginx runtime checks remain pending when the local Docker daemon is unavailable; Compose configuration validation alone does not exercise TLS or header forwarding.
+The bootstrap settings are development-only and read from the ignored environment file; do not copy them to another environment. Docker/Nginx runtime checks still require an available local Docker daemon; Compose configuration validation alone does not exercise TLS or header forwarding.

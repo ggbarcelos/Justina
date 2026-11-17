@@ -1,7 +1,7 @@
 <section class="admin-action-list" aria-label="@AriaLabel">
     @if (Actions.Count == 0)
     {
-        <p class="admin-control__empty">No actions are available for this scope.</p>
+        <p class="admin-control__empty">Não há permissões disponíveis.</p>
     }
     else
     {
@@ -32,7 +32,7 @@
                                     <span class="admin-action-list__name">@action.ActionName</span>
                                     @if (!action.IsSelectable)
                                     {
-                                        <span class="admin-action-list__availability" id="@helpId">@(action.AvailabilityHint ?? "Unavailable from the current host.")</span>
+                                        <span class="admin-action-list__availability" id="@helpId">@(action.AvailabilityHint ?? "Indisponível neste ambiente.")</span>
                                     }
                                 </span>
                             </label>
@@ -45,7 +45,7 @@
 </section>
 
 @code {
-    [Parameter] public string AriaLabel { get; set; } = "Available actions";
+    [Parameter] public string AriaLabel { get; set; } = "Permissões disponíveis";
     [Parameter] public string IdPrefix { get; set; } = "actions";
     [Parameter] public IReadOnlyList<AdministrationActionOption> Actions { get; set; } = Array.Empty<AdministrationActionOption>();
     [Parameter] public bool CanEdit { get; set; } = true;

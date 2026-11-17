@@ -1,0 +1,149 @@
+name: justina-production
+
+x-backend: &backend
+  ConnectionStrings__Justina: ${JUSTINA_DATABASE:?Configure Supabase Postgres}
+  Storage__BaseUrl: ${SUPABASE_STORAGE_URL:?Configure the Supabase Storage API URL}
+  Storage__ServiceKey: ${SUPABASE_SERVICE_KEY:?Configure the server-side Supabase key}
+  Storage__DocumentsBucket: ${SUPABASE_DOCUMENTS_BUCKET:?Configure the private bucket}
+  DataProtection__KeyRingPath: /var/lib/justina/keyring
+  DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
+  DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD:?Configure the PFX password}
+  Identity__PartnerAccessCode__HmacKey: ${PARTNER_ACCESS_CODE_HMAC_KEY:?Configure the partner code key}
+  Mail__Host: ${MAIL_HOST:?Configure production SMTP}
+  Mail__Port: ${MAIL_PORT:-587}
+  Mail__UseSsl: ${MAIL_USE_SSL:-true}
+  Mail__From: ${MAIL_FROM:?Configure the sender address}
+  Mail__Authentication: ${MAIL_AUTHENTICATION:-Auto}
+  Mail__UserName: ${MAIL_USERNAME:-}
+  Mail__Password: ${MAIL_PASSWORD:-}
+  Mail__OAuthClientId: ${MAIL_OAUTH_CLIENT_ID:-}
+  Mail__OAuthRefreshToken: ${MAIL_OAUTH_REFRESH_TOKEN:-}
+
+x-runtime: &runtime
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: local
+
+services:
+  api: &api
+    <<: *runtime
+    image: ${JUSTINA_API_IMAGE:?Release image required}
+    environment: &api-environment
+      <<: *backend
+      ASPNETCORE_ENVIRONMENT: Production
+      TrustedProxy__DashboardOrigin: https://${JUSTINA_DASHBOARD_HOST:?Configure the dashboard domain}
+      TrustedProxy__PartnerOrigin: https://${JUSTINA_PARTNER_HOST:?Configure the partner domain}
+      TrustedProxy__KnownProxies__0: ${JUSTINA_PROXY_IP:-172.30.12.2}
+      OutlookConnection__ClientId: ${OUTLOOK_CLIENT_ID:-}
+      OutlookConnection__ClientSecret: ${OUTLOOK_CLIENT_SECRET:-}
+      OutlookConnection__RedirectUri: https://${JUSTINA_DASHBOARD_HOST}/api/v1/me/outlook/callback
+      Notifications__Push__Internal__Vapid__Subject: ${INTERNAL_VAPID_SUBJECT:-}
+      Notifications__Push__Internal__Vapid__PublicKey: ${INTERNAL_VAPID_PUBLIC_KEY:-}
+      Notifications__Push__Internal__Vapid__PrivateKey: ${INTERNAL_VAPID_PRIVATE_KEY:-}
+      Notifications__Push__Partner__Vapid__Subject: ${PARTNER_VAPID_SUBJECT:-}
+      Notifications__Push__Partner__Vapid__PublicKey: ${PARTNER_VAPID_PUBLIC_KEY:-}
+      Notifications__Push__Partner__Vapid__PrivateKey: ${PARTNER_VAPID_PRIVATE_KEY:-}
+    secrets:
+      - source: data-protection
+        target: dataprotection.pfx
+    volumes:
+      - data-protection-keys:/var/lib/justina/keyring
+    networks:
+      proxy-api:
+      outbound:
+
+  worker:
+    <<: *runtime
+    image: ${JUSTINA_WORKER_IMAGE:?Release image required}
+    environment:
+      <<: *backend
+      DOTNET_ENVIRONMENT: Production
+      Notifications__Push__Internal__Vapid__Subject: ${INTERNAL_VAPID_SUBJECT:-}
+      Notifications__Push__Internal__Vapid__PublicKey: ${INTERNAL_VAPID_PUBLIC_KEY:-}
+      Notifications__Push__Internal__Vapid__PrivateKey: ${INTERNAL_VAPID_PRIVATE_KEY:-}
+      Notifications__Push__Partner__Vapid__Subject: ${PARTNER_VAPID_SUBJECT:-}
+      Notifications__Push__Partner__Vapid__PublicKey: ${PARTNER_VAPID_PUBLIC_KEY:-}
+      Notifications__Push__Partner__Vapid__PrivateKey: ${PARTNER_VAPID_PRIVATE_KEY:-}
+    secrets:
+      - source: data-protection
+        target: dataprotection.pfx
+    volumes:
+      - data-protection-keys:/var/lib/justina/keyring
+    networks: [outbound]
+
+  dashboard:
+    <<: *runtime
+    image: ${JUSTINA_DASHBOARD_IMAGE:?Release image required}
+    networks: [edge]
+
+  partner:
+    <<: *runtime
+    image: ${JUSTINA_PARTNER_IMAGE:?Release image required}
+    networks: [edge]
+
+  proxy:
+    <<: *runtime
+    image: nginx:1.27.5-alpine3.21@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+    environment:
+      NGINX_ENVSUBST_FILTER: '^(JUSTINA_DASHBOARD_HOST|JUSTINA_PARTNER_HOST|JUSTINA_PUBLIC_HTTPS_PORT)$$'
+      JUSTINA_DASHBOARD_HOST: ${JUSTINA_DASHBOARD_HOST}
+      JUSTINA_PARTNER_HOST: ${JUSTINA_PARTNER_HOST}
+      JUSTINA_PUBLIC_HTTPS_PORT: "443"
+    ports: ["443:443"]
+    volumes:
+      - ./proxy.conf:/etc/nginx/templates/default.conf.template:ro
+      - ${JUSTINA_TLS_CERT_FILE:?Configure the public certificate chain}:/etc/nginx/tls/tls.crt:ro
+      - ${JUSTINA_TLS_KEY_FILE:?Configure the TLS private key}:/etc/nginx/tls/tls.key:ro
+    networks:
+      ingress:
+      edge:
+      proxy-api:
+        ipv4_address: ${JUSTINA_PROXY_IP:-172.30.12.2}
+
+  migrate:
+    image: ${JUSTINA_API_IMAGE:?Release image required}
+    command: ["--migrate"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Justina: ${JUSTINA_MIGRATION_DATABASE:?Configure the direct migration connection}
+    networks: [outbound]
+    profiles: [setup]
+
+  provision-storage:
+    image: curlimages/curl:8.14.1@sha256:9a1ed35addb45476afa911696297f8e115993df459278ed036182dd2cd22b67b
+    entrypoint: ["/bin/sh", "-s"]
+    environment:
+      STORAGE_BASE_URL: ${SUPABASE_STORAGE_URL}
+      STORAGE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY}
+      PRIVATE_STORAGE_BUCKET: ${SUPABASE_DOCUMENTS_BUCKET}
+    networks: [outbound]
+    profiles: [setup]
+
+  bootstrap-admin:
+    <<: *api
+    command: ["--bootstrap-admin"]
+    environment:
+      <<: *api-environment
+      BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
+    networks: [outbound]
+    restart: "no"
+    profiles: [setup]
+
+secrets:
+  data-protection:
+    file: ${DATA_PROTECTION_CERT_FILE:?Configure the PFX path}
+
+volumes:
+  data-protection-keys:
+
+networks:
+  ingress:
+  outbound:
+  edge:
+    internal: true
+  proxy-api:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${JUSTINA_PROXY_SUBNET:-172.30.12.0/29}

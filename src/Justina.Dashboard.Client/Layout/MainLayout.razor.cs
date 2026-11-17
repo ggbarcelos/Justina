@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using Microsoft.JSInterop;
 
@@ -11,12 +12,17 @@ namespace Justina.Dashboard.Client.Layout;
 
 public partial class MainLayout : LayoutComponentBase
 {
+    private static readonly TimeSpan LogoutBrowserCleanupTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LogoutRequestTimeout = TimeSpan.FromSeconds(15);
+
     private static readonly NavigationItem[] InternalNavigationItems =
     [
         new("Início", "/", NavLinkMatch.All),
-        new("Notificações", "/notifications/preferences", NavLinkMatch.All),
+        new("Atendimentos", "/attendances", NavLinkMatch.Prefix),
+        new("Novo atendimento", "/leads/internal", NavLinkMatch.All),
         new("Parceiros e acessos", "/administration", NavLinkMatch.All),
-        new("Modelos", "/administration/templates", NavLinkMatch.All)
+        new("Modelos", "/administration/templates", NavLinkMatch.All),
+        new("Notificações", "/notifications/preferences", NavLinkMatch.All)
     ];
 
     [Inject] private HttpClient Http { get; set; } = null!;
@@ -26,6 +32,13 @@ public partial class MainLayout : LayoutComponentBase
     private SessionSnapshot? _session;
     private bool _isLoading;
     private bool _isLoggingOut;
+    private bool _accountMenuOpen;
+    private void ToggleAccountMenu() => _accountMenuOpen = !_accountMenuOpen;
+    private void CloseAccountMenu() => _accountMenuOpen = false;
+    private void HandleAccountMenuKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") CloseAccountMenu();
+    }
     private string? _logoutError;
     private string? _loadError;
     private bool _wasOnAccessRoute;
@@ -79,8 +92,8 @@ public partial class MainLayout : LayoutComponentBase
 
                 _session = null;
                 _announceSessionChangeAfterLogin = false;
-                await ClearPushAfterSessionLossAsync();
                 NavigateToLogin();
+                await ClearPushAfterSessionLossAsync();
                 return null;
             }
 
@@ -95,8 +108,8 @@ public partial class MainLayout : LayoutComponentBase
 
                 _session = null;
                 _announceSessionChangeAfterLogin = false;
-                await ClearPushAfterSessionLossAsync();
                 NavigateToLogin();
+                await ClearPushAfterSessionLossAsync();
                 return null;
             }
 
@@ -106,11 +119,13 @@ public partial class MainLayout : LayoutComponentBase
             }
 
             _session = session;
-            await SetPushSessionAsync(session.User.Id);
+            // Push preferences are optional and may require several network requests.
+            // Do not hold the whole dashboard behind that background refresh.
+            _ = SetPushSessionAsync(session.User.Id);
             if (announceLoginTransition)
             {
                 _announceSessionChangeAfterLogin = false;
-                await PublishSessionChangeAsync("session-changed");
+                _ = PublishSessionChangeAsync("session-changed");
             }
 
             return session;
@@ -163,8 +178,9 @@ public partial class MainLayout : LayoutComponentBase
             var cleanup = await PreparePushLogoutAsync();
             pendingRevocationMarker = cleanup?.PendingRevocationMarker;
             pendingRevocationPersisted = cleanup?.PendingRevocationPersisted == true;
+            using var logoutTimeout = new CancellationTokenSource(LogoutRequestTimeout);
             using var csrfRequest = CreateRequest(HttpMethod.Get, "api/v1/auth/csrf");
-            using var csrfResponse = await Http.SendAsync(csrfRequest);
+            using var csrfResponse = await Http.SendAsync(csrfRequest, logoutTimeout.Token);
             csrfResponse.EnsureSuccessStatusCode();
             var csrf = await csrfResponse.Content.ReadFromJsonAsync<CsrfSnapshot>();
             if (string.IsNullOrWhiteSpace(csrf?.Token))
@@ -174,11 +190,11 @@ public partial class MainLayout : LayoutComponentBase
 
             using var logoutRequest = CreateRequest(HttpMethod.Post, "api/v1/auth/logout");
             logoutRequest.Headers.Add("X-CSRF-Token", csrf.Token);
-            using var logoutResponse = await Http.SendAsync(logoutRequest);
+            using var logoutResponse = await Http.SendAsync(logoutRequest, logoutTimeout.Token);
             logoutResponse.EnsureSuccessStatusCode();
             logoutConfirmed = true;
-            await JS.InvokeVoidAsync("justinaPush.confirmRemoteLogout", pendingRevocationMarker);
             await PublishSessionChangeAsync("logout");
+            await ConfirmRemoteLogoutAsync(pendingRevocationMarker);
         }
         catch (HttpRequestException)
         {
@@ -222,12 +238,29 @@ public partial class MainLayout : LayoutComponentBase
     {
         try
         {
-            return await JS.InvokeAsync<PushLogoutCleanup>("justinaPush.endSession");
+            using var timeout = new CancellationTokenSource(LogoutBrowserCleanupTimeout);
+            return await JS.InvokeAsync<PushLogoutCleanup>("justinaPush.endSession", timeout.Token);
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or OperationCanceledException)
         {
-            // The server-side logout still revokes session-bound subscriptions.
+            // The server-side logout revokes session-bound subscriptions; browser cleanup must not hold it up.
             return null;
+        }
+    }
+
+    private async Task ConfirmRemoteLogoutAsync(string? pendingRevocationMarker)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(LogoutBrowserCleanupTimeout);
+            await JS.InvokeVoidAsync(
+                "justinaPush.confirmRemoteLogout",
+                timeout.Token,
+                pendingRevocationMarker);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or OperationCanceledException)
+        {
+            // Logout was already confirmed by the API. Keep local browser cleanup best-effort.
         }
     }
 
@@ -235,9 +268,10 @@ public partial class MainLayout : LayoutComponentBase
     {
         try
         {
-            await JS.InvokeVoidAsync("justinaPush.takeOverSession");
+            using var timeout = new CancellationTokenSource(LogoutBrowserCleanupTimeout);
+            await JS.InvokeVoidAsync("justinaPush.takeOverSession", timeout.Token);
         }
-        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or OperationCanceledException)
         {
             // Keep the page fail-closed if the worker bridge is unavailable.
         }

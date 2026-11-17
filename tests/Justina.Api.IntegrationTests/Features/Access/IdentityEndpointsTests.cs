@@ -103,6 +103,27 @@ public sealed class IdentityEndpointsTests
     }
 
     [Fact]
+    public async Task Unknown_partner_email_returns_not_found_without_creating_a_user_or_delivery()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase,
+            "Set JUSTINA_TEST_POSTGRES to an isolated disposable PostgreSQL database to run partner-code request tests.");
+        await factory.MigrateAsync(cancellationToken);
+        var email = $"missing-{Guid.NewGuid():N}@example.test";
+        using var client = factory.CreateAudienceClient(PublicAudience.Partner);
+        var csrf = await GetCsrfAsync(client, cancellationToken);
+        using var response = await PostJsonAsync(client, "/api/v1/auth/partner-code/request", csrf, new { email }, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<UserManager<AppIdentityUser>>().FindByEmailAsync(email));
+        Assert.False(await db.IdentityMessageDeliveries.AnyAsync(item => item.RecipientEmail == email, cancellationToken));
+    }
+
+    [Fact]
     public async Task Mixed_case_partner_code_requests_persist_encrypted_intent_and_reissues_remain_neutral()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

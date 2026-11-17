@@ -74,6 +74,11 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(SchemaName);
+        var outlook = modelBuilder.Entity<Justina.Api.Features.CalendarConnections.OutlookConnection>();
+        outlook.ToTable("outlook_connections", SchemaName);
+        outlook.HasKey(x => x.UserId);
+        outlook.Property(x => x.UserId).ValueGeneratedNever();
+        outlook.HasOne<AdminUserEntity>().WithOne().HasForeignKey<Justina.Api.Features.CalendarConnections.OutlookConnection>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         base.OnModelCreating(modelBuilder);
         IdentityConfiguration.ConfigureModel(modelBuilder, SchemaName);
         modelBuilder.ApplyConfiguration(new AttendanceEventConfiguration());

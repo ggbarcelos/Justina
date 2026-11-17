@@ -85,10 +85,71 @@
                     <dd>@(_attendance.AssignedTo?.ToString() ?? "Não atribuído")</dd>
                 </div>
                 <div>
+                    <dt>Temperatura</dt>
+                    <dd>@TemperatureLabel(_attendance.Temperature)</dd>
+                </div>
+                <div>
+                    <dt>Origem da captação</dt>
+                    <dd>@SourceLabel(_attendance.Lead.Source)</dd>
+                </div>
+                <div>
+                    <dt>Tipo de cliente</dt>
+                    <dd>@PartyKindLabel(_attendance.Lead.PartyKind)</dd>
+                </div>
+                <div>
                     <dt>Revisão</dt>
                     <dd>@_attendance.Version</dd>
                 </div>
             </dl>
+        </section>
+
+        <section class="lead-section" aria-labelledby="attendance-follow-up-title">
+            <div class="lead-section__heading">
+                <div>
+                    <p class="lead-page__eyebrow">Acompanhamento comercial</p>
+                    <h2 id="attendance-follow-up-title">Prioridade e próxima ação</h2>
+                    <p>Use sinais de interesse, urgência e retorno para classificar. A temperatura começa sem classificação.</p>
+                </div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_followUpMessage))
+            {
+                <p class="lead-inline-state" role="status">@_followUpMessage</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(_followUpError))
+            {
+                <p class="lead-inline-error" role="alert">@_followUpError</p>
+            }
+            <form class="lead-follow-up" @onsubmit="SaveFollowUpAsync" @onsubmit:preventDefault>
+                <div class="lead-field">
+                    <label for="lead-temperature">Temperatura</label>
+                    <select id="lead-temperature" @bind="_temperature" disabled="@_isSavingFollowUp">
+                        <option value="unclassified">Não classificado</option>
+                        <option value="hot">Quente — interesse e prazo próximos</option>
+                        <option value="warm">Morno — conversa em andamento</option>
+                        <option value="cold">Frio — sem retorno ou decisão futura</option>
+                    </select>
+                </div>
+                <div class="lead-field">
+                    <label for="lead-next-action">Próxima ação</label>
+                    <select id="lead-next-action" @bind="_nextAction" disabled="@_isSavingFollowUp">
+                        <option value="none">Sem próxima ação</option>
+                        <option value="contact">Entrar em contato</option>
+                        <option value="schedule_meeting">Agendar reunião</option>
+                        <option value="request_documents">Solicitar documentos</option>
+                        <option value="follow_up">Retomar contato</option>
+                    </select>
+                </div>
+                @if (_nextAction != "none")
+                {
+                    <div class="lead-field">
+                        <label for="lead-next-action-date">Data e horário</label>
+                        <input id="lead-next-action-date" type="datetime-local" @bind="_nextActionLocal" required disabled="@_isSavingFollowUp" />
+                    </div>
+                }
+                <button class="lead-button lead-button--primary" type="submit" disabled="@_isSavingFollowUp">
+                    @(_isSavingFollowUp ? "Salvando…" : "Salvar acompanhamento")
+                </button>
+            </form>
         </section>
 
         <section class="lead-section" aria-labelledby="attendance-documents-title">
@@ -150,12 +211,12 @@
                         <li @key="item.Id">
                             <div class="lead-history__time"><time datetime="@item.OccurredAt.ToString("O")">@item.OccurredAt.ToLocalTime().ToString("g")</time></div>
                             <div class="lead-history__event">
-                                <strong>@item.Action</strong>
+                                <strong>@HistoryActionLabel(item.Action)</strong>
                                 <span>Autor <code>@item.ActorUserId</code></span>
                                 <span>Revisão @item.ResourceVersion</span>
                                 @if (item.NewState is not null)
                                 {
-                                    <span>Estado @item.NewState</span>
+                                    <span>Estado @HistoryStateLabel(item.NewState)</span>
                                 }
                             </div>
                         </li>
@@ -165,3 +226,65 @@
         </section>
     }
 </main>
+
+@code {
+    private static string TemperatureLabel(string value) => value switch
+    {
+        "hot" => "Quente",
+        "warm" => "Morno",
+        "cold" => "Frio",
+        _ => "Não classificado"
+    };
+
+    private static string SourceLabel(string value) => value switch
+    {
+        "referral" => "Indicação",
+        "whatsapp" => "WhatsApp",
+        "website" => "Site",
+        "social_media" => "Redes sociais",
+        "event" => "Evento",
+        "other" => "Outro",
+        _ => "Não informado"
+    };
+
+    private static string PartyKindLabel(string value) => value switch
+    {
+        "individual" => "Pessoa física",
+        "company" => "Pessoa jurídica",
+        _ => "Não informado"
+    };
+
+    private static string HistoryActionLabel(string value) => value switch
+    {
+        "lead.registered" => "Lead registrado",
+        "lead.follow_up.updated" => "Acompanhamento comercial atualizado",
+        "assignment.changed" => "Responsável alterado",
+        _ => value
+    };
+
+    private static string HistoryStateLabel(string value)
+    {
+        var parts = value.Split(':', 3);
+        if (parts.Length == 3 && parts[0] is "unclassified" or "cold" or "warm" or "hot")
+        {
+            var action = NextActionLabel(parts[1]);
+            if (parts[2] == "none")
+            {
+                return $"{TemperatureLabel(parts[0])} · {action}";
+            }
+
+            if (DateTimeOffset.TryParseExact(parts[2], "yyyyMMddTHHmmssZ", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal, out var dueAt))
+            {
+                return $"{TemperatureLabel(parts[0])} · {action} · {dueAt.ToLocalTime():dd/MM/yyyy HH:mm}";
+            }
+        }
+
+        return value switch
+        {
+            "awaiting_assignment" => "Aguardando responsável",
+            "assigned" => "Atribuído",
+            _ => value
+        };
+    }
+}
