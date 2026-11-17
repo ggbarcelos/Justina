@@ -254,6 +254,16 @@
         _ => "Não informado"
     };
 
+    private static string NextActionLabel(string value) => value switch
+    {
+        "none" => "Sem próxima ação",
+        "contact" => "Entrar em contato",
+        "schedule_meeting" => "Agendar reunião",
+        "request_documents" => "Solicitar documentos",
+        "follow_up" => "Retomar contato",
+        _ => value
+    };
+
     private static string HistoryActionLabel(string value) => value switch
     {
         "lead.registered" => "Lead registrado",
