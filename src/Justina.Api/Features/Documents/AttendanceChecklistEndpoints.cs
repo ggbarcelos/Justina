@@ -87,13 +87,25 @@ internal static class AttendanceChecklistEndpoints
         return Results.Ok(new { checklist.Version, checklist.SentAt, publicationState = "sent", notificationStatus = "pending" });
     }
 
-    private static async Task<IResult> ClassifyAsync(Guid attendanceId, Guid documentId, Classification input, [FromServices] JustinaDbContext db, CancellationToken ct)
+    private static async Task<IResult> ClassifyAsync(
+        Guid attendanceId, Guid documentId, Classification input, HttpContext context,
+        [FromServices] JustinaDbContext db, UserManager<AppIdentityUser> users,
+        IConfiguration configuration, TimeProvider clock, CancellationToken ct)
     {
+        var actor = Actor(context).User;
+        var classifierRole = configuration["Documents:ClassifierRole"];
+        if (string.IsNullOrWhiteSpace(classifierRole) || !await users.IsInRoleAsync(actor, classifierRole))
+        {
+            return Results.Forbid();
+        }
         if (string.IsNullOrWhiteSpace(input.Reason)) return Results.BadRequest();
         var document = await db.Documents.SingleOrDefaultAsync(d => d.Id == documentId && d.AttendanceId == attendanceId, ct);
         if (document == null || !await db.Set<AttendanceChecklistItem>().AnyAsync(i => i.Id == input.ItemId && i.AttendanceChecklistId == attendanceId, ct)) return Results.NotFound();
         if (document.Revision != input.ExpectedVersion) return Results.Conflict();
+        var previousState = document.State;
         document.Classify(input.ItemId);
+        db.AttendanceEvents.Add(new AttendanceEvent(attendanceId, actor.AdminUserId, "document.classify",
+            "document", document.Id, document.Revision, clock.GetUtcNow(), previousState, document.State));
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { documentId, document.ItemId, document.State, version = document.Revision });
     }

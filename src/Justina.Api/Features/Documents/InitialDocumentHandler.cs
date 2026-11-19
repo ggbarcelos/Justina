@@ -288,6 +288,9 @@ public sealed class InitialDocumentHandler(
             return Results.NotFound();
         }
 
+        var showChecklist = actor.Audience == PublicAudience.Internal ||
+            await dbContext.AttendanceChecklists.AnyAsync(
+                item => item.AttendanceId == attendanceId && item.SentAt != null, cancellationToken);
         var documents = await dbContext.Documents.AsNoTracking()
             .Where(item => item.AttendanceId == attendanceId)
             .OrderBy(item => item.UploadedAt)
@@ -295,6 +298,11 @@ public sealed class InitialDocumentHandler(
             .Select(item => ToResponse(item))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
+        if (!showChecklist)
+        {
+            documents = documents.Select(document => document with { ItemId = null, State = DocumentEntity.ReceivedState }).ToArray();
+        }
+
         return Results.Ok(documents);
     }
 
