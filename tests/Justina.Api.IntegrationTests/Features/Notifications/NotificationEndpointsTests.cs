@@ -185,7 +185,16 @@ public sealed class NotificationEndpointsTests
 
             using var initial = await client.GetAsync("/api/v1/notifications/preferences", cancellationToken);
             Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
-            Assert.Empty(await initial.Content.ReadFromJsonAsync<NotificationPreferenceResponse[]>(cancellationToken) ?? []);
+            var initialPreferences = await initial.Content.ReadFromJsonAsync<NotificationPreferenceResponse[]>(cancellationToken) ?? [];
+            Assert.Equal(
+                new[] { "lead.registered", "meeting.forwarded", "meeting.requested", "meeting.scheduled" },
+                initialPreferences.Select(item => item.EventType));
+            Assert.All(initialPreferences, item =>
+            {
+                Assert.Equal("push", item.Channel);
+                Assert.False(item.IsEnabled);
+                Assert.Null(item.Version);
+            });
 
             var concurrentCsrf = preferenceToken(await client.GetFromJsonAsync<CsrfTokenResponse>("/api/v1/auth/csrf", cancellationToken));
             var concurrentRequests = Enumerable.Range(0, 2).Select(_ =>
@@ -210,7 +219,8 @@ public sealed class NotificationEndpointsTests
 
             using var afterRace = await client.GetAsync("/api/v1/notifications/preferences", cancellationToken);
             var preferences = await afterRace.Content.ReadFromJsonAsync<NotificationPreferenceResponse[]>(cancellationToken);
-            var preference = Assert.Single(preferences!);
+            var preference = Assert.Single(preferences!, item =>
+                item.EventType == "attendance.assigned" && item.Channel == "push");
             Assert.NotNull(preference);
             Assert.True(preference.IsEnabled);
             Assert.Equal(1, preference.Version);
