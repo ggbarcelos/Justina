@@ -11,10 +11,15 @@ public sealed class LeadWorkflowRulesTests
     {
         var attendance = NewAttendance();
         Assert.Throws<InvalidOperationException>(() => attendance.ScheduleMeeting(Now.AddDays(1), "UTC", null, Now));
-        attendance.RequestMeeting(Now);
+        var requesterContactId = Guid.NewGuid();
+        attendance.RequestMeeting(Now, requesterContactId, " Partner contact ", " partner@example.test ");
         Assert.Equal(MeetingRequestStates.Requested, attendance.MeetingRequestStatus);
+        Assert.Equal(requesterContactId, attendance.MeetingRequesterContactId);
+        Assert.Equal("Partner contact", attendance.MeetingRequesterName);
+        Assert.Equal("partner@example.test", attendance.MeetingRequesterEmail);
         Assert.Equal(2, attendance.Revision);
-        Assert.Throws<InvalidOperationException>(() => attendance.RequestMeeting(Now));
+        Assert.Throws<InvalidOperationException>(() => attendance.RequestMeeting(
+            Now, requesterContactId, "Partner contact", "partner@example.test"));
         Assert.Throws<InvalidOperationException>(() => attendance.DeleteByPartner(Now));
         Assert.Throws<InvalidOperationException>(() => attendance.RecordLeadUpdate(Now));
 
@@ -34,7 +39,8 @@ public sealed class LeadWorkflowRulesTests
         Assert.True(attendance.IsDeleted);
         Assert.Equal(2, attendance.Revision);
         Assert.Throws<InvalidOperationException>(() => attendance.RecordLeadUpdate(Now));
-        Assert.Throws<InvalidOperationException>(() => attendance.RequestMeeting(Now));
+        Assert.Throws<InvalidOperationException>(() => attendance.RequestMeeting(
+            Now, Guid.NewGuid(), "Partner contact", "partner@example.test"));
         Assert.Throws<InvalidOperationException>(() => attendance.DeleteByPartner(Now));
     }
 
