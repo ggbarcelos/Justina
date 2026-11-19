@@ -29,7 +29,7 @@ public sealed class PublishedPwaSmokeTests
         var html = await shell.TextAsync();
         Assert.Contains("<html", html, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("manifest.webmanifest", html, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("serviceWorker.register", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Matches(@"navigator\.serviceWorker\s*\.\s*register\s*\(", html);
 
         var manifest = await context.APIRequest.GetAsync(new Uri(baseUrl, "manifest.webmanifest").AbsoluteUri);
         Assert.Equal(200, manifest.Status);
