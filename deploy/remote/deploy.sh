@@ -93,7 +93,7 @@ probe_origin() {
             echo "The private-test gateway did not deny unauthenticated access to $host." >&2
             return 1
         fi
-        curl_args+=(--config <(printf 'user = "%s"\n' "$probe_credentials"))
+        curl_args+=(--user "$probe_credentials")
     fi
     curl "${curl_args[@]}" --output /dev/null "https://$host:$port/service-worker.js" &&
         curl "${curl_args[@]}" "https://$host:$port/api/v1/auth/csrf" |
