@@ -187,7 +187,7 @@ internal sealed class TrustedProxySettings(
     private static Uri ParseOrigin(string? value, string name) =>
         TryParseOrigin(value, out var origin)
             ? origin
-            : throw new InvalidOperationException($"TrustedProxy:{name} must be an absolute HTTPS origin with a DNS host and no path, credentials, query or fragment.");
+            : throw new InvalidOperationException($"TrustedProxy:{name} must be an absolute HTTPS origin with a DNS host or IPv4 address and no path, credentials, query or fragment.");
 
     private static bool TryParseOrigin(string? value, out Uri origin)
     {
@@ -195,7 +195,7 @@ internal sealed class TrustedProxySettings(
         if (string.IsNullOrWhiteSpace(value) || value != value.Trim()
             || value.Contains('\\') || value.Contains(',')
             || !Uri.TryCreate(value, UriKind.Absolute, out var parsed)
-            || parsed.Scheme != Uri.UriSchemeHttps || parsed.HostNameType != UriHostNameType.Dns
+            || parsed.Scheme != Uri.UriSchemeHttps || parsed.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4)
             || parsed.Host.Contains('*') || parsed.UserInfo.Length != 0
             || parsed.Query.Length != 0 || parsed.Fragment.Length != 0
             || parsed.AbsolutePath != "/")
