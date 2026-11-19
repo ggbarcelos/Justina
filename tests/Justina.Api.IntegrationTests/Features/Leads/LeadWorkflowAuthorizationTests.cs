@@ -50,6 +50,8 @@ public sealed class LeadWorkflowAuthorizationTests
         await using var owner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         await using var other = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var administrator = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        var commercial = await factory.CreateUserAsync(emailConfirmed: true, ct, administrator: false);
+        await LeadFlowTestSupport.AssignRoleAsync(factory, commercial.Id, "commercial", ct);
         using var internalClient = factory.CreateInternalClient();
         var internalCsrf = await AccessEndpointTestSupport.LoginInternalAsync(internalClient, administrator, ct);
         Guid? attendanceId = null;
@@ -97,13 +99,16 @@ public sealed class LeadWorkflowAuthorizationTests
             Assert.DoesNotContain(partnerBody.RootElement.GetProperty("history").EnumerateArray(), item => item.GetProperty("action").GetString() == "lead.follow_up.updated");
 
             using var foreignRequest = await AccessEndpointTestSupport.SendJsonAsync(other.Client, HttpMethod.Post,
-                $"/api/v1/attendances/{attendanceId:D}/meeting-request", other.CsrfToken, new { }, ct);
+                $"/api/v1/attendances/{attendanceId:D}/meeting-request", other.CsrfToken,
+                new { expectedVersion = 3, timeZoneId = "UTC", suggestions = new[] { new { at = DateTimeOffset.UtcNow.AddDays(2) } } }, ct);
             Assert.Equal(HttpStatusCode.NotFound, foreignRequest.StatusCode);
             using var requested = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post,
-                $"/api/v1/attendances/{attendanceId:D}/meeting-request", owner.CsrfToken, new { }, ct);
+                $"/api/v1/attendances/{attendanceId:D}/meeting-request", owner.CsrfToken,
+                new { expectedVersion = 3, timeZoneId = "UTC", suggestions = new[] { new { at = DateTimeOffset.UtcNow.AddDays(2) } } }, ct);
             Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
             using var repeat = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post,
-                $"/api/v1/attendances/{attendanceId:D}/meeting-request", owner.CsrfToken, new { }, ct);
+                $"/api/v1/attendances/{attendanceId:D}/meeting-request", owner.CsrfToken,
+                new { expectedVersion = 3, timeZoneId = "UTC", suggestions = new[] { new { at = DateTimeOffset.UtcNow.AddDays(3) } } }, ct);
             Assert.Equal(HttpStatusCode.Conflict, repeat.StatusCode);
             using var locked = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Put, path, owner.CsrfToken,
                 new { name = "Não deve salvar", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", expectedVersion = 4 }, ct);
@@ -119,28 +124,37 @@ public sealed class LeadWorkflowAuthorizationTests
             Assert.Contains(alertsBody.RootElement.EnumerateArray(), item => item.GetProperty("attendanceId").GetGuid() == attendanceId);
 
             var forwardPath = $"/api/v1/attendances/{attendanceId:D}/meeting-request/forward";
-            using var foreignForward = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Put, forwardPath, owner.CsrfToken, new { expectedVersion = 4 }, ct);
+            using var foreignForward = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Put, forwardPath, owner.CsrfToken,
+                new { participantUserId = commercial.AdminUserId, expectedVersion = 4 }, ct);
             Assert.NotEqual(HttpStatusCode.OK, foreignForward.StatusCode);
-            using var staleForward = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, forwardPath, internalCsrf, new { expectedVersion = 3 }, ct);
+            using var staleForward = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, forwardPath, internalCsrf,
+                new { participantUserId = commercial.AdminUserId, expectedVersion = 3 }, ct);
             Assert.Equal(HttpStatusCode.Conflict, staleForward.StatusCode);
+            Guid meetingOptionId;
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                meetingOptionId = await db.MeetingRequestOptions.AsNoTracking()
+                    .Where(option => option.AttendanceId == attendanceId)
+                    .Select(option => option.Id)
+                    .SingleAsync(ct);
+            }
             using var prematureSchedule = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", internalCsrf,
-                new { expectedVersion = 4, scheduledAt = DateTimeOffset.UtcNow.AddDays(1), timeZoneId = "UTC", meetingUrl = "https://example.test/meeting" }, ct);
+                new { expectedVersion = 4, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
             Assert.Equal(HttpStatusCode.Conflict, prematureSchedule.StatusCode);
-            using var forwarded = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, forwardPath, internalCsrf, new { expectedVersion = 4 }, ct);
+            using var forwarded = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, forwardPath, internalCsrf,
+                new { participantUserId = commercial.AdminUserId, expectedVersion = 4 }, ct);
             Assert.Equal(HttpStatusCode.OK, forwarded.StatusCode);
             var schedulePath = $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule";
             using var invalidSchedule = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, scheduledAt = DateTimeOffset.UtcNow.AddDays(1), timeZoneId = "invalid-zone", meetingUrl = "https://example.test/meeting" }, ct);
+                new { expectedVersion = 5, selectedOptionId = Guid.Empty, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
             Assert.Equal(HttpStatusCode.BadRequest, invalidSchedule.StatusCode);
             using var insecureLink = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, scheduledAt = DateTimeOffset.UtcNow.AddDays(1), timeZoneId = "UTC", meetingUrl = "http://example.test/meeting" }, ct);
+                new { expectedVersion = 5, selectedOptionId = meetingOptionId, meetingUrl = "http://example.test/meeting", confirmedExternally = true }, ct);
             Assert.Equal(HttpStatusCode.BadRequest, insecureLink.StatusCode);
-            using var pastSchedule = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, scheduledAt = DateTimeOffset.UtcNow.AddDays(-1), timeZoneId = "UTC", meetingUrl = "https://example.test/meeting" }, ct);
-            Assert.Equal(HttpStatusCode.BadRequest, pastSchedule.StatusCode);
             using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, scheduledAt = DateTimeOffset.UtcNow.AddDays(1), timeZoneId = "UTC", meetingUrl = "https://example.test/meeting" }, ct);
+                new { expectedVersion = 5, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
             using var scheduledDetail = await owner.Client.GetAsync($"/api/v1/attendances/{attendanceId:D}", ct);
             using var scheduledBody = JsonDocument.Parse(await scheduledDetail.Content.ReadAsStringAsync(ct));
@@ -153,6 +167,7 @@ public sealed class LeadWorkflowAuthorizationTests
         finally
         {
             if (attendanceId is { } id) await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, ct);
+            await factory.DeleteUserAsync(commercial.Id, ct);
             await factory.DeleteUserAsync(administrator.Id, ct);
         }
     }
@@ -435,6 +450,7 @@ public sealed class LeadWorkflowAuthorizationTests
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var owner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var recipient = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        await LeadFlowTestSupport.AssignRoleAsync(factory, recipient.Id, "commercial", ct);
         using var internalClient = factory.CreateInternalClient();
         var internalCsrf = await AccessEndpointTestSupport.LoginInternalAsync(internalClient, recipient, ct);
         Guid? attendanceId = null;
@@ -465,17 +481,29 @@ public sealed class LeadWorkflowAuthorizationTests
             }
 
             using var requested = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post,
-                $"/api/v1/attendances/{attendanceId:D}/meeting-request", owner.CsrfToken, new { }, ct);
+                $"/api/v1/attendances/{attendanceId:D}/meeting-request", owner.CsrfToken,
+                new { expectedVersion = 2, timeZoneId = "UTC", suggestions = new[] { new { at = DateTimeOffset.UtcNow.AddDays(2) } } }, ct);
             Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
             using var repeated = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post,
-                $"/api/v1/attendances/{attendanceId:D}/meeting-request", owner.CsrfToken, new { }, ct);
+                $"/api/v1/attendances/{attendanceId:D}/meeting-request", owner.CsrfToken,
+                new { expectedVersion = 2, timeZoneId = "UTC", suggestions = new[] { new { at = DateTimeOffset.UtcNow.AddDays(3) } } }, ct);
             Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
             using var forwarded = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put,
-                $"/api/v1/attendances/{attendanceId:D}/meeting-request/forward", internalCsrf, new { expectedVersion = 3 }, ct);
+                $"/api/v1/attendances/{attendanceId:D}/meeting-request/forward", internalCsrf,
+                new { participantUserId = recipient.AdminUserId, expectedVersion = 3 }, ct);
             Assert.Equal(HttpStatusCode.OK, forwarded.StatusCode);
+            Guid meetingOptionId;
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                meetingOptionId = await db.MeetingRequestOptions.AsNoTracking()
+                    .Where(option => option.AttendanceId == attendanceId)
+                    .Select(option => option.Id)
+                    .SingleAsync(ct);
+            }
             using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", internalCsrf,
-                new { expectedVersion = 4, scheduledAt = DateTimeOffset.UtcNow.AddDays(1), timeZoneId = "UTC", meetingUrl = "https://example.test/meeting" }, ct);
+                new { expectedVersion = 4, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
 
             await using var verifyScope = factory.Services.CreateAsyncScope();

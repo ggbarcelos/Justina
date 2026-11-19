@@ -2,9 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Channels;
+using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.IntegrationTests.Features.Access;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Justina.Api.IntegrationTests.Features.Leads;
 
@@ -19,6 +22,7 @@ public sealed class LeadCrmSignalRTests
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var admin = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        await LeadFlowTestSupport.AssignRoleAsync(factory, admin.Id, "commercial", ct);
         using var client = factory.CreateInternalClient();
         Guid? attendanceId = null;
         try
@@ -31,21 +35,11 @@ public sealed class LeadCrmSignalRTests
             using var loginBody = JsonDocument.Parse(await login.Content.ReadAsStringAsync(ct));
             var loginCsrf = loginBody.RootElement.GetProperty("csrfToken").GetString()!;
             var dashboardUri = new Uri("https://dashboard.justina.test/api/v1/hubs/lead-crm");
-            var cookies = new CookieContainer();
-            cookies.Add(new Uri("https://dashboard.justina.test"), new Cookie(
-                "__Host-Justina.Dashboard",
-                cookie["__Host-Justina.Dashboard=".Length..])
-            {
-                Path = "/",
-                Secure = true,
-                HttpOnly = true
-            });
-
             await using var connection = new HubConnectionBuilder().WithUrl(dashboardUri, options =>
             {
                 options.Transports = HttpTransportType.LongPolling;
                 options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
-                options.Cookies = cookies;
+                options.Headers["Cookie"] = cookie;
                 options.Headers["X-Forwarded-For"] = "127.0.0.1";
                 options.Headers["X-Forwarded-Proto"] = "https";
                 options.Headers["X-Forwarded-Host"] = "dashboard.justina.test";
@@ -71,16 +65,27 @@ public sealed class LeadCrmSignalRTests
             }
             await ExpectRefreshAsync();
             using var requested = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post,
-                $"/api/v1/attendances/{attendanceId:D}/meeting-request", partner.CsrfToken, new { }, ct);
+                $"/api/v1/attendances/{attendanceId:D}/meeting-request", partner.CsrfToken,
+                new { expectedVersion = 1, timeZoneId = "UTC", suggestions = new[] { new { at = DateTimeOffset.UtcNow.AddDays(2) } } }, ct);
             Assert.Equal(HttpStatusCode.OK, requested.StatusCode);
             await ExpectRefreshAsync();
             using var forwarded = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put,
-                $"/api/v1/attendances/{attendanceId:D}/meeting-request/forward", loginCsrf, new { expectedVersion = 2 }, ct);
+                $"/api/v1/attendances/{attendanceId:D}/meeting-request/forward", loginCsrf,
+                new { participantUserId = admin.AdminUserId, expectedVersion = 2 }, ct);
             Assert.Equal(HttpStatusCode.OK, forwarded.StatusCode);
             await ExpectRefreshAsync();
+            Guid meetingOptionId;
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                meetingOptionId = await db.MeetingRequestOptions.AsNoTracking()
+                    .Where(option => option.AttendanceId == attendanceId)
+                    .Select(option => option.Id)
+                    .SingleAsync(ct);
+            }
             using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", loginCsrf,
-                new { expectedVersion = 3, scheduledAt = DateTimeOffset.UtcNow.AddDays(1), timeZoneId = "UTC", meetingUrl = "https://example.test/meeting" }, ct);
+                new { expectedVersion = 3, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
             await ExpectRefreshAsync();
 
