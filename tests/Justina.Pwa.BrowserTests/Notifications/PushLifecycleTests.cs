@@ -17,9 +17,9 @@ public sealed class PushLifecycleTests
         string baseUrlSetting, string bridgeName, string audience)
     {
         var (page, context, browser, playwright) = await OpenLoginAsync(baseUrlSetting, bridgeName);
-        await using (context)
-        await using (browser)
         using (playwright)
+        await using (browser)
+        await using (context)
         {
             await StubApiAsync(page, audience);
             await page.EvaluateAsync("""
@@ -51,9 +51,9 @@ public sealed class PushLifecycleTests
         string baseUrlSetting, string bridgeName, string audience)
     {
         var (page, context, browser, playwright) = await OpenLoginAsync(baseUrlSetting, bridgeName);
-        await using (context)
-        await using (browser)
         using (playwright)
+        await using (browser)
+        await using (context)
         {
             var putBodies = new List<string>();
             var apiPaths = new List<string>();
@@ -136,9 +136,9 @@ public sealed class PushLifecycleTests
         string baseUrlSetting, string bridgeName, string audience)
     {
         var (page, context, browser, playwright) = await OpenLoginAsync(baseUrlSetting, bridgeName);
-        await using (context)
-        await using (browser)
         using (playwright)
+        await using (browser)
+        await using (context)
         {
             var deleteCalls = 0;
             await StubApiAsync(page, audience, request =>

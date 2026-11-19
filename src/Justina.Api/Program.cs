@@ -1,3 +1,5 @@
+using Justina.Api.Infrastructure.Microsoft365;
+using Justina.Api.Features.Scheduling;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Persistence;
@@ -59,6 +61,9 @@ if (!migrationMode)
     builder.Services.AddScoped<GetOfflineSummariesHandler>();
 }
 
+builder.Services.AddHttpClient<IGraphAccessTokenProvider, SchedulingTokenProvider>();
+builder.Services.AddHttpClient<IGraphCalendarAdapter, GraphCalendarAdapter>();
+
 var app = builder.Build();
 
 if (migrationMode)
@@ -96,6 +101,7 @@ app.MapAccessEndpoints();
 app.MapOutlookConnections();
 app.MapLeadEndpoints();
 app.MapDocumentEndpoints();
+app.MapSchedulingEndpoints();
 app.MapMeetingOccurrenceEndpoints();
 app.MapMinutesEndpoints();
 app.MapPreContractEndpoints();

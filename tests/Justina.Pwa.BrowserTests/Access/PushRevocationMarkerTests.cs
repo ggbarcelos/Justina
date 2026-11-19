@@ -12,9 +12,9 @@ public sealed class PushRevocationMarkerTests
         string bridgeName)
     {
         var (page, context, browser, playwright) = await OpenConfiguredLoginAsync(baseUrlSetting, bridgeName);
-        await using (context)
-        await using (browser)
         using (playwright)
+        await using (browser)
+        await using (context)
         {
             var logoutStatus = 503;
             await page.RouteAsync("**/api/v1/**", async route =>
@@ -61,9 +61,9 @@ public sealed class PushRevocationMarkerTests
         string bridgeName)
     {
         var (page, context, browser, playwright) = await OpenConfiguredLoginAsync(baseUrlSetting, bridgeName);
-        await using (context)
-        await using (browser)
         using (playwright)
+        await using (browser)
+        await using (context)
         {
             var logoutStatus = 503;
             await page.RouteAsync("**/api/v1/**", async route =>

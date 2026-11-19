@@ -49,6 +49,8 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
     public DbSet<AttendanceEntity> Attendances => Set<AttendanceEntity>();
     public DbSet<AssignmentPolicyEntity> AssignmentPolicies => Set<AssignmentPolicyEntity>();
     public DbSet<AssignmentEventEntity> AssignmentEvents => Set<AssignmentEventEntity>();
+    public DbSet<AttendanceChecklist> AttendanceChecklists => Set<AttendanceChecklist>();
+    public DbSet<ChecklistTemplate> ChecklistTemplates => Set<ChecklistTemplate>();
     public DbSet<DocumentEntity> Documents => Set<DocumentEntity>();
     public DbSet<DocumentObjectCleanupEntity> DocumentObjectCleanupIntents => Set<DocumentObjectCleanupEntity>();
     public DbSet<MeetingEntity> Meetings => Set<MeetingEntity>();

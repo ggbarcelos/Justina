@@ -1574,6 +1574,13 @@ internal static class LeadFlowTestSupport
             .Where(item => item.Id == attendanceId)
             .Select(item => (Guid?)item.LeadId)
             .SingleOrDefaultAsync(cancellationToken);
+        var meetings = dbContext.Meetings.Where(m => m.AttendanceId == attendanceId).Select(m => m.Id);
+        var revisions = dbContext.MeetingRevisions.Where(r => meetings.Contains(r.MeetingId)).Select(r => r.Id);
+        await dbContext.MeetingReservations.Where(r => meetings.Contains(r.MeetingId)).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.SchedulingOperations.Where(o => o.AttendanceId == attendanceId).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.MeetingParticipants.Where(p => revisions.Contains(p.MeetingRevisionId)).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.MeetingRevisions.Where(r => meetings.Contains(r.MeetingId)).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.Meetings.Where(m => m.AttendanceId == attendanceId).ExecuteDeleteAsync(cancellationToken);
         var pending = dbContext.Model.GetEntityTypes()
             .Where(type => type.ClrType.Name is "DocumentEntity" or "LeadEntity" or "AttendanceEntity")
             .ToList();

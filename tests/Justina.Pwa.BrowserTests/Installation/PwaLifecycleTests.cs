@@ -101,7 +101,7 @@ public sealed class PwaLifecycleTests
             .Select(url => url.GetString()!)
             .ToArray();
 
-        Assert.Contains(cacheNames, name => name.StartsWith("offline-cache-", StringComparison.Ordinal));
+        Assert.Contains(cacheNames, name => name.StartsWith(ShellCachePrefix(baseUrlSetting), StringComparison.Ordinal));
         Assert.Contains(new Uri(baseUrl, "index.html").AbsoluteUri, cachedUrls);
         Assert.All(cachedUrls, url =>
         {
@@ -170,7 +170,7 @@ public sealed class PwaLifecycleTests
             async () => {
                 const registration = await navigator.serviceWorker.ready;
                 const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'))
+                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                     .sort();
                 const shellResponse = cacheNames.length === 0
                     ? null
@@ -212,7 +212,7 @@ public sealed class PwaLifecycleTests
                 }
 
                 const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'))
+                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                     .sort();
                 const shellResponse = cacheNames.length === 0
                     ? null
@@ -304,7 +304,7 @@ public sealed class PwaLifecycleTests
 
         var originalCacheNames = await page.EvaluateAsync<string[]>("""
             async () => (await caches.keys())
-                .filter(name => name.startsWith('offline-cache-'))
+                .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                 .sort()
             """);
         Assert.NotEmpty(originalCacheNames);
@@ -327,12 +327,12 @@ public sealed class PwaLifecycleTests
             updatedManifestVersion,
             await updatedManifestServed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.NotNull(updatedManifestVersion);
-        var newCacheName = $"offline-cache-{updatedManifestVersion}";
+        var newCacheName = $"{ShellCachePrefix(baseUrlSetting)}{updatedManifestVersion}";
         var waitingSnapshotJson = await page.EvaluateAsync<string>("""
             async () => {
                 const registration = await navigator.serviceWorker.ready;
                 const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'))
+                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                     .sort();
                 return JSON.stringify({
                     activeState: registration.active?.state ?? null,
@@ -374,7 +374,7 @@ public sealed class PwaLifecycleTests
         await page.WaitForFunctionAsync("""
             async ({ newCacheName, oldCacheNames, shellUrl }) => {
                 const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'));
+                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')));
                 if (!cacheNames.includes(newCacheName)
                     || oldCacheNames.some(name => cacheNames.includes(name))) {
                     return false;
@@ -400,7 +400,7 @@ public sealed class PwaLifecycleTests
             async () => {
                 const registration = await navigator.serviceWorker.ready;
                 const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'))
+                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                     .sort();
                 const shell = await (await caches.open(cacheNames[0]))
                     .match(new URL('index.html', location.href).href);
@@ -477,4 +477,10 @@ public sealed class PwaLifecycleTests
         Assert.False(string.IsNullOrWhiteSpace(value), $"The test runner must set {name}.");
         return value!;
     }
+    private static string ShellCachePrefix(string baseUrlSetting) => baseUrlSetting switch
+    {
+        "JUSTINA_TEST_DASHBOARD_URL" => "justina-dashboard-shell-",
+        "JUSTINA_TEST_PARTNER_URL" => "offline-cache-partner-",
+        _ => throw new ArgumentOutOfRangeException(nameof(baseUrlSetting))
+    };
 }

@@ -125,9 +125,14 @@ public sealed class InitialDocumentHandler(
             return InvalidField("file", "Upload a valid multipart PDF file.");
         }
 
+        Guid? checklistItemId = null;
         if (!string.IsNullOrWhiteSpace(form["itemId"]))
         {
-            return InvalidField("itemId", "Initial documents are not linked to a checklist item.");
+            if (!Guid.TryParse(form["itemId"], out var id)) return InvalidField("itemId", "Invalid checklist item.");
+            if (!await dbContext.Set<AttendanceChecklistItem>().AnyAsync(item => item.Id == id &&
+                item.AttendanceChecklistId == attendanceId && (actor.Audience == PublicAudience.Internal ||
+                item.AttendanceChecklist.SentAt != null), cancellationToken)) return Results.NotFound();
+            checklistItemId = id;
         }
 
         var file = form.Files.GetFile("file");
@@ -163,6 +168,9 @@ public sealed class InitialDocumentHandler(
             "application/pdf",
             file.Length,
             checksum);
+        if (checklistItemId.HasValue)
+            requestFingerprint = DocumentEntity.HashIdempotencyKey($"{requestFingerprint}:{checklistItemId:N}");
+
 
         var existing = await dbContext.Documents.AsNoTracking()
             .SingleOrDefaultAsync(item => item.UploadedByUserId == actor.AdminUserId
@@ -228,7 +236,7 @@ public sealed class InitialDocumentHandler(
         var document = new DocumentEntity(
             documentId,
             attendanceId,
-            itemId: null,
+            itemId: checklistItemId,
             actor.AdminUserId,
             uploadedAt,
             bucketName,

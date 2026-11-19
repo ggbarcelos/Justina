@@ -247,6 +247,8 @@ internal class JustinaWebApplicationFactory : WebApplicationFactory<Program>
         {
             var values = new Dictionary<string, string?>
             {
+                ["Scheduling:TenantId"] = "integration-tenant",
+                ["Scheduling:OrganizerMailbox"] = "organizer@example.test",
                 ["TrustedProxy:DashboardOrigin"] = "https://dashboard.justina.test",
                 ["TrustedProxy:PartnerOrigin"] = "https://partner.justina.test",
                 ["TrustedProxy:KnownProxies:0"] = "127.0.0.1",
