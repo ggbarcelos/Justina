@@ -85,6 +85,24 @@
                     <dd>@(_attendance.AssignedTo?.ToString() ?? "Não atribuído")</dd>
                 </div>
                 <div>
+                    <dt>Solicitação de reunião</dt>
+                    <dd>@MeetingRequestLabel(_attendance.MeetingRequestStatus)</dd>
+                </div>
+                @if (_attendance.MeetingScheduledAt is DateTimeOffset scheduledAt)
+                {
+                    <div>
+                        <dt>Reunião agendada</dt>
+                        <dd>@scheduledAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</dd>
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(_attendance.MeetingUrl))
+                {
+                    <div>
+                        <dt>Link da reunião</dt>
+                        <dd><a href="@_attendance.MeetingUrl" target="_blank" rel="noopener noreferrer">Abrir reunião</a></dd>
+                    </div>
+                }
+                <div>
                     <dt>Temperatura</dt>
                     <dd>@TemperatureLabel(_attendance.Temperature)</dd>
                 </div>
@@ -96,6 +114,20 @@
                     <dt>Tipo de cliente</dt>
                     <dd>@PartyKindLabel(_attendance.Lead.PartyKind)</dd>
                 </div>
+                @if (!string.IsNullOrWhiteSpace(_attendance.Lead.LegalName))
+                {
+                    <div>
+                        <dt>Razão social</dt>
+                        <dd>@_attendance.Lead.LegalName</dd>
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(_attendance.Lead.TaxIdentifier))
+                {
+                    <div>
+                        <dt>@(_attendance.Lead.PartyKind == "individual" ? "CPF" : "CNPJ")</dt>
+                        <dd>@_attendance.Lead.TaxIdentifier</dd>
+                    </div>
+                }
                 <div>
                     <dt>Revisão</dt>
                     <dd>@_attendance.Version</dd>
@@ -262,6 +294,15 @@
         "request_documents" => "Solicitar documentos",
         "follow_up" => "Retomar contato",
         _ => value
+    };
+
+    private static string MeetingRequestLabel(string value) => value switch
+    {
+        "needs_options" => "Aguardando novas opções do parceiro",
+        "requested" => "Aguardando encaminhamento",
+        "forwarded" => "Em contato para agendamento",
+        "scheduled" => "Agendada",
+        _ => "Sem solicitação"
     };
 
     private static string HistoryActionLabel(string value) => value switch

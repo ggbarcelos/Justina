@@ -1,6 +1,6 @@
 @page "/administration/templates"
 
-<PageTitle>Template maintenance · Justina</PageTitle>
+<PageTitle>Administração de modelos · Justina</PageTitle>
 <HeadContent>
     <link href="Justina.Dashboard.Client.styles.css" rel="stylesheet" />
 </HeadContent>
@@ -8,23 +8,23 @@
 <main class="template-page">
     <header class="template-page__header">
         <div>
-            <p class="template-page__eyebrow">Administration</p>
-            <h1>Template library</h1>
-            <p>Keep approved content immutable. Create a new draft when the content or applicability changes.</p>
+            <p class="template-page__eyebrow">Administração</p>
+            <h1>Biblioteca de modelos</h1>
+            <p>O conteúdo aprovado não pode ser alterado. Crie um novo rascunho quando o conteúdo ou a aplicabilidade mudar.</p>
         </div>
         <span class="template-page__mark" aria-hidden="true">§</span>
     </header>
 
     @if (_isLoading)
     {
-        <p class="template-state template-state--loading" role="status" aria-live="polite">Loading templates…</p>
+        <p class="template-state template-state--loading" role="status" aria-live="polite">Carregando modelos…</p>
     }
     else if (_loadFailed)
     {
         <section class="template-state template-state--error" role="alert" aria-live="assertive">
-            <h2>Templates could not be loaded</h2>
+            <h2>Não foi possível carregar os modelos</h2>
             <p>@_error</p>
-            <button class="template-button template-button--secondary" type="button" @onclick="() => LoadTemplatesAsync()">Try again</button>
+            <button class="template-button template-button--secondary" type="button" @onclick="() => LoadTemplatesAsync()">Tentar novamente</button>
         </section>
     }
     else
@@ -32,12 +32,12 @@
         @if (!string.IsNullOrWhiteSpace(_error))
         {
             <section class="template-state @(_isConflict ? "template-state--conflict" : "template-state--error")" role="alert" aria-live="assertive">
-                <h2>@(_isConflict ? "Template changed" : "Could not complete the request")</h2>
+                <h2>@(_isConflict ? "Modelo alterado" : "Não foi possível concluir a solicitação")</h2>
                 <p>@_error</p>
                 @if (_isConflict)
                 {
                     <div class="template-state__actions">
-                        <button class="template-button template-button--secondary" type="button" @onclick="ReloadAfterConflictAsync">Reload template details</button>
+                        <button class="template-button template-button--secondary" type="button" @onclick="ReloadAfterConflictAsync">Recarregar detalhes do modelo</button>
                     </div>
                 }
             </section>
@@ -45,7 +45,7 @@
         @if (_validationErrors.Count > 0)
         {
             <div class="template-state template-state--error" role="alert">
-                <p>Review the template fields:</p>
+                <p>Revise os campos do modelo:</p>
                 <ul>
                     @for (var validationIndex = 0; validationIndex < _validationErrors.Count; validationIndex++)
                     {
@@ -64,51 +64,51 @@
         @if (HasVersionDraftContextMismatch)
         {
             <section class="template-state template-state--conflict template-draft-context" role="status" aria-live="polite">
-                <h2>Unsubmitted draft belongs to another template</h2>
-                <p>The draft fields are preserved for <strong>@VersionDraftOwnerDescription</strong>. Return to that template to continue, or discard the draft before starting one here.</p>
+                <h2>O rascunho não salvo pertence a outro modelo</h2>
+                <p>Os campos do rascunho estão preservados para <strong>@VersionDraftOwnerDescription</strong>. Volte a esse modelo para continuar ou descarte o rascunho antes de começar outro aqui.</p>
                 <div class="template-state__actions template-draft-context__actions">
-                    <button class="template-button template-button--secondary" type="button" @onclick="ReturnToVersionDraftOwner">Return to draft template</button>
-                    <button class="template-button template-button--danger" type="button" disabled="@_creatingVersion" @onclick="DiscardVersionDraft">Discard unfinished draft</button>
+                    <button class="template-button template-button--secondary" type="button" @onclick="ReturnToVersionDraftOwner">Voltar ao modelo do rascunho</button>
+                    <button class="template-button template-button--danger" type="button" disabled="@_creatingVersion" @onclick="DiscardVersionDraft">Descartar rascunho não concluído</button>
                 </div>
             </section>
         }
 
-        <nav class="template-kind-nav" aria-label="Template type">
-            <button type="button" class="@(IsContractKind ? "is-selected" : null)" aria-pressed="@IsContractKind" disabled="@IsTemplateSelectionLocked" @onclick="SelectContractKindAsync">Contract templates</button>
-            <button type="button" class="@(!IsContractKind ? "is-selected" : null)" aria-pressed="@(!IsContractKind)" disabled="@IsTemplateSelectionLocked" @onclick="SelectOpinionKindAsync">Opinion templates</button>
+        <nav class="template-kind-nav" aria-label="Tipo de modelo">
+            <button type="button" class="@(IsContractKind ? "is-selected" : null)" aria-pressed="@IsContractKind" disabled="@IsTemplateSelectionLocked" @onclick="SelectContractKindAsync">Modelos de contrato</button>
+            <button type="button" class="@(!IsContractKind ? "is-selected" : null)" aria-pressed="@(!IsContractKind)" disabled="@IsTemplateSelectionLocked" @onclick="SelectOpinionKindAsync">Modelos de parecer</button>
         </nav>
 
-        <section class="template-layout" aria-label="Template maintenance">
-            <aside class="template-list-panel" aria-label="Template list">
+        <section class="template-layout" aria-label="Administração de modelos">
+            <aside class="template-list-panel" aria-label="Lista de modelos">
                 <div class="template-list-panel__heading">
-                    <h2>@(IsContractKind ? "Contracts" : "Opinions")</h2>
+                    <h2>@(IsContractKind ? "Contratos" : "Pareceres")</h2>
                     <span>@CurrentTemplates.Count</span>
                 </div>
 
                 <form class="template-create-form" @onsubmit="CreateTemplateAsync" @onsubmit:preventDefault>
-                    <h3>Create a template</h3>
+                    <h3>Criar modelo</h3>
                     <div class="template-field">
-                        <label for="new-template-name">Name</label>
+                        <label for="new-template-name">Nome</label>
                         <input id="new-template-name" @bind="_newTemplateName" @bind:event="oninput" autocomplete="off"
                                aria-invalid="@FieldAriaInvalid("new-template-name")"
                                aria-describedby="@FieldValidationId("new-template-name")" />
                     </div>
                     <div class="template-field">
-                        <label for="new-template-description">Description <span>(optional)</span></label>
+                        <label for="new-template-description">Descrição <span>(opcional)</span></label>
                         <textarea id="new-template-description" rows="2" @bind="_newTemplateDescription" @bind:event="oninput"
                                   aria-invalid="@FieldAriaInvalid("new-template-description")"
                                   aria-describedby="@FieldValidationId("new-template-description")"></textarea>
                     </div>
                     <button class="template-button template-button--primary" type="submit" disabled="@(_creatingTemplate || _creatingVersion)">
-                        @(_creatingTemplate ? "Creating…" : "Create template")
+                        @(_creatingTemplate ? "Criando…" : "Criar modelo")
                     </button>
                 </form>
 
                 @if (CurrentTemplates.Count == 0)
                 {
                     <section class="template-list-empty">
-                        <h3>No templates yet</h3>
-                        <p>Create the first template to start its version history.</p>
+                        <h3>Ainda não há modelos</h3>
+                        <p>Crie o primeiro modelo para iniciar seu histórico de versões.</p>
                     </section>
                 }
                 else
@@ -119,7 +119,7 @@
                             <li @key="item.Template.Id">
                                 <button type="button" class="template-list__item @(SelectedTemplate?.Template.Id == item.Template.Id ? "is-selected" : null)" aria-current="@(SelectedTemplate?.Template.Id == item.Template.Id ? "true" : null)" disabled="@IsTemplateSelectionLocked" @onclick="() => SelectTemplate(item.Template.Id)">
                                     <span class="template-list__name">@item.Template.Name</span>
-                                    <span class="template-list__meta">@(item.Template.Active ? "Active" : "Inactive") · revision @item.Template.Revision</span>
+                                    <span class="template-list__meta">@(item.Template.Active ? "Ativo" : "Inativo") · revisão @item.Template.Revision</span>
                                 </button>
                             </li>
                         }
@@ -127,12 +127,12 @@
                 }
             </aside>
 
-            <section class="template-detail-panel" aria-label="Selected template">
+            <section class="template-detail-panel" aria-label="Modelo selecionado">
                 @if (SelectedTemplate is null)
                 {
                     <div class="template-detail-empty">
-                        <h2>Select a template</h2>
-                        <p>Template details and version actions appear here.</p>
+                        <h2>Selecione um modelo</h2>
+                        <p>Os detalhes e as ações de versão do modelo aparecem aqui.</p>
                     </div>
                 }
                 else
@@ -140,7 +140,7 @@
                     <article class="template-detail">
                         <header class="template-detail__header">
                             <div>
-                                <p class="template-page__eyebrow">@(IsContractKind ? "Contract template" : "Opinion template")</p>
+                                <p class="template-page__eyebrow">@(IsContractKind ? "Modelo de contrato" : "Modelo de parecer")</p>
                                 <h2>@SelectedTemplate.Template.Name</h2>
                                 @if (!string.IsNullOrWhiteSpace(SelectedTemplate.Template.Description))
                                 {
@@ -148,54 +148,54 @@
                                 }
                             </div>
                             <span class="template-status @(SelectedTemplate.Template.Active ? "template-status--active" : "template-status--inactive")">
-                                @(SelectedTemplate.Template.Active ? "Active" : "Inactive")
+                                @(SelectedTemplate.Template.Active ? "Ativo" : "Inativo")
                             </span>
                         </header>
 
-                        <div class="template-facts" aria-label="Template metadata">
-                            <div><span>Revision</span><strong>@SelectedTemplate.Template.Revision</strong></div>
-                            <div><span>Created</span><strong><time datetime="@SelectedTemplate.Template.CreatedAt.ToString("O")">@SelectedTemplate.Template.CreatedAt.ToLocalTime().ToString("d")</time></strong></div>
-                            <div><span>Updated</span><strong><time datetime="@SelectedTemplate.Template.UpdatedAt.ToString("O")">@SelectedTemplate.Template.UpdatedAt.ToLocalTime().ToString("d")</time></strong></div>
+                        <div class="template-facts" aria-label="Dados do modelo">
+                            <div><span>Revisão</span><strong>@SelectedTemplate.Template.Revision</strong></div>
+                            <div><span>Criado em</span><strong><time datetime="@SelectedTemplate.Template.CreatedAt.ToString("O")">@SelectedTemplate.Template.CreatedAt.ToLocalTime().ToString("d")</time></strong></div>
+                            <div><span>Atualizado em</span><strong><time datetime="@SelectedTemplate.Template.UpdatedAt.ToString("O")">@SelectedTemplate.Template.UpdatedAt.ToLocalTime().ToString("d")</time></strong></div>
                         </div>
 
                         <form class="template-metadata-form" @onsubmit="SaveMetadataAsync" @onsubmit:preventDefault>
                             <div class="template-section-heading">
                                 <div>
-                                    <h3>Template details</h3>
-                                    <p>Update the name or description without changing any saved version.</p>
+                                    <h3>Detalhes do modelo</h3>
+                                    <p>Atualize o nome ou a descrição sem alterar as versões salvas.</p>
                                 </div>
                             </div>
                             <div class="template-field-grid">
                                 <div class="template-field">
-                                    <label for="edit-template-name">Name</label>
+                                    <label for="edit-template-name">Nome</label>
                                     <input id="edit-template-name" @bind="_editTemplateName" @bind:event="oninput" maxlength="128"
                                            aria-invalid="@FieldAriaInvalid("edit-template-name")"
                                            aria-describedby="@FieldValidationId("edit-template-name")" />
                                 </div>
                                 <div class="template-field">
-                                    <label for="edit-template-description">Description</label>
+                                    <label for="edit-template-description">Descrição</label>
                                     <textarea id="edit-template-description" rows="2" @bind="_editTemplateDescription" @bind:event="oninput"
                                               aria-invalid="@FieldAriaInvalid("edit-template-description")"
                                               aria-describedby="@FieldValidationId("edit-template-description")"></textarea>
                                 </div>
                             </div>
                             <button class="template-button template-button--secondary" type="submit" disabled="@_savingMetadata">
-                                @(_savingMetadata ? "Saving details…" : "Save details")
+                                @(_savingMetadata ? "Salvando detalhes…" : "Salvar detalhes")
                             </button>
                         </form>
 
                         <section class="template-history" aria-labelledby="version-history-heading">
                             <div class="template-section-heading">
                                 <div>
-                                    <h3 id="version-history-heading">Version history</h3>
-                                    <p>Approval locks a version. Later changes belong in a new draft.</p>
+                                    <h3 id="version-history-heading">Histórico de versões</h3>
+                                    <p>A aprovação bloqueia a versão. Alterações posteriores exigem um novo rascunho.</p>
                                 </div>
                             </div>
 
                             @if (SelectedTemplate.IsLoadingHistory)
                             {
                                 <div class="template-history__unavailable" role="status">
-                                    <p>Loading saved versions…</p>
+                                    <p>Carregando versões salvas…</p>
                                 </div>
                             }
                             else if (SelectedTemplate.HistoryError is { } historyError)
@@ -204,14 +204,14 @@
                                     <p>@historyError</p>
                                     <button class="template-button template-button--secondary" type="button"
                                             @onclick="RetrySelectedTemplateHistoryAsync">
-                                        Retry version history
+                                        Tentar carregar o histórico novamente
                                     </button>
                                 </div>
                             }
                             else if (SelectedTemplate.Versions.Count == 0)
                             {
                                 <div class="template-history__unavailable">
-                                    <p>No saved versions exist for this template yet.</p>
+                                    <p>Este modelo ainda não possui versões salvas.</p>
                                 </div>
                             }
                             else
@@ -223,35 +223,35 @@
                                             <div class="template-timeline__marker" aria-hidden="true"></div>
                                             <div class="template-timeline__body">
                                                 <div class="template-timeline__title">
-                                                    <h4>Version @version.Version</h4>
-                                                    <span class="template-status @(version.State == "approved" ? "template-status--active" : "template-status--draft")">@version.State</span>
+                                                    <h4>Versão @version.Version</h4>
+                                                    <span class="template-status @(version.State == "approved" ? "template-status--active" : "template-status--draft")">@VersionStateName(version.State)</span>
                                                 </div>
                                                 <p>@version.Service · @version.Type</p>
-                                                <p>Created <time datetime="@version.CreatedAt.ToString("O")">@version.CreatedAt.ToLocalTime().ToString("g")</time></p>
-                                                <p>Created by account <code>@version.CreatedByUserId</code></p>
+                                                <p>Criado em <time datetime="@version.CreatedAt.ToString("O")">@version.CreatedAt.ToLocalTime().ToString("g")</time></p>
+                                                <p>Criado pela conta <code>@version.CreatedByUserId</code></p>
                                                 @if (version.ApprovedAt is { } approvedAt)
                                                 {
-                                                    <p>Approved <time datetime="@approvedAt.ToString("O")">@approvedAt.ToLocalTime().ToString("g")</time></p>
+                                                    <p>Aprovado em <time datetime="@approvedAt.ToString("O")">@approvedAt.ToLocalTime().ToString("g")</time></p>
                                                 }
                                                 @if (version.ApprovedByUserId is { } approvedByUserId)
                                                 {
-                                                    <p>Approved by account <code>@approvedByUserId</code></p>
+                                                    <p>Aprovado pela conta <code>@approvedByUserId</code></p>
                                                 }
                                                 @if (!string.IsNullOrWhiteSpace(version.Content))
                                                 {
                                                     <details class="template-version-content">
-                                                        <summary>View saved content</summary>
+                                                        <summary>Ver conteúdo salvo</summary>
                                                         <pre>@version.Content</pre>
                                                     </details>
                                                 }
                                                 else if (!string.IsNullOrWhiteSpace(version.ArtifactReference))
                                                 {
-                                                    <p>Private artifact reference <code>@version.ArtifactReference</code></p>
+                                                    <p>Referência privada do arquivo <code>@version.ArtifactReference</code></p>
                                                 }
                                                 @if (version.State == "draft")
                                                 {
                                                     <button class="template-button template-button--secondary" type="button" disabled="@_approvingVersion" @onclick="() => ApproveSelectedVersionAsync(version)">
-                                                        @(_approvingVersion ? "Approving…" : "Approve version")
+                                                        @(_approvingVersion ? "Aprovando…" : "Aprovar versão")
                                                     </button>
                                                 }
                                             </div>
@@ -264,30 +264,30 @@
                         @if (!SelectedTemplate.Template.Active)
                         {
                             <section class="template-inactive-notice" role="status">
-                                <h3>This template is deactivated</h3>
-                                <p>It cannot be selected for new work. Existing documents remain linked to the version they used.</p>
+                                <h3>Este modelo está desativado</h3>
+                                <p>Ele não pode ser selecionado para novos trabalhos. Os documentos existentes permanecem vinculados à versão utilizada.</p>
                             </section>
                         }
 
                         <section class="template-draft-section" aria-labelledby="new-version-heading">
                             <div class="template-section-heading">
                                 <div>
-                                    <h3 id="new-version-heading">Create a new draft</h3>
-                                    <p>Provide content or a private artifact reference, plus its service and type.</p>
+                                    <h3 id="new-version-heading">Criar novo rascunho</h3>
+                                    <p>Informe o conteúdo ou a referência privada do arquivo, além do serviço e do tipo.</p>
                                 </div>
                             </div>
                             <form class="template-version-form" @onsubmit="CreateVersionAsync" @onsubmit:preventDefault @oninput="HandleVersionDraftInputOrChange" @onchange="HandleVersionDraftInputOrChange">
                                 <fieldset class="template-version-editor" disabled="@(!CanEditVersionDraft)">
-                                    <legend>Draft version details</legend>
+                                    <legend>Detalhes da versão em rascunho</legend>
                                     <fieldset class="template-content-mode">
-                                        <legend>Content source</legend>
-                                        <label><input type="radio" name="content-mode-@SelectedTemplate.Template.Id" value="content" checked="@_useInlineContent" @onchange="() => ChangeContentMode(true)" /> Enter content</label>
-                                        <label><input type="radio" name="content-mode-@SelectedTemplate.Template.Id" value="reference" checked="@(!_useInlineContent)" @onchange="() => ChangeContentMode(false)" /> Private artifact reference</label>
+                                        <legend>Origem do conteúdo</legend>
+                                        <label><input type="radio" name="content-mode-@SelectedTemplate.Template.Id" value="content" checked="@_useInlineContent" @onchange="() => ChangeContentMode(true)" /> Inserir conteúdo</label>
+                                        <label><input type="radio" name="content-mode-@SelectedTemplate.Template.Id" value="reference" checked="@(!_useInlineContent)" @onchange="() => ChangeContentMode(false)" /> Referência privada do arquivo</label>
                                     </fieldset>
                                     @if (_useInlineContent)
                                     {
                                         <div class="template-field">
-                                            <label for="version-content">Content</label>
+                                            <label for="version-content">Conteúdo</label>
                                             <textarea id="version-content" rows="7" @bind="_versionContent" @bind:event="oninput"
                                                       aria-invalid="@FieldAriaInvalid("version-content")"
                                                       aria-describedby="@FieldValidationId("version-content")"></textarea>
@@ -296,7 +296,7 @@
                                     else
                                     {
                                         <div class="template-field">
-                                            <label for="version-reference">Private artifact reference</label>
+                                            <label for="version-reference">Referência privada do arquivo</label>
                                             <input id="version-reference" @bind="_artifactReference" @bind:event="oninput" autocomplete="off"
                                                    aria-invalid="@FieldAriaInvalid("version-reference")"
                                                    aria-describedby="@FieldValidationId("version-reference")" />
@@ -304,31 +304,31 @@
                                     }
                                     <div class="template-field-grid">
                                         <div class="template-field">
-                                            <label for="version-service">Service</label>
+                                            <label for="version-service">Serviço</label>
                                             <input id="version-service" @bind="_versionService" @bind:event="oninput" autocomplete="off"
                                                    aria-invalid="@FieldAriaInvalid("version-service")"
                                                    aria-describedby="@FieldValidationId("version-service")" />
                                         </div>
                                         <div class="template-field">
-                                            <label for="version-type">Type</label>
+                                            <label for="version-type">Tipo</label>
                                             <input id="version-type" @bind="_versionType" @bind:event="oninput" autocomplete="off"
                                                    aria-invalid="@FieldAriaInvalid("version-type")"
                                                    aria-describedby="@FieldValidationId("version-type")" />
                                         </div>
                                     </div>
                                     <button class="template-button template-button--primary" type="submit" disabled="@(!CanCreateVersion)">
-                                        @(_creatingVersion ? "Saving draft…" : "Save draft")
+                                        @(_creatingVersion ? "Salvando rascunho…" : "Salvar rascunho")
                                     </button>
                                 </fieldset>
                             </form>
                         </section>
 
                         <footer class="template-detail__footer">
-                            <p>Deactivation stops new selections and preserves past links.</p>
+                            <p>A desativação impede novas seleções e preserva os vínculos anteriores.</p>
                             @if (SelectedTemplate.Template.Active)
                             {
                                 <button class="template-button template-button--danger" type="button" disabled="@_deactivating" @onclick="DeactivateSelectedTemplateAsync">
-                                    @(_deactivating ? "Deactivating…" : "Deactivate template")
+                                    @(_deactivating ? "Desativando…" : "Desativar modelo")
                                 </button>
                             }
                         </footer>

@@ -66,7 +66,7 @@ public sealed class GetOfflineSummariesHandler(
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
 
-        var attendances = dbContext.Attendances.AsNoTracking();
+        var attendances = dbContext.Attendances.AsNoTracking().Where(item => !item.IsDeleted);
         if (audience == PublicAudience.Partner)
         {
             attendances = attendances.Where(item => item.PartnerId == validated.PartnerIdentity!.PartnerId);

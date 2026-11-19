@@ -13,6 +13,8 @@ Base `/api/v1`; somente equipe interna e parceiros comerciais. Avisos são gené
 | `GET /notifications/push/subscriptions` | Metadados das inscrições próprias: ID, área, estado e datas | Sessão; não retornar endpoint/auth/chaves; 401/403 |
 | `DELETE /notifications/push/subscriptions/{id}` | Revogação idempotente → 204 | Proprietário autenticado + CSRF; 404 para inscrição alheia; administração excepcional somente com ação explicitamente concedida |
 
+Para equipe interna, `GET /notifications/preferences` também apresenta `lead.registered`, `meeting.requested`, `meeting.forwarded` e `meeting.scheduled` no canal `push` quando ainda não existe uma preferência salva; esses itens começam desativados e podem ser ativados pelo `PUT` existente. A transição de atendimento enfileira uma notificação durável somente para destinatários com preferência ativa e inscrição válida. Push permanece genérico e não substitui o CRM em tempo real.
+
 Não aceitar userId, partnerId ou origem arbitrária no corpo como autorização. Uma conta pode possuir várias inscrições, mas o mesmo endpoint não tem associação ativa a duas contas. A sessão que registrou o vínculo fica identificada para revogação de logout. Nenhuma rota concede acesso de cliente final.
 
 ## Permissão e ciclo por origem

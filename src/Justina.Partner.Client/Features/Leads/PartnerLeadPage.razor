@@ -1,4 +1,5 @@
 @page "/leads"
+@using System.Globalization
 @using Microsoft.AspNetCore.Components.Forms
 
 <PageTitle>CRM — Justina</PageTitle>
@@ -22,17 +23,28 @@
         {
             <div class="crm-state" role="status">Carregando leads…</div>
         }
-        else if (_listError is not null)
+        else if (_listError is not null && _leads.Count == 0)
         {
             <div class="crm-state" role="alert"><p>@_listError</p><button class="partner-lead__retry" type="button" @onclick="ReloadListAsync">Tentar novamente</button></div>
         }
         else
         {
+            @if (_listError is not null)
+            {
+                <div class="crm-action-notice crm-action-notice--error" role="alert" aria-live="polite">
+                    <p>@_listError Os dados que já estavam carregados continuam visíveis.</p>
+                    <button class="partner-lead__retry" type="button" @onclick="ReloadListAsync">Tentar atualizar</button>
+                </div>
+            }
             <div class="crm-toolbar">
                 <div><strong>@_totalCount lead(s)</strong><span> na parceria</span><p class="crm-page-note">O quadro mostra apenas os leads da página @_page. A busca também se limita a esta página.</p></div>
                 <div class="crm-search"><label for="lead-search">Buscar nesta página</label><input id="lead-search" class="partner-lead__input" type="search" @bind="_search" @bind:event="oninput" placeholder="Nome, contato ou e-mail" /></div>
             </div>
-            <p class="crm-integration-note">As etapas de reunião e contrato ainda não estão integradas ao acompanhamento.</p>
+            @if (!string.IsNullOrWhiteSpace(_message))
+            {
+                <div class="crm-action-notice @(_messageIsError ? "crm-action-notice--error" : "crm-action-notice--success")" role="@(_messageIsError ? "alert" : "status")" aria-live="polite">@_message</div>
+            }
+            <p class="crm-integration-note">Edite ou remova um lead enquanto ele ainda não tiver uma solicitação de reunião. Depois, acompanhe o retorno da equipe comercial aqui.</p>
             @if (_totalCount == 0)
             {
                 <p class="crm-empty-note">Nenhum lead cadastrado. Use “Cadastrar lead” para iniciar o acompanhamento.</p>
@@ -41,45 +53,168 @@
             {
                 <p class="crm-empty-note">Nenhum resultado nesta página. Ajuste a busca ou navegue pelas páginas.</p>
             }
-            <div class="crm-board" aria-label="Quadro de leads da página atual">
+            <p id="crm-board-scroll-help" class="crm-board__scroll-help">Se alguma etapa não aparecer, deslize o quadro para o lado ou use a barra de rolagem.</p>
+            <div class="crm-board crm-board--pipeline" role="region" tabindex="0" aria-label="Etapas dos leads da página atual" aria-describedby="crm-board-scroll-help">
                 <section class="crm-column" aria-labelledby="crm-stage-new">
-                    <header><h2 id="crm-stage-new">Lead cadastrado</h2><span>@FilteredLeads.Count(lead => lead.Stage == "new")</span></header>
-                    @foreach (var lead in FilteredLeads.Where(lead => lead.Stage == "new"))
+                    <header><h2 id="crm-stage-new">Novos leads</h2><span>@FilteredLeads.Count(CanRequestMeeting)</span></header>
+                    @foreach (var lead in FilteredLeads.Where(CanRequestMeeting))
+                    {
+                        <article class="crm-card" draggable="true" aria-label="Arraste para solicitar reunião" @ondragstart="() => BeginLeadDrag(lead.Id)" @ondragend="EndLeadDrag" @key="lead.Id">
+                            <strong>@lead.Lead.Name</strong><span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span>
+                            <div class="crm-card__meta"><span class="crm-badge">@StateLabel(lead.Status)</span><span>@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span></div>
+                            <div class="crm-card__meta"><span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span><span>@PartyKindLabel(lead.Lead.PartyKind)</span></div>
+                            <details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details>
+                            <div class="crm-card__actions">
+                                @if (lead.MeetingRequestStatus == "none")
+                                {
+                                    <button type="button" class="crm-action" @onclick="() => OpenEditForm(lead)" disabled="@_busy">Editar</button>
+                                    <button type="button" class="crm-action crm-action--quiet" @onclick="() => AskToDeleteLead(lead)" disabled="@_busy">Excluir</button>
+                                }
+                                <button type="button" class="crm-action crm-action--primary" @onclick="() => OpenMeetingRequestForm(lead)" disabled="@_busy">@(lead.MeetingRequestStatus == "needs_options" ? "Sugerir horários" : "Solicitar reunião")</button>
+                            </div>
+                            @if (lead.MeetingRequestStatus == "needs_options")
+                            {
+                                <p class="crm-meeting-request__legacy" role="status">Este pedido antigo precisa de novas opções de data e horário para continuar.</p>
+                            }
+                            @if (_meetingRequestAttendanceId == lead.Id)
+                            {
+                                <form class="crm-meeting-request" @onsubmit="() => SubmitMeetingRequestAsync(lead)" @onsubmit:preventDefault>
+                                    <fieldset disabled="@_busy">
+                                        <legend>Opções de data e horário</legend>
+                                        <p>Sugira de 1 a 12 horários futuros no fuso @LocalTimeZoneLabel. Você pode adicionar ou remover opções.</p>
+                                        @for (var index = 0; index < _meetingSuggestionValues.Count; index++)
+                                        {
+                                            var suggestionIndex = index;
+                                            var draft = _meetingSuggestionValues[suggestionIndex];
+                                            var pickerId = $"meeting-picker-{draft.Id:N}";
+                                            <div @key="draft.Id" class="crm-meeting-request__option">
+                                                <span class="crm-meeting-request__option-label">Opção @(suggestionIndex + 1)</span>
+                                                <button type="button" class="crm-meeting-request__picker-trigger" popovertarget="@pickerId" aria-haspopup="dialog" aria-controls="@pickerId" @onclick="() => OpenMeetingPicker(draft)">
+                                                    <span class="crm-meeting-request__picker-icon" aria-hidden="true">
+                                                        <svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9h17M8 12.5h2m4 0h2M8 16h2" /></svg>
+                                                    </span>
+                                                    <span class="crm-meeting-request__picker-summary">@MeetingSuggestionSummary(draft)</span>
+                                                    <span class="crm-meeting-request__picker-chevron" aria-hidden="true">›</span>
+                                                </button>
+                                                <button type="button" class="crm-meeting-request__remove" @onclick="() => RemoveMeetingSuggestion(suggestionIndex)" disabled="@(_busy || _meetingSuggestionValues.Count <= 1)" aria-label="Remover opção @(suggestionIndex + 1)">
+                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14M9 7V4.5h6V7m-8 0 .8 13h8.4L17 7m-6 3v6m2 0v-6" /></svg>
+                                                </button>
+                                                <div @key="draft.Id" id="@pickerId" class="crm-meeting-picker" popover="auto" role="dialog" aria-labelledby="@($"{pickerId}-title")">
+                                                    <header class="crm-meeting-picker__header">
+                                                        <div>
+                                                            <p>Opção @(suggestionIndex + 1)</p>
+                                                            <h3 id="@($"{pickerId}-title")">Escolher data e horário</h3>
+                                                        </div>
+                                                        <button type="button" class="crm-meeting-picker__close" popovertarget="@pickerId" popovertargetaction="hide" aria-label="Fechar seletor">
+                                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                                                        </button>
+                                                    </header>
+                                                    <div class="crm-meeting-picker__content">
+                                                        <section class="crm-meeting-calendar" aria-label="Seleção da data">
+                                                            <div class="crm-meeting-calendar__navigation">
+                                                                <button type="button" class="crm-meeting-calendar__nav" aria-label="Mês anterior" disabled="@IsFirstMeetingCalendarMonth(draft)" @onclick="() => ChangeMeetingCalendarMonth(draft, -1)">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg>
+                                                                </button>
+                                                                <strong aria-live="polite">@MeetingCalendarMonthLabel(draft)</strong>
+                                                                <button type="button" class="crm-meeting-calendar__nav" aria-label="Próximo mês" @onclick="() => ChangeMeetingCalendarMonth(draft, 1)">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg>
+                                                                </button>
+                                                            </div>
+                                                            <div class="crm-meeting-calendar__weekdays" aria-hidden="true">
+                                                                @foreach (var weekday in MeetingWeekDays)
+                                                                {
+                                                                    <span>@weekday</span>
+                                                                }
+                                                            </div>
+                                                            <div class="crm-meeting-calendar__days">
+                                                                @foreach (var day in GetMeetingCalendarDays(draft))
+                                                                {
+                                                                    var isSelected = IsMeetingSuggestionDateSelected(draft, day);
+                                                                    <button @key="day" type="button" class="crm-meeting-calendar__day @(IsMeetingCalendarOutsideMonth(draft, day) ? "crm-meeting-calendar__day--outside" : string.Empty) @(isSelected ? "crm-meeting-calendar__day--selected" : string.Empty) @(day.Date == DateTime.Today ? "crm-meeting-calendar__day--today" : string.Empty)" aria-label="@day.ToString("dddd, d 'de' MMMM 'de' yyyy", MeetingCulture)" aria-pressed="@isSelected" disabled="@(day.Date < DateTime.Today || IsMeetingCalendarOutsideMonth(draft, day))" @onclick="() => SelectMeetingSuggestionDate(draft, day)">@day.Day</button>
+                                                                }
+                                                            </div>
+                                                        </section>
+                                                        <section class="crm-meeting-picker__time" aria-label="Seleção do horário">
+                                                            <label for="@($"{pickerId}-time")">Horário</label>
+                                                            <div class="crm-meeting-time-control">
+                                                                <select id="@($"{pickerId}-time")" aria-label="Hora" @bind="draft.Hour">
+                                                                    <option value="">Hora</option>
+                                                                    @for (var hour = 0; hour < 24; hour++)
+                                                                    {
+                                                                        var hourValue = hour.ToString("D2", CultureInfo.InvariantCulture);
+                                                                        <option value="@hourValue">@hourValue</option>
+                                                                    }
+                                                                </select>
+                                                                <span aria-hidden="true">:</span>
+                                                                <select aria-label="Minutos" @bind="draft.Minute">
+                                                                    <option value="">Min</option>
+                                                                    @for (var minute = 0; minute < 60; minute++)
+                                                                    {
+                                                                        var minuteValue = minute.ToString("D2", CultureInfo.InvariantCulture);
+                                                                        <option value="@minuteValue">@minuteValue</option>
+                                                                    }
+                                                                </select>
+                                                            </div>
+                                                            <p>Horário local da reunião (24 horas).</p>
+                                                        </section>
+                                                    </div>
+                                                    <footer class="crm-meeting-picker__footer">
+                                                        <p>@MeetingSuggestionSummary(draft)</p>
+                                                        <button type="button" class="crm-action crm-action--primary" popovertarget="@pickerId" popovertargetaction="hide">Concluir seleção</button>
+                                                    </footer>
+                                                </div>
+                                            </div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(_meetingRequestError))
+                                        {
+                                            <p class="crm-action-notice crm-action-notice--error" role="alert">@_meetingRequestError</p>
+                                        }
+                                        <div class="crm-card__actions">
+                                            <button type="button" class="crm-action" @onclick="AddMeetingSuggestion" disabled="@(_busy || _meetingSuggestionValues.Count >= MaximumMeetingSuggestions)">Adicionar horário</button>
+                                            <button type="submit" class="crm-action crm-action--primary" disabled="@_busy">@(_busy ? "Enviando…" : "Enviar solicitação")</button>
+                                            <button type="button" class="crm-action crm-action--quiet" @onclick="CloseMeetingRequestForm" disabled="@_busy">Cancelar</button>
+                                        </div>
+                                    </fieldset>
+                                </form>
+                            }
+                            @if (_leadIdPendingDeletion == lead.Id)
+                            {
+                                <div class="crm-delete-confirm" role="group" aria-label="Confirmar exclusão">
+                                    <p>Remover este lead do seu CRM?</p>
+                                    <button type="button" class="crm-action crm-action--danger" @onclick="() => ConfirmDeleteLeadAsync(lead)" disabled="@_busy">Confirmar exclusão</button>
+                                    <button type="button" class="crm-action crm-action--quiet" @onclick="CancelDeleteLead" disabled="@_busy">Cancelar</button>
+                                </div>
+                            }
+                        </article>
+                    }
+                    @if (!FilteredLeads.Any(CanRequestMeeting)) { <p class="crm-column__unavailable">Nenhum lead aguardando sua ação.</p> }
+                </section>
+                <section class="crm-column crm-column--requested @(_draggingLeadId.HasValue ? "crm-column--drop-active" : string.Empty)" aria-labelledby="crm-stage-requested" @ondragover:preventDefault @ondrop="DropLeadIntoMeetingRequestAsync">
+                    <header><h2 id="crm-stage-requested">Pedido de reunião</h2><span>@FilteredLeads.Count(lead => lead.MeetingRequestStatus is "requested" or "forwarded")</span></header>
+                    <p class="crm-drop-hint">Arraste um lead novo para cá ou use o botão no card para sugerir horários.</p>
+                    @foreach (var lead in FilteredLeads.Where(lead => lead.MeetingRequestStatus is "requested" or "forwarded"))
+                    {
+                        <article class="crm-card crm-card--meeting" @key="lead.Id">
+                            <strong>@lead.Lead.Name</strong><span>@MeetingRequestLabel(lead.MeetingRequestStatus)</span>
+                            <p>Pedido enviado em @(lead.MeetingRequestedAt?.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm"))</p>
+                            <p>As opções enviadas estão com a equipe comercial para escolha.</p>
+                        </article>
+                    }
+                    @if (!FilteredLeads.Any(lead => lead.MeetingRequestStatus is "requested" or "forwarded")) { <p class="crm-column__unavailable">Nenhum pedido em aberto.</p> }
+                </section>
+                <section class="crm-column crm-column--scheduled" aria-labelledby="crm-stage-scheduled">
+                    <header><h2 id="crm-stage-scheduled">Reunião agendada</h2><span>@FilteredLeads.Count(lead => lead.MeetingRequestStatus == "scheduled")</span></header>
+                    @foreach (var lead in FilteredLeads.Where(lead => lead.MeetingRequestStatus == "scheduled"))
                     {
                         <article class="crm-card" @key="lead.Id">
                             <strong>@lead.Lead.Name</strong>
-                            <span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span>
-                            <div class="crm-card__meta"><span class="crm-badge">@StateLabel(lead.Status)</span><span>@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span></div>
-                            <div class="crm-card__meta"><span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span><span>Origem: @SourceLabel(lead.Lead.Source)</span></div>
-                            <span>Tipo de cliente: @PartyKindLabel(lead.Lead.PartyKind)</span>
-                            <details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details>
+                            <span>@lead.MeetingScheduledAt?.ToLocalTime().ToString("dddd, dd/MM 'às' HH:mm")</span>
+                            @if (!string.IsNullOrWhiteSpace(lead.MeetingUrl)) { <a href="@lead.MeetingUrl" target="_blank" rel="noopener noreferrer">Abrir link da reunião</a> }
+                            <span class="crm-badge">Confirmada pela equipe comercial</span>
                         </article>
                     }
+                    @if (!FilteredLeads.Any(lead => lead.MeetingRequestStatus == "scheduled")) { <p class="crm-column__unavailable">Nenhuma reunião agendada.</p> }
                 </section>
-                @foreach (var stage in FutureStages)
-                {
-                    <section class="crm-column crm-column--future" @key="stage">
-                        <header><h2>@stage</h2></header>
-                        <p class="crm-column__unavailable">Etapa ainda não integrada</p>
-                    </section>
-                }
-                @if (FilteredLeads.Any(lead => lead.Stage != "new"))
-                {
-                    <section class="crm-column" aria-labelledby="crm-stage-other">
-                        <header><h2 id="crm-stage-other">Outras etapas</h2><span>@FilteredLeads.Count(lead => lead.Stage != "new")</span></header>
-                        @foreach (var lead in FilteredLeads.Where(lead => lead.Stage != "new"))
-                        {
-                            <article class="crm-card" @key="lead.Id">
-                                <strong>@lead.Lead.Name</strong><span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span>
-                                <div class="crm-card__meta"><span class="crm-badge">@StateLabel(lead.Stage)</span><span>@StateLabel(lead.Status)</span></div>
-                                <div class="crm-card__meta"><span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span><span>Origem: @SourceLabel(lead.Lead.Source)</span></div>
-                                <span>Tipo de cliente: @PartyKindLabel(lead.Lead.PartyKind)</span>
-                                <span>Cadastro: @lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span>
-                                <details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details>
-                            </article>
-                        }
-                    </section>
-                }
             </div>
             @if (_totalCount > 0)
             {
@@ -95,15 +230,15 @@
     {
     <header class="partner-lead__heading-block">
         <button type="button" class="crm-back" @onclick="ReturnToListAsync" disabled="@_busy">← Voltar para CRM</button>
-        <h1 id="partner-lead-title">Cadastrar lead</h1>
+        <h1 id="partner-lead-title">@(_model.IsEditing ? "Editar lead" : "Cadastrar lead")</h1>
         <p class="partner-lead__intro">
-            Informe os dados do possível cliente e da demanda. O cadastro ficará vinculado à sua parceria.
+            @(_model.IsEditing ? "Atualize os dados de contato e da demanda." : "Informe os dados do possível cliente e da demanda. O cadastro ficará vinculado à sua parceria.")
         </p>
     </header>
 
     <div class="partner-lead__scope" role="note">
         <span class="partner-lead__scope-mark" aria-hidden="true">✓</span>
-        <p>Este registro será feito no vínculo parceiro desta sessão. O contato informado não recebe uma conta ou acesso à Justina.</p>
+        <p>@(_model.IsEditing ? "Os dados de identificação fiscal ficam preservados. Após solicitar uma reunião, este lead não poderá mais ser editado ou removido." : "Este registro será feito no vínculo parceiro desta sessão. O contato informado não recebe uma conta ou acesso à Justina.")</p>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(_message))
@@ -118,7 +253,7 @@
         <section class="partner-lead__confirmation" aria-labelledby="partner-lead-confirmation-title">
             <p class="partner-lead__confirmation-label">Registro confirmado</p>
             <h2 id="partner-lead-confirmation-title">Lead cadastrado</h2>
-            <p>O lead foi encaminhado à fila comercial. A solicitação de reunião ainda não está disponível nesta área.</p>
+            <p>O lead foi registrado e já pode ser acompanhado no CRM.</p>
             <dl class="partner-lead__receipt">
                 <div><dt>Identificador</dt><dd>@_createdLead.AttendanceId.ToString("D")</dd></div>
                 <div><dt>Etapa</dt><dd>@StateLabel(_createdLead.Stage)</dd></div>
@@ -167,7 +302,7 @@
             </div>
             <div class="partner-lead__contact-grid">
             <div class="partner-lead__field">
-                <label for="lead-name">Nome do contato <span aria-hidden="true">*</span></label>
+                <label for="lead-name">@(_model.PartyKind == "individual" ? "Nome completo" : "Nome da pessoa de contato") <span aria-hidden="true">*</span></label>
                 <InputText id="lead-name" class="partner-lead__input" @bind-Value="_model.Name" autocomplete="name" maxlength="256" aria-describedby="lead-name-error" disabled="@_busy" />
                 <ValidationMessage For="() => _model.Name" />
                 @if (FieldError("name") is { } nameError) { <p id="lead-name-error" class="partner-lead__field-error">@nameError</p> }
@@ -200,22 +335,56 @@
                 </InputSelect>
             </div>
             <div class="partner-lead__field">
-                <label for="lead-party-kind">Tipo de cliente</label>
-                <InputSelect id="lead-party-kind" class="partner-lead__input" @bind-Value="_model.PartyKind" disabled="@_busy">
-                    <option value="unknown">Ainda não sei</option>
+                <label for="lead-party-kind">Tipo de cliente <span aria-hidden="true">*</span></label>
+                <InputSelect id="lead-party-kind" class="partner-lead__input" @bind-Value="_model.PartyKind" disabled="@(_busy || _model.IsEditing)">
+                    <option value="">Selecione</option>
                     <option value="individual">Pessoa física</option>
                     <option value="company">Pessoa jurídica</option>
                 </InputSelect>
-                <p class="partner-lead__help">CPF/CNPJ será solicitado somente quando os dados cadastrais forem necessários para o contrato.</p>
+                <ValidationMessage For="() => _model.PartyKind" />
+                @if (_model.IsEditing) { <small>O tipo de pessoa e o documento ficam preservados após o cadastro.</small> }
             </div>
+            @if (!_model.IsEditing && _model.PartyKind is ("individual" or "company"))
+            {
+                <div class="partner-lead__field">
+                    <label for="lead-tax-identifier">@(_model.PartyKind == "individual" ? "CPF" : "CNPJ") <span aria-hidden="true">*</span></label>
+                    <InputText id="lead-tax-identifier" class="partner-lead__input" @bind-Value="_model.TaxIdentifier" autocomplete="off" inputmode="text" maxlength="18" disabled="@_busy" />
+                    <ValidationMessage For="() => _model.TaxIdentifier" />
+                    @if (FieldError("taxIdentifier") is { } taxError) { <p class="partner-lead__field-error">@taxError</p> }
+                </div>
+            }
+            @if (!_model.IsEditing && _model.PartyKind == "company")
+            {
+                <div class="partner-lead__field">
+                    <label for="lead-legal-name">Razão social <span aria-hidden="true">*</span></label>
+                    <InputText id="lead-legal-name" class="partner-lead__input" @bind-Value="_model.LegalName" autocomplete="organization" maxlength="256" disabled="@_busy" />
+                    <ValidationMessage For="() => _model.LegalName" />
+                    @if (FieldError("legalName") is { } legalNameError) { <p class="partner-lead__field-error">@legalNameError</p> }
+                </div>
+            }
             </div>
             </section>
 
             <section class="partner-lead__form-section" aria-labelledby="lead-request-heading">
             <div class="partner-lead__section-heading">
                 <h2 id="lead-request-heading">Detalhes do atendimento</h2>
-                <p>Conte brevemente o que a pessoa precisa e anexe um documento, se necessário.</p>
+                <p>Classifique o interesse inicial, conte brevemente o que a pessoa precisa e anexe um documento, se necessário.</p>
             </div>
+            @if (!_model.IsEditing)
+            {
+                <div class="partner-lead__field">
+                    <label for="lead-temperature">Temperatura do lead <span aria-hidden="true">*</span></label>
+                    <InputSelect id="lead-temperature" class="partner-lead__input" @bind-Value="_model.Temperature" aria-describedby="lead-temperature-help lead-temperature-error" disabled="@_busy">
+                        <option value="">Selecione a temperatura</option>
+                        <option value="cold">Frio</option>
+                        <option value="warm">Morno</option>
+                        <option value="hot">Quente</option>
+                    </InputSelect>
+                    <p id="lead-temperature-help" class="partner-lead__help">Essa classificação inicial será enviada preenchida para a equipe comercial, que poderá atualizá-la.</p>
+                    <ValidationMessage For="() => _model.Temperature" />
+                    @if (FieldError("temperature") is { } temperatureError) { <p id="lead-temperature-error" class="partner-lead__field-error">@temperatureError</p> }
+                </div>
+            }
             <div class="partner-lead__field">
                 <label for="lead-reason">Motivo do atendimento <span aria-hidden="true">*</span></label>
                 <InputTextArea id="lead-reason" class="partner-lead__input partner-lead__textarea" @bind-Value="_model.Reason" rows="5" maxlength="4000" aria-describedby="lead-reason-help lead-reason-error" disabled="@_busy" />
@@ -238,7 +407,7 @@
 
             <div class="partner-lead__actions">
                 <button type="submit" class="partner-lead__submit" disabled="@_busy">
-                    @(_busy ? "Cadastrando lead…" : "Cadastrar lead")
+                    @(_busy ? (_model.IsEditing ? "Salvando…" : "Cadastrando lead…") : (_model.IsEditing ? "Salvar alterações" : "Cadastrar lead"))
                 </button>
                 <p class="partner-lead__required-note">* Campos obrigatórios</p>
             </div>

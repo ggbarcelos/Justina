@@ -251,7 +251,7 @@ public sealed class Partner
     }
 }
 
-internal static class BrazilianDocument
+public static class BrazilianDocument
 {
     public static string NormalizeAndValidateCpf(string value)
     {

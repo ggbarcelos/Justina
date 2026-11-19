@@ -19,8 +19,10 @@ public partial class MainLayout : LayoutComponentBase
     [
         new("Início", "/", NavLinkMatch.All),
         new("Atendimentos", "/attendances", NavLinkMatch.Prefix),
+        new("Alertas de reunião", "/alerts/meetings", NavLinkMatch.All),
         new("Novo atendimento", "/leads/internal", NavLinkMatch.All),
         new("Parceiros e acessos", "/administration", NavLinkMatch.All),
+        new("Equipe interna", "/administration/users", NavLinkMatch.All),
         new("Modelos", "/administration/templates", NavLinkMatch.All),
         new("Notificações", "/notifications/preferences", NavLinkMatch.All)
     ];

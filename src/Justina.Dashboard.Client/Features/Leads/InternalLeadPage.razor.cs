@@ -20,7 +20,9 @@ public partial class InternalLeadPage : ComponentBase
     private string _contact = string.Empty;
     private string _email = string.Empty;
     private string _source = "unspecified";
-    private string _partyKind = "unknown";
+    private string _partyKind = string.Empty;
+    private string _taxIdentifier = string.Empty;
+    private string _legalName = string.Empty;
     private string _reason = string.Empty;
     private string? _partnerLoadMessage;
     private string? _pageError;
@@ -116,7 +118,7 @@ public partial class InternalLeadPage : ComponentBase
         try
         {
             var result = await _api.RegisterAsync(
-                new RegisterLeadRequest(partnerId, _name.Trim(), _contact.Trim(), _email.Trim(), _reason.Trim(), _source, _partyKind),
+                new RegisterLeadRequest(partnerId, _name.Trim(), _contact.Trim(), _email.Trim(), _reason.Trim(), _source, _partyKind, _taxIdentifier.Trim(), _partyKind == "company" && !string.IsNullOrWhiteSpace(_legalName) ? _legalName.Trim() : null),
                 CancellationToken.None);
             if (!result.IsSuccess || result.Value is null)
             {

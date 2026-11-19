@@ -29,6 +29,7 @@ public static class AuthEndpoints
             services.AddScoped<ProvisionInternalUserHandler>();
             services.AddScoped<PatchInternalUserHandler>();
             services.AddScoped<PatchInternalUserProfilesHandler>();
+            services.AddScoped<ListInternalUsersHandler>();
             services.AddScoped<RequestPartnerAccessCodeHandler>();
             services.AddScoped<VerifyPartnerAccessCodeHandler>();
             services.AddScoped<TemplateCommandHandler>();

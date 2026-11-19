@@ -6,16 +6,21 @@ using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 
 namespace Justina.Api.Features.Access;
+
+public sealed class InternalEmailAlreadyInUseException() : Exception;
 
 public sealed class ProvisionInternalUserHandler(
     JustinaDbContext dbContext,
     HostIdentityAdapter hostIdentityAdapter,
     IdentityMessageEnvelopeProtector envelopeProtector,
     IOptions<IdentitySecurityOptions> identityOptions,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    UserManager<AppIdentityUser> userManager,
+    RoleManager<IdentityRole<Guid>> roleManager)
 {
     /// <summary>
     /// Creates an invited internal account and queues a protected, single-use activation message.
@@ -25,7 +30,8 @@ public sealed class ProvisionInternalUserHandler(
         string displayName,
         string email,
         Uri trustedPublicOrigin,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<string>? profiles = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         if (displayName.Trim().Length > 256)
@@ -34,6 +40,8 @@ public sealed class ProvisionInternalUserHandler(
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        if (profiles is not null && profiles.Any(profile => profile is not (InternalProfileRoles.Lawyer or InternalProfileRoles.Commercial)))
+            throw new ArgumentException("Only lawyer and commercial profiles are supported.", nameof(profiles));
         ArgumentNullException.ThrowIfNull(trustedPublicOrigin);
         if (!trustedPublicOrigin.IsAbsoluteUri || trustedPublicOrigin.Scheme != Uri.UriSchemeHttps)
         {
@@ -41,6 +49,14 @@ public sealed class ProvisionInternalUserHandler(
         }
 
         ValidateTrustedOrigin(trustedPublicOrigin);
+        var normalizedEmail = userManager.NormalizeEmail(email.Trim());
+        var normalizedName = userManager.NormalizeName(email.Trim());
+        if (await dbContext.Users.AsNoTracking().AnyAsync(
+                user => user.NormalizedEmail == normalizedEmail || user.NormalizedUserName == normalizedName,
+                cancellationToken).ConfigureAwait(false))
+        {
+            throw new InternalEmailAlreadyInUseException();
+        }
         var now = timeProvider.GetUtcNow();
         var adminUser = new AdminUserEntity(
             Guid.NewGuid(),
@@ -58,6 +74,20 @@ public sealed class ProvisionInternalUserHandler(
             adminUser.Id,
             email.Trim(),
             cancellationToken).ConfigureAwait(false);
+
+        var identityUser = await userManager.FindByIdAsync(account.IdentityUserId.ToString("D")).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The internal identity could not be created.");
+        foreach (var profile in (profiles ?? []).Distinct(StringComparer.Ordinal))
+        {
+            if (!await roleManager.RoleExistsAsync(profile).ConfigureAwait(false))
+            {
+                var created = await roleManager.CreateAsync(new IdentityRole<Guid>(profile)).ConfigureAwait(false);
+                if (!created.Succeeded && !await roleManager.RoleExistsAsync(profile).ConfigureAwait(false))
+                    throw new InvalidOperationException("The internal profile could not be created.");
+            }
+            if (!(await userManager.AddToRoleAsync(identityUser, profile).ConfigureAwait(false)).Succeeded)
+                throw new InvalidOperationException("The internal profile could not be assigned.");
+        }
 
         await QueueActivationAsync(account, trustedPublicOrigin, now, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

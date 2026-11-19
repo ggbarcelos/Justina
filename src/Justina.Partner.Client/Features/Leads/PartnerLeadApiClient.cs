@@ -47,6 +47,40 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
             response.IsSuccessStatusCode ? new Dictionary<string, string[]>() : await ReadErrorsAsync(response, cancellationToken).ConfigureAwait(false));
     }
 
+    public async Task<PartnerLeadApiResult<PartnerLeadActionResult>> UpdateAsync(Guid attendanceId, PartnerLeadEditRequest payload, CancellationToken cancellationToken)
+    {
+        var csrf = await GetCsrfTokenAsync(cancellationToken).ConfigureAwait(false);
+        using var request = CreateRequest(HttpMethod.Put, $"{Api}/attendances/{attendanceId:D}/lead");
+        request.Content = JsonContent.Create(payload, options: JsonOptions);
+        request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<PartnerLeadActionResult>(JsonOptions, cancellationToken).ConfigureAwait(false) : null;
+        return new(response.StatusCode, body, response.IsSuccessStatusCode ? new Dictionary<string, string[]>() : await ReadErrorsAsync(response, cancellationToken).ConfigureAwait(false));
+    }
+
+    public async Task<PartnerLeadApiResult<bool>> DeleteAsync(Guid attendanceId, long expectedVersion, CancellationToken cancellationToken)
+    {
+        var csrf = await GetCsrfTokenAsync(cancellationToken).ConfigureAwait(false);
+        using var request = CreateRequest(HttpMethod.Delete, $"{Api}/attendances/{attendanceId:D}/lead?expectedVersion={expectedVersion}");
+        request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return new(response.StatusCode, response.IsSuccessStatusCode, response.IsSuccessStatusCode ? new Dictionary<string, string[]>() : await ReadErrorsAsync(response, cancellationToken).ConfigureAwait(false));
+    }
+
+    public async Task<PartnerLeadApiResult<PartnerLeadActionResult>> RequestMeetingAsync(
+        Guid attendanceId,
+        PartnerMeetingRequest payload,
+        CancellationToken cancellationToken)
+    {
+        var csrf = await GetCsrfTokenAsync(cancellationToken).ConfigureAwait(false);
+        using var request = CreateRequest(HttpMethod.Post, $"{Api}/attendances/{attendanceId:D}/meeting-request");
+        request.Content = JsonContent.Create(payload, options: JsonOptions);
+        request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<PartnerLeadActionResult>(JsonOptions, cancellationToken).ConfigureAwait(false) : null;
+        return new(response.StatusCode, body, response.IsSuccessStatusCode ? new Dictionary<string, string[]>() : await ReadErrorsAsync(response, cancellationToken).ConfigureAwait(false));
+    }
+
     public async Task<PartnerLeadApiResult<PartnerLeadDocumentUploaded>> UploadInitialPdfAsync(
         Guid attendanceId,
         IBrowserFile file,
@@ -129,7 +163,7 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
     private sealed record CsrfResponse(string Token);
 }
 
-internal sealed record PartnerLeadRequest(string Name, string Contact, string Email, string Reason, string Source, string PartyKind);
+internal sealed record PartnerLeadRequest(string Name, string Contact, string Email, string Reason, string Source, string PartyKind, string TaxIdentifier, string? LegalName, string Temperature);
 internal sealed record PartnerLeadCreated(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
 internal sealed record PartnerLeadDocumentUploaded(Guid DocumentId, Guid AttendanceId, DateTimeOffset UploadedAt, string State);
 internal sealed record PartnerLeadApiResult<T>(HttpStatusCode StatusCode, T? Value, IReadOnlyDictionary<string, string[]> Errors)
@@ -138,6 +172,10 @@ internal sealed record PartnerLeadApiResult<T>(HttpStatusCode StatusCode, T? Val
 }
 
 internal sealed record PartnerAttendancePage(IReadOnlyList<PartnerAttendanceItem> Items, int Page, int PageSize, int TotalCount);
-internal sealed record PartnerAttendanceItem(Guid Id, string Stage, string Status, string Temperature, string NextAction, DateTimeOffset? NextActionAt);
-internal sealed record PartnerAttendanceDetail(Guid Id, string Stage, string Status, string Temperature, string NextAction, DateTimeOffset? NextActionAt, PartnerAttendanceLead Lead);
-internal sealed record PartnerAttendanceLead(string Name, string Contact, string Email, string Reason, string Source, string PartyKind, DateTimeOffset CreatedAt);
+internal sealed record PartnerAttendanceItem(Guid Id, string Stage, string Status, string Temperature);
+internal sealed record PartnerAttendanceDetail(Guid Id, string Stage, string Status, string Temperature, string NextAction, DateTimeOffset? NextActionAt, DateTimeOffset? CreatedAt, long Version, string MeetingRequestStatus, DateTimeOffset? MeetingRequestedAt, DateTimeOffset? MeetingScheduledAt, string? MeetingTimeZoneId, string? MeetingUrl, PartnerAttendanceLead Lead, bool IsDeleted);
+internal sealed record PartnerAttendanceLead(string Name, string Contact, string Email, string Reason, string Source, string PartyKind, string? TaxIdentifier, string? LegalName, DateTimeOffset CreatedAt);
+internal sealed record PartnerLeadEditRequest(string Name, string Contact, string Email, string Reason, string Source, long ExpectedVersion);
+internal sealed record PartnerLeadActionResult(Guid AttendanceId, long Version);
+internal sealed record PartnerMeetingSuggestion(DateTimeOffset At);
+internal sealed record PartnerMeetingRequest(IReadOnlyList<PartnerMeetingSuggestion> Suggestions, string TimeZoneId, long ExpectedVersion);

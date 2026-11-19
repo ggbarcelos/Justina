@@ -45,12 +45,16 @@ if (bootstrapMode || resendBootstrapMode)
 builder.Services.AddApiDefaults();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<OutlookConnectionHandler>();
+builder.Services.AddScoped<IOutlookMeetingAvailabilityProvider>(services =>
+    services.GetRequiredService<OutlookConnectionHandler>());
 builder.Services.AddJustinaAccessSecurity();
 builder.Services.AddResourceAuthorization();
 builder.Services.AddAccessEndpointHandlers();
 if (!migrationMode)
 {
     builder.Services.AddLeadFeature();
+    builder.Services.AddSignalR();
+    builder.Services.AddSingleton<LeadCrmRealtimePublisher>();
     builder.Services.AddDocumentFeature(builder.Configuration);
     builder.Services.AddMinutesFeature();
     builder.Services.AddMinutesEndpointHandlers();
@@ -60,6 +64,7 @@ if (!migrationMode)
 if (!migrationMode)
 {
     builder.Services.AddScoped<GetOfflineSummariesHandler>();
+    builder.Services.AddScoped<RecordMeetingOccurrenceHandler>();
 }
 
 builder.Services.AddHttpClient<IGraphAccessTokenProvider, SchedulingTokenProvider>();
@@ -101,6 +106,10 @@ if (app.Environment.IsDevelopment())
 app.MapAccessEndpoints();
 app.MapOutlookConnections();
 app.MapLeadEndpoints();
+app.MapHub<LeadCrmHub>($"{ApiDefaults.ApiV1Prefix}/hubs/lead-crm")
+    .RequireAuthorization(policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
+        context.Resource is HttpContext httpContext
+        && httpContext.Features.Get<PublicRequestContext>()?.Audience is PublicAudience.Internal or PublicAudience.Partner));
 app.MapDocumentEndpoints();
 app.MapSchedulingEndpoints();
 app.MapMeetingOccurrenceEndpoints();

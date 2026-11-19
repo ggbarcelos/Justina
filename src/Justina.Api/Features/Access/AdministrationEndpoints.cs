@@ -6,6 +6,7 @@ using Justina.Api.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Justina.Api.Features.Access;
 
@@ -49,6 +50,7 @@ public static class AdministrationEndpoints
         group.MapPost("/partners/{partnerId:guid}/contacts/preview", PreviewContactAsync)
             .AddEndpointFilter<CsrfEndpointFilter>();
         group.MapGet("/access/catalog", GetAccessCatalogAsync);
+        group.MapGet("/users", ListInternalUsersAsync);
         group.MapPost("/users", ProvisionInternalUserAsync).AddEndpointFilter<CsrfEndpointFilter>();
         group.MapPost("/users/{userId:guid}/activation", ResendInternalActivationAsync)
             .AddEndpointFilter<CsrfEndpointFilter>();
@@ -57,6 +59,15 @@ public static class AdministrationEndpoints
             .AddEndpointFilter<CsrfEndpointFilter>();
 
         return endpoints;
+    }
+
+    private static async Task<IResult> ListInternalUsersAsync(HttpContext context,
+        [FromServices] ListInternalUsersHandler handler, CancellationToken cancellationToken)
+    {
+        if (!TryGetAdministrator(context, out _)) return Results.Forbid();
+        if (!TryReadPage(context, out var page, out var pageSize, out var error)) return error!;
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(await handler.ExecuteAsync(page, pageSize, cancellationToken).ConfigureAwait(false));
     }
 
     private static async Task<IResult> ListPartnersAsync(
@@ -394,6 +405,10 @@ public static class AdministrationEndpoints
         {
             return InvalidField("accessSetup", exception.Message);
         }
+        catch (DbUpdateException exception) when (IsDuplicateContactEmail(exception))
+        {
+            return ContactEmailConflict();
+        }
         catch (DbUpdateException)
         {
             return Conflict();
@@ -498,6 +513,10 @@ public static class AdministrationEndpoints
         catch (InvalidOperationException exception)
         {
             return InvalidField(accessSetup is null ? "state" : "accessSetup", exception.Message);
+        }
+        catch (DbUpdateException exception) when (IsDuplicateContactEmail(exception))
+        {
+            return ContactEmailConflict();
         }
         catch (DbUpdateException)
         {
@@ -700,13 +719,18 @@ public static class AdministrationEndpoints
                 request.Name.Trim(),
                 request.Email!.Trim(),
                 publicRequest.Origin,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                request.Profiles).ConfigureAwait(false);
             return Results.Json(new InternalUserResponse(
                 account.AdminUserId,
                 request.Name.Trim(),
                 account.Email,
                 "invited",
                 1), statusCode: StatusCodes.Status201Created);
+        }
+        catch (InternalEmailAlreadyInUseException)
+        {
+            return InternalEmailConflict();
         }
         catch (ArgumentException exception)
         {
@@ -715,6 +739,11 @@ public static class AdministrationEndpoints
         catch (InvalidOperationException)
         {
             return Conflict();
+        }
+        catch (DbUpdateException exception) when (exception.GetBaseException() is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_identity_users_normalized_email" or "UserNameIndex" })
+        {
+            return InternalEmailConflict();
         }
         catch (DbUpdateException)
         {
@@ -1293,6 +1322,24 @@ public static class AdministrationEndpoints
         [field] = [message]
     });
 
+    private static IResult InternalEmailConflict() => Results.ValidationProblem(
+        new Dictionary<string, string[]> { ["email"] = ["Este e-mail já está cadastrado. Procure a conta existente ou use outro e-mail."] },
+        statusCode: StatusCodes.Status409Conflict,
+        title: "E-mail já cadastrado.");
+
+    private static IResult ContactEmailConflict() => Results.ValidationProblem(
+        new Dictionary<string, string[]>
+        {
+            ["email"] = ["Este e-mail já está associado a outro contato de parceiro."]
+        },
+        statusCode: StatusCodes.Status409Conflict,
+        title: "E-mail já cadastrado.");
+
+    private static bool IsDuplicateContactEmail(DbUpdateException exception) =>
+        exception.GetBaseException() is PostgresException postgres
+        && postgres.SqlState == PostgresErrorCodes.UniqueViolation
+        && postgres.ConstraintName == "ux_partner_contacts_normalized_email";
+
     private static IResult InvalidDomainField(ArgumentException exception)
     {
         var field = exception.ParamName?.ToLowerInvariant() switch
@@ -1366,7 +1413,7 @@ public static class AdministrationEndpoints
         PermissionAdjustmentRequest[]? Adjustments,
         string[]? VisibleMenus);
 
-    private sealed record ProvisionInternalUserRequest(string? Name, string? Email);
+    private sealed record ProvisionInternalUserRequest(string? Name, string? Email, string[]? Profiles);
 
     private sealed record PreviewContactRequest(
         string? Name,

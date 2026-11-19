@@ -175,8 +175,8 @@ public sealed class AccessEndpointsTests
             }
 
             _ = await AccessEndpointTestSupport.LoginInternalAsync(targetClient, target, cancellationToken);
-            using var noLongerLawyer = await targetClient.GetAsync("/api/v1/attendances", cancellationToken);
-            Assert.Equal(HttpStatusCode.Forbidden, noLongerLawyer.StatusCode);
+            using var commercialCrm = await targetClient.GetAsync("/api/v1/attendances", cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, commercialCrm.StatusCode);
 
             using var stale = await AccessEndpointTestSupport.SendJsonAsync(
                 administratorClient,
@@ -561,7 +561,7 @@ public sealed class AccessEndpointsTests
                 HttpMethod.Post,
                 "/api/v1/users",
                 csrf,
-                new { name = "Staff Member", email },
+                new { name = "Staff Member", email, profiles = new[] { "commercial", "lawyer" } },
                 cancellationToken);
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
@@ -591,7 +591,26 @@ public sealed class AccessEndpointsTests
                 Assert.Equal(email.ToUpperInvariant(), identityUser.NormalizedEmail);
                 var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppIdentityUser>>();
                 Assert.False(await userManager.IsInRoleAsync(identityUser, "administrator"));
+                Assert.True(await userManager.IsInRoleAsync(identityUser, "commercial"));
+                Assert.True(await userManager.IsInRoleAsync(identityUser, "lawyer"));
                 Assert.Equal(contactCountBefore, await dbContext.PartnerContacts.CountAsync(cancellationToken));
+            }
+
+            using var duplicate = await AccessEndpointTestSupport.SendJsonAsync(
+                client, HttpMethod.Post, "/api/v1/users", csrf,
+                new { name = "Duplicate Staff", email = email.ToUpperInvariant(), profiles = new[] { "commercial" } },
+                cancellationToken);
+            Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+            using (var duplicateDocument = JsonDocument.Parse(await duplicate.Content.ReadAsStringAsync(cancellationToken)))
+            {
+                Assert.Contains("já está cadastrado", duplicateDocument.RootElement.GetProperty("errors")
+                    .GetProperty("email")[0].GetString());
+            }
+            await using (var duplicateScope = factory.Services.CreateAsyncScope())
+            {
+                var dbContext = duplicateScope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                Assert.False(await dbContext.AdminUsers.AnyAsync(
+                    item => item.DisplayName == "Duplicate Staff", cancellationToken));
             }
 
             await factory.DeleteUserAsync(provisionedIdentityUserId, cancellationToken);
@@ -904,6 +923,71 @@ public sealed class AccessEndpointsTests
         finally
         {
             await factory.DeleteUserAsync(target.Id, cancellationToken);
+            await factory.DeleteUserAsync(administrator.Id, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Duplicate_partner_contact_email_returns_an_email_conflict()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase,
+            "Set JUSTINA_TEST_POSTGRES to an isolated disposable PostgreSQL database to run contact email conflict tests.");
+        await factory.MigrateAsync(cancellationToken);
+        var administrator = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, administrator, cancellationToken);
+            var partner = await CreatePartnerAsync(
+                client,
+                csrf,
+                "company",
+                "Duplicate Contact Email Partner",
+                null,
+                NewValidCnpj(),
+                cancellationToken);
+            var accessLevel = GetInitialAccessLevel(factory);
+            var email = $"duplicate-contact-{Guid.NewGuid():N}@example.test";
+            await CreateContactAsync(
+                client,
+                csrf,
+                partner.Id,
+                "Original Contact",
+                email,
+                accessLevel,
+                [LeadsCreateGrant],
+                cancellationToken);
+
+            using var duplicate = await AccessEndpointTestSupport.SendJsonAsync(
+                client,
+                HttpMethod.Post,
+                $"/api/v1/partners/{partner.Id:D}/contacts",
+                csrf,
+                CreateContactRequest(
+                    "Duplicate Contact",
+                    email,
+                    accessLevel,
+                    [new { grant = LeadsCreateGrant, isGranted = true }]),
+                cancellationToken);
+
+            Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+            using var document = JsonDocument.Parse(await duplicate.Content.ReadAsStringAsync(cancellationToken));
+            Assert.Equal("E-mail já cadastrado.", document.RootElement.GetProperty("title").GetString());
+            Assert.Equal(
+                "Este e-mail já está associado a outro contato de parceiro.",
+                document.RootElement.GetProperty("errors").GetProperty("email")[0].GetString());
+
+            await using var scope = factory.Services.CreateAsyncScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            Assert.Equal(1, await dbContext.PartnerContacts.CountAsync(
+                item => item.NormalizedEmail == email,
+                cancellationToken));
+        }
+        finally
+        {
             await factory.DeleteUserAsync(administrator.Id, cancellationToken);
         }
     }

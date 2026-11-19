@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Security.Claims;
 using Justina.Api.Features.Access;
 using Justina.Api.Features.Minutes;
+using Justina.Api.Features.Leads;
 using Justina.Api.Features.Scheduling;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
@@ -26,6 +27,44 @@ public sealed class WorkerAuthorizationTests
     private const string SyntheticPurpose = SyntheticMinutesGenerationPurposePolicy.PurposeKey;
 
     [Fact]
+    public async Task Worker_persists_AI_output_as_proposed_without_confirming_fields()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new MinutesWorkerApiFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, cancellationToken);
+        await factory.MigrateAsync(cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        var partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
+        var attendanceId = await CreateAttendanceAsync(factory, partnerId, user.AdminUserId, cancellationToken);
+        var meeting = await CreateSyntheticMeetingAsync(factory, attendanceId, user.AdminUserId, cancellationToken);
+        factory.AiTransport.Response = new MinutesAiResponse([new MinutesAiFieldProposal("subject", "synthetic proposal")]);
+
+        await EnqueueMinutesAsync(factory, user, attendanceId, meeting.MeetingId, version: 1, cancellationToken);
+        await ProcessPendingMinutesAsync(factory, cancellationToken);
+
+        Assert.Single(factory.AiTransport.Calls);
+        Assert.Equal(0, await CountPendingMinutesOperationsAsync(factory, attendanceId, cancellationToken));
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+        var operation = await db.ExternalOperations.AsNoTracking().SingleAsync(
+            x => x.AttendanceId == attendanceId && x.OperationType == GenerateMinutesHandler.OperationType,
+            cancellationToken);
+        Assert.Equal(ExternalOperationState.Succeeded, operation.State);
+        var minute = await db.Minutes.AsNoTracking().Include(x => x.Versions).ThenInclude(x => x.Fields)
+            .SingleAsync(x => x.MeetingId == meeting.MeetingId, cancellationToken);
+        var version = Assert.Single(minute.Versions);
+        Assert.Equal(MinuteVersionStates.Draft, version.State);
+        Assert.Null(version.ConfirmedAt);
+        var field = Assert.Single(version.Fields);
+        Assert.Equal(MinuteFieldStates.Proposed, field.State);
+        Assert.Equal("synthetic proposal", field.Value);
+        Assert.Equal("ai", field.SourceOrigin);
+        Assert.Equal(meeting.SourceId, field.SourceContentId);
+        Assert.Null(field.ConfirmedAt);
+        Assert.Null(field.ConfirmedByUserId);
+    }
+
+    [Fact]
     public async Task Worker_does_not_send_minutes_to_AI_when_content_authorization_is_revoked_after_enqueue()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -35,9 +74,7 @@ public sealed class WorkerAuthorizationTests
 
         var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
         var partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
-        using var client = factory.CreateInternalClient();
-        var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
-        var attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId, cancellationToken);
+        var attendanceId = await CreateAttendanceAsync(factory, partnerId, user.AdminUserId, cancellationToken);
         var meeting = await CreateSyntheticMeetingAsync(factory, attendanceId, user.AdminUserId, cancellationToken);
 
         await EnqueueMinutesAsync(factory, user, attendanceId, meeting.MeetingId, version: 1, cancellationToken);
@@ -66,9 +103,7 @@ public sealed class WorkerAuthorizationTests
 
         var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
         var partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
-        using var client = factory.CreateInternalClient();
-        var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
-        var attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId, cancellationToken);
+        var attendanceId = await CreateAttendanceAsync(factory, partnerId, user.AdminUserId, cancellationToken);
         var meeting = await CreateSyntheticMeetingAsync(factory, attendanceId, user.AdminUserId, cancellationToken);
 
         await EnqueueMinutesAsync(factory, user, attendanceId, meeting.MeetingId, version: 1, cancellationToken);
@@ -98,9 +133,7 @@ public sealed class WorkerAuthorizationTests
 
         var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
         var partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
-        using var client = factory.CreateInternalClient();
-        var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
-        var attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId, cancellationToken);
+        var attendanceId = await CreateAttendanceAsync(factory, partnerId, user.AdminUserId, cancellationToken);
         var meeting = await CreateSyntheticMeetingAsync(factory, attendanceId, user.AdminUserId, cancellationToken);
 
         await EnqueueMinutesAsync(factory, user, attendanceId, meeting.MeetingId, version: 1, cancellationToken);
@@ -129,9 +162,7 @@ public sealed class WorkerAuthorizationTests
 
         var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
         var partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
-        using var client = factory.CreateInternalClient();
-        var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
-        var attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId, cancellationToken);
+        var attendanceId = await CreateAttendanceAsync(factory, partnerId, user.AdminUserId, cancellationToken);
         var meeting = await CreateSyntheticMeetingAsync(
             factory,
             attendanceId,
@@ -162,9 +193,7 @@ public sealed class WorkerAuthorizationTests
 
         var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
         var partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
-        using var client = factory.CreateInternalClient();
-        var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
-        var attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId, cancellationToken);
+        var attendanceId = await CreateAttendanceAsync(factory, partnerId, user.AdminUserId, cancellationToken);
         var meeting = await CreateSyntheticMeetingAsync(factory, attendanceId, user.AdminUserId, cancellationToken);
 
         await EnqueueMinutesAsync(factory, user, attendanceId, meeting.MeetingId, version: 1, cancellationToken);
@@ -190,9 +219,7 @@ public sealed class WorkerAuthorizationTests
 
         var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
         var partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
-        using var client = factory.CreateInternalClient();
-        var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
-        var attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId, cancellationToken);
+        var attendanceId = await CreateAttendanceAsync(factory, partnerId, user.AdminUserId, cancellationToken);
         var meeting = await CreateSyntheticMeetingAsync(
             factory,
             attendanceId,
@@ -223,6 +250,20 @@ public sealed class WorkerAuthorizationTests
             factory.Services.GetRequiredService<IMinutesGenerationPurposePolicy>());
         Assert.IsType<FailClosedMinutesGenerationRolePolicy>(
             factory.Services.GetRequiredService<IMinutesGenerationRolePolicy>());
+    }
+
+    private static async Task<Guid> CreateAttendanceAsync(
+        MinutesWorkerApiFactory factory, Guid partnerId, Guid actorId, CancellationToken cancellationToken)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        var leadId = Guid.NewGuid();
+        var attendanceId = Guid.NewGuid();
+        db.Leads.Add(new LeadEntity(leadId, partnerId, actorId, "Synthetic", "contact", "synthetic@example.test", "reason", "internal", now));
+        db.Attendances.Add(new AttendanceEntity(attendanceId, leadId, partnerId, actorId, null, now));
+        await db.SaveChangesAsync(cancellationToken);
+        return attendanceId;
     }
 
     private static async Task<SyntheticMeeting> CreateSyntheticMeetingAsync(
@@ -521,10 +562,15 @@ internal sealed class RecordingMinutesAiTransport
     private readonly ConcurrentQueue<RecordedAiCall> calls = new();
 
     public IReadOnlyCollection<RecordedAiCall> Calls => calls.ToArray();
+    public MinutesAiResponse? Response { get; set; }
 
     public object? Record(MethodInfo? method, object?[]? arguments)
     {
         calls.Enqueue(new RecordedAiCall(method, arguments ?? []));
+        if (Response is not null && method?.ReturnType == typeof(Task<MinutesAiResponse>))
+        {
+            return Task.FromResult(Response);
+        }
         return RecordingDispatchProxy.DefaultReturn(method?.ReturnType);
     }
 }

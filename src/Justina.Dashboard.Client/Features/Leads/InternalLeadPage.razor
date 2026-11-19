@@ -119,7 +119,7 @@
                 </div>
                 <div class="lead-field-grid">
                     <div class="lead-field">
-                        <label for="lead-name">Nome</label>
+                        <label for="lead-name">@(_partyKind == "individual" ? "Nome completo" : "Nome da pessoa de contato/representante")</label>
                         <input id="lead-name" @bind="_name" @bind:event="oninput" autocomplete="name" maxlength="256" required disabled="@_isSubmitting" />
                     </div>
                     <div class="lead-field">
@@ -144,13 +144,26 @@
                     </div>
                     <div class="lead-field">
                         <label for="lead-party-kind">Tipo de cliente</label>
-                        <select id="lead-party-kind" @bind="_partyKind" disabled="@_isSubmitting">
-                            <option value="unknown">Ainda não sei</option>
+                        <select id="lead-party-kind" @bind="_partyKind" required disabled="@_isSubmitting">
+                            <option value="">Selecione</option>
                             <option value="individual">Pessoa física</option>
                             <option value="company">Pessoa jurídica</option>
                         </select>
-                        <small>CPF/CNPJ será solicitado somente quando os dados cadastrais forem necessários para o contrato.</small>
                     </div>
+                    @if (_partyKind is "individual" or "company")
+                    {
+                        <div class="lead-field">
+                            <label for="lead-tax-identifier">@(_partyKind == "individual" ? "CPF" : "CNPJ")</label>
+                            <input id="lead-tax-identifier" @bind="_taxIdentifier" @bind:event="oninput" autocomplete="off" maxlength="18" required disabled="@_isSubmitting" />
+                        </div>
+                    }
+                    @if (_partyKind == "company")
+                    {
+                        <div class="lead-field">
+                            <label for="lead-legal-name">Razão social</label>
+                            <input id="lead-legal-name" @bind="_legalName" @bind:event="oninput" autocomplete="organization" maxlength="256" required disabled="@_isSubmitting" />
+                        </div>
+                    }
                     <div class="lead-field lead-field--wide">
                         <label for="lead-reason">Motivo do contato</label>
                         <textarea id="lead-reason" @bind="_reason" @bind:event="oninput" rows="5" maxlength="4000" required disabled="@_isSubmitting"></textarea>

@@ -24,9 +24,39 @@ public sealed class OutlookConnection
     public DateTimeOffset ExpiresAt { get; set; }
 }
 
+public sealed record OutlookAvailabilityProposal(Guid OptionId, DateTimeOffset StartAt, DateTimeOffset EndAt);
+
+public enum OutlookAvailabilityStatus
+{
+    Available,
+    Busy,
+    Unverified
+}
+
+public sealed record OutlookAvailabilityOption(Guid OptionId, OutlookAvailabilityStatus Status);
+
+public sealed record OutlookMeetingAvailability(bool CalendarConnected, IReadOnlyList<OutlookAvailabilityOption> Options);
+
+public interface IOutlookMeetingAvailabilityProvider
+{
+    Task<IReadOnlySet<Guid>> GetConnectedUserIdsAsync(
+        IReadOnlyCollection<Guid> participantUserIds,
+        CancellationToken cancellationToken);
+
+    Task<OutlookMeetingAvailability> CompareOptionsAsync(
+        Guid participantUserId,
+        IReadOnlyList<OutlookAvailabilityProposal> proposals,
+        CancellationToken cancellationToken);
+}
+
+public sealed class OutlookCalendarUnavailableException(Exception innerException)
+    : Exception("The participant's Outlook calendar could not be checked.", innerException)
+{
+}
+
 public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration config,
     IDataProtectionProvider protection, IHttpClientFactory clients, TimeProvider clock,
-    ILogger<OutlookConnectionHandler>? logger = null)
+    ILogger<OutlookConnectionHandler>? logger = null) : IOutlookMeetingAvailabilityProvider
 {
     private const string Authority = "common";
     private const string Scope = "offline_access User.Read Calendars.Read";
@@ -35,6 +65,23 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
     private bool Configured => Guid.TryParse(Setting("ClientId"), out _)
         && !string.IsNullOrWhiteSpace(Setting("ClientSecret"))
         && Uri.TryCreate(Setting("RedirectUri"), UriKind.Absolute, out var uri) && uri.Scheme == "https";
+
+    public bool IsConfigured => Configured;
+
+    public async Task<IReadOnlySet<Guid>> GetConnectedUserIdsAsync(
+        IReadOnlyCollection<Guid> participantUserIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(participantUserIds);
+        if (!Configured || participantUserIds.Count == 0) return new HashSet<Guid>();
+        var ids = participantUserIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (ids.Length == 0) return new HashSet<Guid>();
+        var connectedIds = await db.Set<OutlookConnection>().AsNoTracking()
+            .Where(item => ids.Contains(item.UserId) && item.ProtectedRefreshToken != null)
+            .Select(item => item.UserId)
+            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        return connectedIds.ToHashSet();
+    }
 
     public async Task<IResult> StatusAsync(Guid userId, CancellationToken ct)
     {
@@ -155,6 +202,127 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
             return Failure("Não foi possível consultar a agenda. Tente novamente. Nenhum horário foi considerado livre.", 502);
         }
     }
+
+    public async Task<OutlookMeetingAvailability> CompareOptionsAsync(
+        Guid participantUserId,
+        IReadOnlyList<OutlookAvailabilityProposal> proposals,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(proposals);
+        if (participantUserId == Guid.Empty || proposals.Count is < 1 or > 12
+            || proposals.Any(item => item.OptionId == Guid.Empty || item.EndAt <= item.StartAt)
+            || proposals.Select(item => item.OptionId).Distinct().Count() != proposals.Count)
+        {
+            throw new ArgumentException("Meeting availability requires one to twelve distinct, valid proposals.", nameof(proposals));
+        }
+
+        if (!Configured)
+        {
+            return Unverified(proposals);
+        }
+
+        var connection = await db.Set<OutlookConnection>()
+            .SingleOrDefaultAsync(item => item.UserId == participantUserId, cancellationToken)
+            .ConfigureAwait(false);
+        if (connection?.ProtectedRefreshToken is null)
+        {
+            return Unverified(proposals);
+        }
+
+        try
+        {
+            var token = await TokenAsync(new()
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = Protector.Unprotect(connection.ProtectedRefreshToken)
+            }, cancellationToken).ConfigureAwait(false);
+            if (token.TryGetProperty("refresh_token", out var refresh))
+            {
+                connection.ProtectedRefreshToken = Protector.Protect(refresh.GetString()!);
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            var accessToken = token.GetProperty("access_token").GetString();
+            if (string.IsNullOrWhiteSpace(accessToken))
+                throw new JsonException("Microsoft token response did not include an access token.");
+
+            var options = new List<OutlookAvailabilityOption>(proposals.Count);
+            foreach (var proposal in proposals)
+            {
+                var busy = await IsBusyAsync(accessToken, proposal, cancellationToken).ConfigureAwait(false);
+                options.Add(new OutlookAvailabilityOption(proposal.OptionId,
+                    busy ? OutlookAvailabilityStatus.Busy : OutlookAvailabilityStatus.Available));
+            }
+
+            return new OutlookMeetingAvailability(true, options);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException
+            or CryptographicException or FormatException or InvalidOperationException)
+        {
+            if (exception is OutlookProviderException provider)
+            {
+                logger?.LogWarning("Outlook meeting availability failed: {Operation}, HTTP {Status}, code {Code}",
+                    provider.Operation, (int?)provider.StatusCode, provider.Code);
+            }
+            else
+            {
+                logger?.LogWarning("Outlook meeting availability failed: {FailureType}", exception.GetType().Name);
+            }
+
+            throw new OutlookCalendarUnavailableException(exception);
+        }
+    }
+
+    private async Task<bool> IsBusyAsync(string accessToken, OutlookAvailabilityProposal proposal, CancellationToken cancellationToken)
+    {
+        string? next = QueryHelpers.AddQueryString("https://graph.microsoft.com/v1.0/me/calendar/calendarView",
+            new Dictionary<string, string?>
+            {
+                ["startDateTime"] = proposal.StartAt.ToUniversalTime().ToString("O"),
+                ["endDateTime"] = proposal.EndAt.ToUniversalTime().ToString("O"),
+                ["$select"] = "start,end,showAs,isCancelled",
+                ["$top"] = "100"
+            });
+        var pages = 0;
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        while (next is not null)
+        {
+            var uri = new Uri(next);
+            if (uri.Scheme != Uri.UriSchemeHttps || uri.Host != "graph.microsoft.com"
+                || ++pages > 100 || !visited.Add(uri.AbsoluteUri))
+            {
+                throw new HttpRequestException("Microsoft Graph returned an invalid calendar page.");
+            }
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            request.Headers.TryAddWithoutValidation("Prefer", "outlook.timezone=\"UTC\"");
+            using var response = await clients.CreateClient().SendAsync(request, cancellationToken).ConfigureAwait(false);
+            await EnsureProviderSuccessAsync(response, "calendar", cancellationToken).ConfigureAwait(false);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+            foreach (var item in document.RootElement.GetProperty("value").EnumerateArray())
+            {
+                var isCancelled = item.TryGetProperty("isCancelled", out var cancelled) && cancelled.ValueKind == JsonValueKind.True;
+                var showAs = GetText(item, "showAs");
+                if (isCancelled || string.Equals(showAs, "free", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var busyStart = ParseTime(item.GetProperty("start"));
+                var busyEnd = ParseTime(item.GetProperty("end"));
+                if (busyStart < proposal.EndAt && proposal.StartAt < busyEnd) return true;
+            }
+
+            next = document.RootElement.TryGetProperty("@odata.nextLink", out var link) ? link.GetString() : null;
+        }
+
+        return false;
+    }
+
+    private static OutlookMeetingAvailability Unverified(IReadOnlyList<OutlookAvailabilityProposal> proposals) =>
+        new(false, proposals.Select(item => new OutlookAvailabilityOption(item.OptionId, OutlookAvailabilityStatus.Unverified)).ToArray());
 
     private static DateTimeOffset ParseTime(JsonElement element) => DateTimeOffset.Parse(
         element.GetProperty("dateTime").GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).ToUniversalTime();

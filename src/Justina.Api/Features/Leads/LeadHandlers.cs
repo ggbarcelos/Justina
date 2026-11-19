@@ -1,10 +1,13 @@
 using Justina.AdminCore.Administration;
 using Justina.Api.Features.Access;
+using Justina.Api.Features.CalendarConnections;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
+using Justina.Api.Infrastructure.Messaging;
 using Justina.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Justina.Api.Features.Leads;
 
@@ -15,11 +18,18 @@ public sealed record RegisterLeadRequest(
     string? Email,
     string? Reason,
     string? Source = null,
-    string? PartyKind = null);
+    string? PartyKind = null,
+    string? TaxIdentifier = null,
+    string? LegalName = null,
+    string? Temperature = null);
 
 public sealed record RegisterLeadResponse(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
 
-public sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo, string Temperature, string NextAction, DateTimeOffset? NextActionAt);
+public sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo,
+    Guid? MeetingParticipantUserId, string? MeetingParticipantName, bool? MeetingParticipantCalendarConnected,
+    string Temperature, string LeadName, string PartnerName, string MeetingRequestStatus,
+    DateTimeOffset? MeetingRequestedAt, DateTimeOffset? MeetingScheduledAt, string? MeetingUrl,
+    DateTimeOffset CreatedAt, long Version);
 
 public sealed record AttendanceQueueResponse(
     IReadOnlyList<AttendanceQueueItem> Items,
@@ -38,6 +48,8 @@ public sealed record AttendanceLeadDetails(
     string Origin,
     string Source,
     string PartyKind,
+    string? TaxIdentifier,
+    string? LegalName,
     DateTimeOffset CreatedAt);
 
 public sealed record AttendanceHistoryItem(
@@ -67,7 +79,13 @@ public sealed record AttendanceDetailResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     AttendanceLeadDetails Lead,
-    IReadOnlyList<AttendanceHistoryItem> History);
+    IReadOnlyList<AttendanceHistoryItem> History,
+    string MeetingRequestStatus,
+    DateTimeOffset? MeetingRequestedAt,
+    DateTimeOffset? MeetingScheduledAt,
+    string? MeetingTimeZoneId,
+    string? MeetingUrl,
+    bool IsDeleted);
 
 public sealed record AssignmentRequest(Guid? CommercialUserId, long ExpectedVersion);
 
@@ -80,6 +98,33 @@ public sealed record AssignmentResponse(Guid AttendanceId, Guid CommercialUserId
 public sealed record AssignmentPolicyRequest(string? Mode, long ExpectedVersion);
 
 public sealed record AssignmentPolicyResponse(string Mode, Guid? CursorUserId, Guid? UpdatedByUserId, long Version, DateTimeOffset UpdatedAt);
+public sealed record LeadEditRequest(string? Name, string? Contact, string? Email, string? Reason, string? Source, long ExpectedVersion);
+public sealed record LeadEditResponse(Guid AttendanceId, long Version);
+public sealed record MeetingRequestVersionRequest(long ExpectedVersion);
+public sealed record MeetingRequestForwardRequest(Guid ParticipantUserId, long ExpectedVersion);
+public sealed record MeetingTimeSuggestionRequest(DateTimeOffset At);
+public sealed record MeetingRequestCreateRequest(IReadOnlyList<MeetingTimeSuggestionRequest>? Suggestions, string? TimeZoneId, long ExpectedVersion);
+public sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, string? MeetingUrl, long ExpectedVersion, bool ConfirmedExternally);
+public sealed record MeetingRequestOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, bool IsSelected);
+public sealed record MeetingRequestParticipantSummary(Guid ParticipantUserId, string Name, bool CalendarConnected);
+public sealed record MeetingRequestAvailabilityOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, string Status);
+public sealed record MeetingRequestAvailabilitySummary(Guid AttendanceId, Guid ParticipantUserId, bool CalendarConnected,
+    IReadOnlyList<MeetingRequestAvailabilityOptionSummary> Options);
+public sealed record MeetingRequestSummary(
+    Guid AttendanceId,
+    string LeadName,
+    string LeadEmail,
+    string PartnerName,
+    string? RequesterContactName,
+    string? RequesterContactEmail,
+    string MeetingRequestStatus,
+    DateTimeOffset MeetingRequestedAt,
+    Guid? AssignedTo,
+    Guid? MeetingParticipantUserId,
+    string? MeetingParticipantName,
+    bool MeetingParticipantCalendarConnected,
+    long Version,
+    IReadOnlyList<MeetingRequestOptionSummary> Suggestions);
 
 /// <summary>Owns HTTP use cases for lead registration, queue/history reads, and assignment.</summary>
 public sealed class LeadCommandHandler(
@@ -88,8 +133,13 @@ public sealed class LeadCommandHandler(
     JustinaPartnerAccessAuthorizationPolicy partnerAccessPolicy,
     IAssignmentAuthorizationPolicy assignmentAuthorizationPolicy,
     UserManager<AppIdentityUser> userManager,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    NotificationDispatcher notificationDispatcher,
+    LeadCrmRealtimePublisher realtimePublisher,
+    IOutlookMeetingAvailabilityProvider outlookAvailabilityProvider,
+    IConfiguration configuration)
 {
+    private static readonly TimeSpan MeetingRequestDuration = TimeSpan.FromMinutes(60);
     private static readonly PermissionGrant LeadCreateGrant = new(
         JustinaAdministrationCatalog.ModuleKeys.Leads,
         JustinaAdministrationCatalog.ResourceKeys.Lead,
@@ -115,7 +165,10 @@ public sealed class LeadCommandHandler(
             return Results.Forbid();
         }
 
-        var validation = ValidateLead(request, requirePartnerId: actor.Audience == PublicAudience.Internal);
+        var validation = ValidateLead(
+            request,
+            requirePartnerId: actor.Audience == PublicAudience.Internal,
+            requirePartnerTemperature: actor.Audience == PublicAudience.Partner);
         if (validation is not null)
         {
             return validation;
@@ -209,18 +262,23 @@ public sealed class LeadCommandHandler(
             actor.Audience == PublicAudience.Internal ? "internal" : "partner",
             now,
             string.IsNullOrWhiteSpace(validRequest.Source) ? LeadSources.Unspecified : validRequest.Source.Trim(),
-            string.IsNullOrWhiteSpace(validRequest.PartyKind) ? LeadPartyKinds.Unknown : validRequest.PartyKind.Trim());
+            validRequest.PartyKind!.Trim(),
+            validRequest.TaxIdentifier!.Trim(),
+            string.IsNullOrWhiteSpace(validRequest.LegalName) ? null : validRequest.LegalName.Trim());
         var attendance = new AttendanceEntity(
             attendanceId,
             leadId,
             partnerId,
             actor.AdminUserId,
             assignedTo,
-            now);
+            now,
+            string.IsNullOrWhiteSpace(validRequest.Temperature)
+                ? LeadTemperatures.Unclassified
+                : validRequest.Temperature.Trim());
 
         dbContext.Leads.Add(lead);
         dbContext.Attendances.Add(attendance);
-        dbContext.AttendanceEvents.Add(new AttendanceEvent(
+        var registrationEvent = new AttendanceEvent(
             attendanceId,
             actor.AdminUserId,
             "lead.registered",
@@ -228,10 +286,18 @@ public sealed class LeadCommandHandler(
             attendanceId,
             attendance.Revision,
             now,
-            newState: attendance.Status));
+            newState: attendance.Status);
+        dbContext.AttendanceEvents.Add(registrationEvent);
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var registrationRecipients = assignedTo is Guid assignedUser
+            ? new[] { assignedUser }
+            : await assignmentAuthorizationPolicy.GetEligibleCommercialUserIdsAsync(cancellationToken).ConfigureAwait(false);
+        await EnqueueInternalPushesAsync(registrationEvent, registrationRecipients, actor.IdentityUser.Id, "lead.registered", cancellationToken)
+            .ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
+        await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
 
         return Results.Json(
             new RegisterLeadResponse(attendance.Id, attendance.Status, attendance.Stage, attendance.AssignedToUserId, attendance.Revision),
@@ -249,7 +315,7 @@ public sealed class LeadCommandHandler(
         }
 
         if (actor.Audience == PublicAudience.Internal
-            && !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser).ConfigureAwait(false))
+            && !await CanViewLeadCrmAsync(actor, cancellationToken).ConfigureAwait(false))
         {
             return Results.Forbid();
         }
@@ -271,7 +337,7 @@ public sealed class LeadCommandHandler(
             return InvalidField("page", "Page must be positive and pageSize must be between 1 and 100.");
         }
 
-        var query = dbContext.Attendances.AsNoTracking();
+        var query = dbContext.Attendances.AsNoTracking().Where(item => !item.IsDeleted);
         var stage = context.Request.Query["stage"].ToString().Trim();
         var status = context.Request.Query["status"].ToString().Trim();
         if (!string.IsNullOrEmpty(stage))
@@ -335,26 +401,44 @@ public sealed class LeadCommandHandler(
         }
 
         var totalCount = await query.CountAsync(cancellationToken).ConfigureAwait(false);
-        var orderedQuery = actor.Audience == PublicAudience.Internal
-            ? query.OrderBy(item => item.NextActionAt == null)
-                .ThenBy(item => item.NextActionAt)
-                .ThenByDescending(item => item.CreatedAt)
-                .ThenByDescending(item => item.Id)
-            : query.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id);
-        var items = await orderedQuery
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(item => new AttendanceQueueItem(
-                item.Id,
-                item.Stage,
-                item.Status,
-                item.PendingCount,
-                item.AssignedToUserId,
-                item.Temperature,
-                actor.Audience == PublicAudience.Partner ? LeadNextActions.None : item.NextAction,
-                actor.Audience == PublicAudience.Partner ? null : item.NextActionAt))
+        var orderedQuery = query.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id);
+        var items = await (from attendance in orderedQuery.Skip((page - 1) * pageSize).Take(pageSize)
+            join lead in dbContext.Leads.AsNoTracking() on attendance.LeadId equals lead.Id
+            join partner in dbContext.Partners.AsNoTracking() on attendance.PartnerId equals partner.Id
+            join participantRow in dbContext.AdminUsers.AsNoTracking() on attendance.MeetingParticipantUserId equals participantRow.Id into participantJoin
+            from participant in participantJoin.DefaultIfEmpty()
+            select new AttendanceQueueItem(
+                attendance.Id,
+                attendance.Stage,
+                attendance.Status,
+                attendance.PendingCount,
+                attendance.AssignedToUserId,
+                actor.Audience == PublicAudience.Internal ? attendance.MeetingParticipantUserId : null,
+                actor.Audience == PublicAudience.Internal && participant != null ? participant.DisplayName : null,
+                actor.Audience == PublicAudience.Internal ? false : null,
+                attendance.Temperature,
+                lead.Name,
+                partner.Name,
+                attendance.MeetingRequestStatus,
+                attendance.MeetingRequestedAt,
+                attendance.MeetingScheduledAt,
+                attendance.MeetingUrl,
+                attendance.CreatedAt,
+                attendance.Revision))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
+        if (actor.Audience == PublicAudience.Internal)
+        {
+            var participantIds = items.Where(item => item.MeetingParticipantUserId.HasValue)
+                .Select(item => item.MeetingParticipantUserId!.Value).Distinct().ToArray();
+            var connectedParticipantIds = await outlookAvailabilityProvider.GetConnectedUserIdsAsync(participantIds, cancellationToken)
+                .ConfigureAwait(false);
+            items = items.Select(item => item with
+            {
+                MeetingParticipantCalendarConnected = item.MeetingParticipantUserId is Guid participantId
+                    && connectedParticipantIds.Contains(participantId)
+            }).ToArray();
+        }
         return Results.Ok(new AttendanceQueueResponse(items, page, pageSize, totalCount));
     }
 
@@ -368,7 +452,7 @@ public sealed class LeadCommandHandler(
         }
 
         if (actor.Audience == PublicAudience.Internal
-            && !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser).ConfigureAwait(false))
+            && !await CanViewLeadCrmAsync(actor, cancellationToken).ConfigureAwait(false))
         {
             return Results.Forbid();
         }
@@ -393,6 +477,7 @@ public sealed class LeadCommandHandler(
         {
             return Results.NotFound();
         }
+        if (actor.Audience == PublicAudience.Partner && attendance.IsDeleted) return Results.NotFound();
 
         var lead = await dbContext.Leads.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == attendance.LeadId, cancellationToken)
@@ -429,8 +514,482 @@ public sealed class LeadCommandHandler(
                 lead.Origin,
                 lead.Source,
                 lead.PartyKind,
+                actor.Audience == PublicAudience.Partner ? MaskTaxIdentifier(lead.TaxIdentifier) : lead.TaxIdentifier,
+                lead.LegalName,
                 lead.CreatedAt),
-            history));
+            history,
+            attendance.MeetingRequestStatus,
+            attendance.MeetingRequestedAt,
+            attendance.MeetingScheduledAt,
+            attendance.MeetingTimeZoneId,
+            attendance.MeetingUrl,
+            attendance.IsDeleted));
+    }
+
+    public async Task<IResult> UpdatePartnerLeadAsync(HttpContext context, Guid attendanceId, LeadEditRequest? request, CancellationToken cancellationToken)
+    {
+        var actor = await TryGetPartnerLeadActorAsync(context, cancellationToken).ConfigureAwait(false);
+        if (actor is null) return Results.Forbid();
+        if (request is null || request.ExpectedVersion < 1 || !IsValidRequiredText(request.Name, 256)
+            || !IsValidRequiredText(request.Contact, 256) || !IsValidEmail(request.Email)
+            || !IsValidRequiredText(request.Reason, 4000) || request.Source is null || !LeadSources.IsValid(request.Source.Trim()))
+            return InvalidField("lead", "Informe nome, contato, e-mail, motivo e uma origem válidos.");
+
+        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId
+            && item.PartnerId == actor.PartnerIdentity!.PartnerId, cancellationToken).ConfigureAwait(false);
+        if (attendance is null || attendance.IsDeleted) return Results.NotFound();
+        if (attendance.MeetingRequestStatus != MeetingRequestStates.None)
+            return Results.Conflict(new { code = "lead_locked_after_meeting_request" });
+        if (attendance.Revision != request.ExpectedVersion)
+            return Results.Conflict(new { code = "stale_attendance_version" });
+        var lead = await dbContext.Leads.SingleAsync(item => item.Id == attendance.LeadId, cancellationToken).ConfigureAwait(false);
+        lead.UpdateContactDetails(request.Name!, request.Contact!, request.Email!, request.Reason!, request.Source!.Trim());
+        var previousState = "lead_details";
+        attendance.RecordLeadUpdate(timeProvider.GetUtcNow());
+        dbContext.AttendanceEvents.Add(new AttendanceEvent(attendance.Id, actor.AdminUserId, "lead.updated", "attendance",
+            attendance.Id, attendance.Revision, attendance.UpdatedAt, previousState, "lead_details"));
+        try { await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false); }
+        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { code = "stale_attendance_version" }); }
+        await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
+        await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new LeadEditResponse(attendance.Id, attendance.Revision));
+    }
+
+    public async Task<IResult> DeletePartnerLeadAsync(HttpContext context, Guid attendanceId, long? expectedVersion, CancellationToken cancellationToken)
+    {
+        var actor = await TryGetPartnerLeadActorAsync(context, cancellationToken).ConfigureAwait(false);
+        if (actor is null) return Results.Forbid();
+        if (expectedVersion is null or < 1) return InvalidField("expectedVersion", "Informe uma revisão válida.");
+        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId
+            && item.PartnerId == actor.PartnerIdentity!.PartnerId, cancellationToken).ConfigureAwait(false);
+        if (attendance is null || attendance.IsDeleted) return Results.NotFound();
+        if (attendance.MeetingRequestStatus != MeetingRequestStates.None)
+            return Results.Conflict(new { code = "lead_locked_after_meeting_request" });
+        if (attendance.Revision != expectedVersion)
+            return Results.Conflict(new { code = "stale_attendance_version" });
+        var now = timeProvider.GetUtcNow();
+        attendance.DeleteByPartner(now);
+        dbContext.AttendanceEvents.Add(new AttendanceEvent(attendance.Id, actor.AdminUserId, "lead.deleted", "attendance",
+            attendance.Id, attendance.Revision, now, "active", "deleted"));
+        try { await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false); }
+        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { code = "stale_attendance_version" }); }
+        await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
+        await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
+        return Results.NoContent();
+    }
+
+    public async Task<IResult> RequestMeetingAsync(
+        HttpContext context,
+        Guid attendanceId,
+        MeetingRequestCreateRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var actor = await TryGetPartnerLeadActorAsync(context, cancellationToken).ConfigureAwait(false);
+        if (actor is null) return Results.Forbid();
+        if (request is null || request.ExpectedVersion < 1 || string.IsNullOrWhiteSpace(request.TimeZoneId)
+            || request.TimeZoneId.Length > 128 || request.Suggestions is null
+            || request.Suggestions.Count is < 1 or > 12
+            || request.Suggestions.Any(suggestion => suggestion is null))
+            return InvalidField("suggestions", "Informe entre 1 e 12 opções futuras e um fuso horário válido.");
+        TimeZoneInfo timeZone;
+        try { timeZone = TimeZoneInfo.FindSystemTimeZoneById(request.TimeZoneId); }
+        catch (TimeZoneNotFoundException) { return InvalidField("timeZoneId", "Escolha um fuso horário válido."); }
+        catch (InvalidTimeZoneException) { return InvalidField("timeZoneId", "Escolha um fuso horário válido."); }
+        var now = timeProvider.GetUtcNow();
+        var proposedInstants = new HashSet<DateTimeOffset>();
+        for (var index = 0; index < request.Suggestions.Count; index++)
+        {
+            var suggestion = request.Suggestions[index];
+            if (suggestion.At <= now)
+                return InvalidField($"suggestions[{index}].at", "Cada horário precisa estar no futuro.");
+            if (timeZone.GetUtcOffset(suggestion.At.UtcDateTime) != suggestion.At.Offset)
+                return InvalidField($"suggestions[{index}].at", "O horário e o fuso informado não correspondem.");
+            if (!proposedInstants.Add(suggestion.At.ToUniversalTime()))
+                return InvalidField($"suggestions[{index}].at", "Não repita a mesma data e hora.");
+        }
+        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId
+            && item.PartnerId == actor.PartnerIdentity!.PartnerId, cancellationToken).ConfigureAwait(false);
+        if (attendance is null || attendance.IsDeleted) return Results.NotFound();
+        if (attendance.Revision != request.ExpectedVersion
+            || attendance.MeetingRequestStatus is not (MeetingRequestStates.None or MeetingRequestStates.NeedsOptions))
+            return Results.Conflict(new { code = "stale_meeting_request" });
+        var requester = actor.PartnerIdentity!;
+        var previous = attendance.MeetingRequestStatus;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        attendance.RequestMeeting(now, requester.ContactId, requester.ContactName, requester.NormalizedEmail);
+        var options = request.Suggestions.Select((suggestion, index) => new MeetingRequestOptionEntity(
+            Guid.NewGuid(), attendance.Id, index + 1, suggestion.At, request.TimeZoneId)).ToArray();
+        dbContext.MeetingRequestOptions.AddRange(options);
+        var requestAction = previous == MeetingRequestStates.NeedsOptions ? "meeting.options.resubmitted" : "meeting.requested";
+        var meetingRequestedEvent = new AttendanceEvent(attendance.Id, actor.AdminUserId, requestAction, "attendance",
+            attendance.Id, attendance.Revision, now, previous, attendance.MeetingRequestStatus);
+        dbContext.AttendanceEvents.Add(meetingRequestedEvent);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            var recipients = attendance.AssignedToUserId is Guid assignedUser
+                ? new[] { assignedUser }
+                : await assignmentAuthorizationPolicy.GetEligibleCommercialUserIdsAsync(cancellationToken).ConfigureAwait(false);
+            await EnqueueInternalPushesAsync(meetingRequestedEvent, recipients, actor.IdentityUser.Id, "meeting.requested", cancellationToken)
+                .ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { code = "stale_meeting_request" }); }
+        catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception,
+            "ux_meeting_request_options_attendance_position", "ux_meeting_request_options_attendance_instant"))
+        {
+            return Results.Conflict(new { code = "stale_meeting_request" });
+        }
+        await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
+        await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new LeadEditResponse(attendance.Id, attendance.Revision));
+    }
+
+    public async Task<IResult> ListMeetingRequestsAsync(HttpContext context, CancellationToken cancellationToken)
+    {
+        if (!TryGetInternalActor(context, out var actor)) return Results.Unauthorized();
+        if (!await CanManageOrViewMeetingRequestsAsync(actor, cancellationToken).ConfigureAwait(false)) return Results.Forbid();
+        var requests = await (from attendance in dbContext.Attendances.AsNoTracking()
+            join lead in dbContext.Leads.AsNoTracking() on attendance.LeadId equals lead.Id
+            join partner in dbContext.Partners.AsNoTracking() on attendance.PartnerId equals partner.Id
+            where !attendance.IsDeleted && (attendance.MeetingRequestStatus == MeetingRequestStates.Requested
+                || attendance.MeetingRequestStatus == MeetingRequestStates.Forwarded
+                || attendance.MeetingRequestStatus == MeetingRequestStates.NeedsOptions)
+            orderby attendance.MeetingRequestedAt
+            select new MeetingRequestSummary(attendance.Id, lead.Name, lead.Email, partner.Name,
+                attendance.MeetingRequesterName, attendance.MeetingRequesterEmail, attendance.MeetingRequestStatus,
+                attendance.MeetingRequestedAt!.Value, attendance.AssignedToUserId, attendance.MeetingParticipantUserId,
+                null, false, attendance.Revision,
+                Array.Empty<MeetingRequestOptionSummary>()))
+            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        var attendanceIds = requests.Select(item => item.AttendanceId).ToArray();
+        var options = await dbContext.MeetingRequestOptions.AsNoTracking()
+            .Where(item => attendanceIds.Contains(item.AttendanceId))
+            .OrderBy(item => item.AttendanceId).ThenBy(item => item.Position)
+            .Select(item => new { item.AttendanceId, Option = new MeetingRequestOptionSummary(
+                item.Id, item.Position, item.ProposedAt, item.TimeZoneId, item.SelectedAt != null) })
+            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        var optionsByAttendance = options.GroupBy(item => item.AttendanceId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<MeetingRequestOptionSummary>)group.Select(item => item.Option).ToArray());
+        var participantIds = requests.Where(item => item.MeetingParticipantUserId.HasValue)
+            .Select(item => item.MeetingParticipantUserId!.Value).Distinct().ToArray();
+        var participantNames = participantIds.Length == 0
+            ? new Dictionary<Guid, string?>()
+            : await dbContext.AdminUsers.AsNoTracking()
+                .Where(item => participantIds.Contains(item.Id))
+                .Select(item => new { item.Id, item.DisplayName })
+                .ToDictionaryAsync(item => item.Id, item => item.DisplayName, cancellationToken)
+                .ConfigureAwait(false);
+        var connectedParticipantIds = actor.Audience == PublicAudience.Internal
+            ? await outlookAvailabilityProvider.GetConnectedUserIdsAsync(participantIds, cancellationToken).ConfigureAwait(false)
+            : new HashSet<Guid>();
+        requests = requests.Select(item => item with
+        {
+            Suggestions = optionsByAttendance.GetValueOrDefault(item.AttendanceId, []),
+            MeetingParticipantUserId = actor.Audience == PublicAudience.Internal ? item.MeetingParticipantUserId : null,
+            MeetingParticipantName = actor.Audience == PublicAudience.Internal && item.MeetingParticipantUserId is Guid participantId
+                ? participantNames.GetValueOrDefault(participantId)
+                : null,
+            MeetingParticipantCalendarConnected = actor.Audience == PublicAudience.Internal && item.MeetingParticipantUserId is Guid connectedId
+                && connectedParticipantIds.Contains(connectedId)
+        }).ToArray();
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(requests);
+    }
+
+    public async Task<IResult> ListMeetingRequestParticipantsAsync(HttpContext context, CancellationToken cancellationToken)
+    {
+        if (!TryGetInternalActor(context, out var actor)) return Results.Unauthorized();
+        if (!await CanManageMeetingRequestsAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false)) return Results.Forbid();
+        var eligibleIds = await assignmentAuthorizationPolicy.GetEligibleCommercialUserIdsAsync(cancellationToken).ConfigureAwait(false);
+        if (eligibleIds.Count == 0)
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(Array.Empty<MeetingRequestParticipantSummary>());
+        }
+
+        var users = await dbContext.AdminUsers.AsNoTracking()
+            .Where(admin => eligibleIds.Contains(admin.Id))
+            .OrderBy(admin => admin.DisplayName).ThenBy(admin => admin.Id)
+            .Select(admin => new { admin.Id, Name = admin.DisplayName ?? "Comercial interno" })
+            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        var connectedIds = await outlookAvailabilityProvider.GetConnectedUserIdsAsync(eligibleIds, cancellationToken)
+            .ConfigureAwait(false);
+        var participants = users.Select(item => new MeetingRequestParticipantSummary(
+            item.Id, item.Name, connectedIds.Contains(item.Id))).ToArray();
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(participants);
+    }
+
+    public async Task<IResult> GetMeetingRequestAvailabilityAsync(
+        HttpContext context,
+        Guid attendanceId,
+        Guid participantUserId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetInternalActor(context, out var actor)) return Results.Unauthorized();
+        if (!await CanManageMeetingRequestsAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false)) return Results.Forbid();
+        if (participantUserId == Guid.Empty
+            || !await assignmentAuthorizationPolicy.IsEligibleCommercialAsync(participantUserId, cancellationToken).ConfigureAwait(false))
+            return Results.NotFound();
+
+        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId && !item.IsDeleted, cancellationToken).ConfigureAwait(false);
+        if (attendance is null) return Results.NotFound();
+        if (attendance.MeetingRequestStatus is not (MeetingRequestStates.Requested or MeetingRequestStates.Forwarded))
+            return Results.Conflict(new { code = "stale_meeting_request" });
+
+        var options = await dbContext.MeetingRequestOptions.AsNoTracking()
+            .Where(item => item.AttendanceId == attendanceId)
+            .OrderBy(item => item.Position)
+            .Select(item => new { item.Id, item.Position, item.ProposedAt, item.TimeZoneId })
+            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        if (options.Length is < 1 or > 12) return Results.Conflict(new { code = "meeting_options_missing" });
+
+        OutlookMeetingAvailability availability;
+        try
+        {
+            availability = await outlookAvailabilityProvider.CompareOptionsAsync(participantUserId,
+                options.Select(item => new OutlookAvailabilityProposal(item.Id, item.ProposedAt,
+                    item.ProposedAt.Add(MeetingRequestDuration))).ToArray(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OutlookCalendarUnavailableException)
+        {
+            return Results.Problem(title: "Não foi possível consultar a agenda deste comercial. Nenhum horário foi considerado livre.",
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                extensions: new Dictionary<string, object?> { ["code"] = "outlook_calendar_unavailable" });
+        }
+
+        var statusByOption = availability.Options.ToDictionary(item => item.OptionId,
+            item => item.Status.ToString().ToLowerInvariant());
+        var summaries = options.Select(item => new MeetingRequestAvailabilityOptionSummary(
+            item.Id, item.Position, item.ProposedAt, item.TimeZoneId,
+            statusByOption.GetValueOrDefault(item.Id, "unverified"))).ToArray();
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new MeetingRequestAvailabilitySummary(attendanceId, participantUserId,
+            availability.CalendarConnected, summaries));
+    }
+
+    public async Task<IResult> ForwardMeetingRequestAsync(
+        HttpContext context,
+        Guid attendanceId,
+        MeetingRequestForwardRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetInternalActor(context, out var actor)) return Results.Unauthorized();
+        if (!await CanManageMeetingRequestsAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false)) return Results.Forbid();
+        if (request is null || request.ExpectedVersion < 1 || request.ParticipantUserId == Guid.Empty)
+            return InvalidField("meetingParticipant", "Escolha o comercial interno que participará desta reunião.");
+        if (!await assignmentAuthorizationPolicy.IsEligibleCommercialAsync(request.ParticipantUserId, cancellationToken).ConfigureAwait(false))
+            return InvalidField("participantUserId", "O participante escolhido não é um comercial interno ativo.");
+
+        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId && !item.IsDeleted, cancellationToken).ConfigureAwait(false);
+        if (attendance is null) return Results.NotFound();
+        if (attendance.Revision != request.ExpectedVersion
+            || attendance.MeetingRequestStatus is not (MeetingRequestStates.Requested or MeetingRequestStates.Forwarded))
+            return Results.Conflict(new { code = "stale_meeting_request" });
+
+        if (attendance.MeetingRequestStatus == MeetingRequestStates.Forwarded
+            && attendance.MeetingParticipantUserId == request.ParticipantUserId)
+        {
+            return Results.Ok(new LeadEditResponse(attendance.Id, attendance.Revision));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var isForwarding = attendance.MeetingRequestStatus == MeetingRequestStates.Requested;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        if (isForwarding)
+            attendance.ForwardMeetingRequest(actor.AdminUserId, request.ParticipantUserId, now);
+        else
+            attendance.AssignMeetingParticipant(request.ParticipantUserId, now);
+
+        var meetingForwardedEvent = new AttendanceEvent(attendance.Id, actor.AdminUserId,
+            isForwarding ? "meeting.forwarded" : "meeting.participant.assigned", "attendance",
+            attendance.Id, attendance.Revision, now,
+            isForwarding ? MeetingRequestStates.Requested : MeetingRequestStates.Forwarded,
+            MeetingRequestStates.Forwarded);
+        dbContext.AttendanceEvents.Add(meetingForwardedEvent);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            Guid[] recipients = attendance.AssignedToUserId is Guid assignedUser
+                ? [request.ParticipantUserId, assignedUser]
+                : [request.ParticipantUserId];
+            await EnqueueInternalPushesAsync(meetingForwardedEvent, recipients, actor.IdentityUser.Id, "meeting.forwarded", cancellationToken)
+                .ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { code = "stale_meeting_request" }); }
+        await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
+        await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new LeadEditResponse(attendance.Id, attendance.Revision));
+    }
+
+    public async Task<IResult> RequestMoreMeetingOptionsAsync(
+        HttpContext context,
+        Guid attendanceId,
+        MeetingRequestVersionRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetInternalActor(context, out var actor)) return Results.Unauthorized();
+        if (!await CanManageMeetingRequestsAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false)) return Results.Forbid();
+        if (request is null || request.ExpectedVersion < 1)
+            return InvalidField("expectedVersion", "Informe a revisão atual do atendimento.");
+
+        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(
+            item => item.Id == attendanceId && !item.IsDeleted, cancellationToken).ConfigureAwait(false);
+        if (attendance is null) return Results.NotFound();
+        if (attendance.Revision != request.ExpectedVersion || attendance.MeetingRequestStatus != MeetingRequestStates.Forwarded)
+            return Results.Conflict(new { code = "stale_meeting_request" });
+
+        var options = await dbContext.MeetingRequestOptions
+            .Where(item => item.AttendanceId == attendanceId)
+            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        if (options.Length is < 1 or > 12)
+            return Results.Conflict(new { code = "meeting_options_missing" });
+
+        var now = timeProvider.GetUtcNow();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        dbContext.MeetingRequestOptions.RemoveRange(options);
+        attendance.RequestMoreMeetingOptions(now);
+        var optionsRequestedEvent = new AttendanceEvent(attendance.Id, actor.AdminUserId, "meeting.options.requested", "attendance",
+            attendance.Id, attendance.Revision, now, MeetingRequestStates.Forwarded, MeetingRequestStates.NeedsOptions);
+        dbContext.AttendanceEvents.Add(optionsRequestedEvent);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { code = "stale_meeting_request" }); }
+
+        await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
+        await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new LeadEditResponse(attendance.Id, attendance.Revision));
+    }
+
+    public async Task<IResult> ScheduleMeetingRequestAsync(HttpContext context, Guid attendanceId, MeetingRequestScheduleRequest? request, CancellationToken cancellationToken)
+    {
+        if (!TryGetInternalActor(context, out var actor)) return Results.Unauthorized();
+        if (!await CanManageMeetingRequestsAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false)) return Results.Forbid();
+        if (request is null || request.ExpectedVersion < 1 || request.SelectedOptionId == Guid.Empty
+            || (request.MeetingUrl is { Length: > 2048 })
+            || (!string.IsNullOrWhiteSpace(request.MeetingUrl) && (!Uri.TryCreate(request.MeetingUrl, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps)))
+            return InvalidField("meeting", "Escolha uma das opções enviadas e informe um link HTTPS opcional.");
+        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId && !item.IsDeleted, cancellationToken).ConfigureAwait(false);
+        if (attendance is null) return Results.NotFound();
+        if (attendance.Revision != request.ExpectedVersion || attendance.MeetingRequestStatus != MeetingRequestStates.Forwarded)
+            return Results.Conflict(new { code = "stale_meeting_request" });
+        var now = timeProvider.GetUtcNow();
+        var selectedOption = await dbContext.MeetingRequestOptions.SingleOrDefaultAsync(item =>
+            item.AttendanceId == attendanceId && item.Id == request.SelectedOptionId, cancellationToken).ConfigureAwait(false);
+        if (selectedOption is null) return InvalidField("selectedOptionId", "Escolha uma das opções enviadas neste pedido.");
+        if (selectedOption.ProposedAt <= now)
+            return Results.Conflict(new { code = "meeting_option_passed" });
+        if (attendance.MeetingParticipantUserId is not Guid participantUserId)
+            return Results.Conflict(new { code = "meeting_participant_required" });
+        if (!await assignmentAuthorizationPolicy.IsEligibleCommercialAsync(participantUserId, cancellationToken).ConfigureAwait(false))
+            return Results.Conflict(new { code = "meeting_participant_ineligible" });
+
+        OutlookMeetingAvailability availability;
+        try
+        {
+            availability = await outlookAvailabilityProvider.CompareOptionsAsync(participantUserId,
+                [new OutlookAvailabilityProposal(selectedOption.Id, selectedOption.ProposedAt,
+                    selectedOption.ProposedAt.Add(MeetingRequestDuration))], cancellationToken).ConfigureAwait(false);
+        }
+        catch (OutlookCalendarUnavailableException)
+        {
+            return Results.Problem(title: "Não foi possível consultar a agenda deste comercial. A reunião não foi confirmada.",
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                extensions: new Dictionary<string, object?> { ["code"] = "outlook_calendar_unavailable" });
+        }
+
+        if (!availability.CalendarConnected && !request.ConfirmedExternally)
+            return Results.Conflict(new { code = "external_confirmation_required" });
+        if (availability.CalendarConnected
+            && availability.Options.Single().Status != OutlookAvailabilityStatus.Available)
+            return Results.Conflict(new { code = "meeting_option_unavailable" });
+
+        now = timeProvider.GetUtcNow();
+        if (selectedOption.ProposedAt <= now)
+            return Results.Conflict(new { code = "meeting_option_passed" });
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        selectedOption.MarkSelected(now);
+        attendance.ScheduleMeeting(selectedOption.ProposedAt, selectedOption.TimeZoneId, request.MeetingUrl, now);
+        var meetingScheduledEvent = new AttendanceEvent(attendance.Id, actor.AdminUserId,
+            availability.CalendarConnected ? "meeting.scheduled" : "meeting.scheduled.manual", "attendance",
+            attendance.Id, attendance.Revision, now, MeetingRequestStates.Forwarded, MeetingRequestStates.Scheduled);
+        dbContext.AttendanceEvents.Add(meetingScheduledEvent);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            Guid[] recipients = attendance.AssignedToUserId is Guid assignedUser
+                ? [participantUserId, assignedUser]
+                : [participantUserId];
+            await EnqueueInternalPushesAsync(meetingScheduledEvent, recipients, actor.IdentityUser.Id, "meeting.scheduled", cancellationToken)
+                .ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException) { return Results.Conflict(new { code = "stale_meeting_request" }); }
+        catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception,
+            "ux_meeting_request_options_selected_per_attendance"))
+        {
+            return Results.Conflict(new { code = "stale_meeting_request" });
+        }
+        await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
+        await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new LeadEditResponse(attendance.Id, attendance.Revision));
+    }
+
+    private async Task<RequestActor?> TryGetPartnerLeadActorAsync(HttpContext context, CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor) || actor.Audience != PublicAudience.Partner || actor.PartnerIdentity is null)
+            return null;
+        return catalog.CanGrantToPartner(LeadReadGrant) && catalog.CanGrantToPartner(LeadCreateGrant)
+            && await partnerAccessPolicy.IsAllowedAsync(actor.AdminUserId, LeadReadGrant, cancellationToken).ConfigureAwait(false)
+            && await partnerAccessPolicy.IsAllowedAsync(actor.AdminUserId, LeadCreateGrant, cancellationToken).ConfigureAwait(false)
+                ? actor : null;
+    }
+
+    private async Task<bool> CanManageOrViewMeetingRequestsAsync(RequestActor actor, CancellationToken cancellationToken) =>
+        await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser).ConfigureAwait(false)
+        || await assignmentAuthorizationPolicy.IsEligibleCommercialAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false);
+
+    private async Task<bool> CanManageMeetingRequestsAsync(Guid userId, CancellationToken cancellationToken) =>
+        await assignmentAuthorizationPolicy.CanManageAssignmentsAsync(userId, cancellationToken).ConfigureAwait(false)
+        || await assignmentAuthorizationPolicy.IsEligibleCommercialAsync(userId, cancellationToken).ConfigureAwait(false);
+
+    private async Task<bool> CanViewLeadCrmAsync(RequestActor actor, CancellationToken cancellationToken) =>
+        await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser).ConfigureAwait(false)
+        || await assignmentAuthorizationPolicy.IsEligibleCommercialAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false);
+
+    private async Task EnqueueInternalPushesAsync(
+        AttendanceEvent businessEvent,
+        IEnumerable<Guid> recipientAdminIds,
+        Guid creatorIdentityUserId,
+        string eventType,
+        CancellationToken cancellationToken)
+    {
+        var configuredDashboardOrigin = configuration["TrustedProxy:DashboardOrigin"];
+        if (!Uri.TryCreate(configuredDashboardOrigin, UriKind.Absolute, out var dashboardOrigin)
+            || dashboardOrigin.Scheme is not ("https" or "http"))
+        {
+            throw new InvalidOperationException("TrustedProxy:DashboardOrigin must be a valid absolute URL.");
+        }
+
+        var adminIds = recipientAdminIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        var identityRecipients = await dbContext.Users.AsNoTracking()
+            .Where(user => adminIds.Contains(user.AdminUserId)
+                && dbContext.AdminUsers.Any(admin => admin.Id == user.AdminUserId
+                    && admin.Audience == AdministrativeAudiences.Internal
+                    && admin.PartnerContactId == null))
+            .Select(user => user.Id)
+            .ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        var internalOrigin = dashboardOrigin.GetLeftPart(UriPartial.Authority);
+        foreach (var recipientIdentityId in identityRecipients)
+        {
+            await notificationDispatcher.EnqueueAsync(businessEvent.Id, recipientIdentityId, creatorIdentityUserId,
+                IdentityAudiences.Internal, internalOrigin, eventType, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<IResult> GetHistoryAsync(HttpContext context, Guid attendanceId, CancellationToken cancellationToken)
@@ -443,7 +1002,7 @@ public sealed class LeadCommandHandler(
         }
 
         if (actor.Audience == PublicAudience.Internal
-            && !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser).ConfigureAwait(false))
+            && !await CanViewLeadCrmAsync(actor, cancellationToken).ConfigureAwait(false))
         {
             return Results.Forbid();
         }
@@ -460,7 +1019,7 @@ public sealed class LeadCommandHandler(
         if (!await dbContext.Attendances.AsNoTracking()
                 .AnyAsync(item => item.Id == attendanceId
                     && (actor.Audience != PublicAudience.Partner
-                        || item.PartnerId == actor.PartnerIdentity!.PartnerId), cancellationToken)
+                        || (item.PartnerId == actor.PartnerIdentity!.PartnerId && !item.IsDeleted)), cancellationToken)
                 .ConfigureAwait(false))
         {
             return Results.NotFound();
@@ -825,7 +1384,7 @@ public sealed class LeadCommandHandler(
             .ConfigureAwait(false);
     }
 
-    private IResult? ValidateLead(RegisterLeadRequest? request, bool requirePartnerId)
+    private IResult? ValidateLead(RegisterLeadRequest? request, bool requirePartnerId, bool requirePartnerTemperature)
     {
         if (request is null)
         {
@@ -862,9 +1421,44 @@ public sealed class LeadCommandHandler(
             return InvalidField("source", "Choose a valid lead source.");
         }
 
-        if (request.PartyKind is not null && !LeadPartyKinds.IsValid(request.PartyKind.Trim()))
+        var temperature = request.Temperature?.Trim();
+        if (requirePartnerTemperature && temperature is not (LeadTemperatures.Cold or LeadTemperatures.Warm or LeadTemperatures.Hot))
         {
-            return InvalidField("partyKind", "Choose individual, company or unknown.");
+            return InvalidField("temperature", "Choose cold, warm, or hot for the lead.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(temperature) && !LeadTemperatures.IsValid(temperature))
+        {
+            return InvalidField("temperature", "Choose a valid lead temperature.");
+        }
+
+        if (request.PartyKind is null || !LeadPartyKinds.IsValid(request.PartyKind.Trim()) || request.PartyKind.Trim() == LeadPartyKinds.Unknown)
+        {
+            return InvalidField("partyKind", "Choose pessoa física or pessoa jurídica.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.TaxIdentifier))
+            return InvalidField("taxIdentifier", "CPF or CNPJ is required.");
+        try
+        {
+            if (request.PartyKind.Trim() == LeadPartyKinds.Individual)
+            {
+                _ = BrazilianDocument.NormalizeAndValidateCpf(request.TaxIdentifier);
+                if (!string.IsNullOrWhiteSpace(request.LegalName))
+                    return InvalidField("legalName", "Legal name is only used for a company.");
+            }
+            else
+            {
+                _ = BrazilianDocument.NormalizeAndValidateCnpj(request.TaxIdentifier);
+                if (!IsValidRequiredText(request.LegalName, 256))
+                    return InvalidField("legalName", "Company legal name is required and must be at most 256 characters.");
+            }
+        }
+        catch (ArgumentException)
+        {
+            return InvalidField("taxIdentifier", request.PartyKind.Trim() == LeadPartyKinds.Individual
+                ? "Enter a valid CPF."
+                : "Enter a valid CNPJ.");
         }
 
         return null;
@@ -879,6 +1473,9 @@ public sealed class LeadCommandHandler(
         && email.Trim().Length <= 320
         && System.Net.Mail.MailAddress.TryCreate(email.Trim(), out var address)
         && string.Equals(address.Address, email.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string? MaskTaxIdentifier(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : $"••••••••{value[^4..]}";
 
     private static bool TryGetActor(HttpContext context, out RequestActor actor)
     {
@@ -948,6 +1545,14 @@ public sealed class LeadCommandHandler(
         statusCode: StatusCodes.Status503ServiceUnavailable,
         title: "Assignment profiles are not configured.",
         extensions: new Dictionary<string, object?> { ["code"] = "assignment_profiles_not_configured" });
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception, params string[] constraintNames) =>
+        exception.GetBaseException() is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: string constraintName
+        }
+        && constraintNames.Contains(constraintName, StringComparer.Ordinal);
 
     private static IResult InvalidField(string field, string message) =>
         Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });

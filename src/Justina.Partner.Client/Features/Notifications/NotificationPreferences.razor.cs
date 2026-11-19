@@ -105,7 +105,7 @@ public partial class NotificationPreferences : IAsyncDisposable
     {
         "attendance.created" => "Novo atendimento",
         "attendance.updated" => "Atualização de atendimento",
-        "lead.created" => "Novo lead",
+        "lead.registered" => "Novo lead",
         "meeting.scheduled" => "Reunião agendada",
         "documents.checklist.sent" => "Lista de documentos enviada",
         _ => eventType

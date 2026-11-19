@@ -688,6 +688,34 @@ partial class _20261103165419_IndividualOutlookConnections
                     });
             });
 
+        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Account")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ProtectedRefreshToken")
+                    .HasColumnType("text");
+
+                b.Property<string>("ProtectedVerifier")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("State")
+                    .HasColumnType("text");
+
+                b.HasKey("UserId");
+
+                b.ToTable("outlook_connections", "justina");
+            });
+
         modelBuilder.Entity("Justina.Api.Features.Documents.DocumentEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -984,9 +1012,53 @@ partial class _20261103165419_IndividualOutlookConnections
                     .HasColumnType("uuid")
                     .HasColumnName("created_by_user_id");
 
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<bool>("IsDeleted")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_deleted");
+
                 b.Property<Guid>("LeadId")
                     .HasColumnType("uuid")
                     .HasColumnName("lead_id");
+
+                b.Property<DateTimeOffset?>("MeetingForwardedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("meeting_forwarded_at");
+
+                b.Property<Guid?>("MeetingForwardedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("meeting_forwarded_by_user_id");
+
+                b.Property<string>("MeetingRequestStatus")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasDefaultValue("none")
+                    .HasColumnName("meeting_request_status");
+
+                b.Property<DateTimeOffset?>("MeetingRequestedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("meeting_requested_at");
+
+                b.Property<DateTimeOffset?>("MeetingScheduledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("meeting_scheduled_at");
+
+                b.Property<string>("MeetingTimeZoneId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("meeting_time_zone_id");
+
+                b.Property<string>("MeetingUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("meeting_url");
 
                 b.Property<string>("NextAction")
                     .IsRequired()
@@ -1058,6 +1130,8 @@ partial class _20261103165419_IndividualOutlookConnections
                     {
                         t.HasCheckConstraint("ck_attendances_codes", "stage ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$' AND status ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'");
 
+                        t.HasCheckConstraint("ck_attendances_meeting_request", "meeting_request_status IN ('none', 'requested', 'forwarded', 'scheduled') AND ((meeting_request_status = 'none' AND meeting_requested_at IS NULL AND meeting_forwarded_at IS NULL AND meeting_forwarded_by_user_id IS NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'requested' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NULL AND meeting_forwarded_by_user_id IS NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'forwarded' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NOT NULL AND meeting_forwarded_by_user_id IS NOT NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'scheduled' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NOT NULL AND meeting_forwarded_by_user_id IS NOT NULL AND meeting_scheduled_at IS NOT NULL AND meeting_time_zone_id IS NOT NULL)) AND (is_deleted = (deleted_at IS NOT NULL))");
+
                         t.HasCheckConstraint("ck_attendances_next_action", "next_action IN ('none', 'contact', 'schedule_meeting', 'request_documents', 'follow_up') AND ((next_action = 'none' AND next_action_at IS NULL) OR (next_action <> 'none' AND next_action_at IS NOT NULL))");
 
                         t.HasCheckConstraint("ck_attendances_partner_creator", "partner_id <> created_by_user_id");
@@ -1093,6 +1167,11 @@ partial class _20261103165419_IndividualOutlookConnections
                     .HasMaxLength(320)
                     .HasColumnType("character varying(320)")
                     .HasColumnName("email");
+
+                b.Property<string>("LegalName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("legal_name");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -1132,6 +1211,11 @@ partial class _20261103165419_IndividualOutlookConnections
                     .HasDefaultValue("unspecified")
                     .HasColumnName("source");
 
+                b.Property<string>("TaxIdentifier")
+                    .HasMaxLength(14)
+                    .HasColumnType("character varying(14)")
+                    .HasColumnName("tax_identifier");
+
                 b.HasKey("Id")
                     .HasName("pk_leads");
 
@@ -1149,6 +1233,8 @@ partial class _20261103165419_IndividualOutlookConnections
                         t.HasCheckConstraint("ck_leads_contact_text", "length(btrim(name)) > 0 AND length(btrim(contact)) > 0 AND length(btrim(email)) > 0 AND length(btrim(reason)) > 0");
 
                         t.HasCheckConstraint("ck_leads_origin", "origin IN ('internal', 'partner')");
+
+                        t.HasCheckConstraint("ck_leads_party_identification", "(party_kind = 'unknown' AND tax_identifier IS NULL AND legal_name IS NULL) OR (party_kind = 'individual' AND tax_identifier ~ '^[0-9]{11}$' AND legal_name IS NULL) OR (party_kind = 'company' AND tax_identifier IS NOT NULL AND length(btrim(legal_name)) > 0)");
 
                         t.HasCheckConstraint("ck_leads_party_kind", "party_kind IN ('unknown', 'individual', 'company')");
                     });
@@ -3855,6 +3941,15 @@ partial class _20261103165419_IndividualOutlookConnections
                     .HasConstraintName("fk_template_versions_definitions_template_id");
             });
 
+        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
+            {
+                b.HasOne("Justina.Api.Features.Access.AdminUserEntity", null)
+                    .WithOne()
+                    .HasForeignKey("Justina.Api.Features.CalendarConnections.OutlookConnection", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Justina.Api.Features.Documents.DocumentEntity", b =>
             {
                 b.HasOne("Justina.Api.Features.Leads.AttendanceEntity", null)
@@ -4508,42 +4603,6 @@ partial class _20261103165419_IndividualOutlookConnections
         modelBuilder.Entity("Justina.Api.Features.Scheduling.OrganizerSchedule", b =>
             {
                 b.Navigation("Reservations");
-            });
-        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
-            {
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("Account")
-                    .HasColumnType("text");
-
-                b.Property<DateTimeOffset>("ExpiresAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("ProtectedRefreshToken")
-                    .HasColumnType("text");
-
-                b.Property<string>("ProtectedVerifier")
-                    .HasColumnType("text");
-
-                b.Property<Guid>("SessionId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("State")
-                    .HasColumnType("text");
-
-                b.HasKey("UserId");
-
-                b.ToTable("outlook_connections", "justina");
-            });
-
-        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
-            {
-                b.HasOne("Justina.Api.Features.Access.AdminUserEntity", null)
-                    .WithOne()
-                    .HasForeignKey("Justina.Api.Features.CalendarConnections.OutlookConnection", "UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

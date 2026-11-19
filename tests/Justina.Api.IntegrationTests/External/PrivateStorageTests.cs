@@ -116,7 +116,7 @@ public sealed class PrivateStorageTests
             using var client = factory.CreateInternalClient();
             var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, user, cancellationToken);
             partnerId = await LeadFlowTestSupport.CreatePartnerAsync(factory, cancellationToken);
-            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
+            attendanceId = await RegisterLeadAsync(client, csrf, partnerId.Value, cancellationToken);
 
             using var response = await UploadInitialPdfAsync(client, csrf, attendanceId.Value, cancellationToken);
             Assert.False(
@@ -232,6 +232,33 @@ public sealed class PrivateStorageTests
     {
         Timeout = TimeSpan.FromSeconds(30)
     };
+
+    private static async Task<Guid> RegisterLeadAsync(
+        HttpClient client,
+        string csrf,
+        Guid partnerId,
+        CancellationToken cancellationToken)
+    {
+        using var response = await AccessEndpointTestSupport.SendJsonAsync(
+            client,
+            HttpMethod.Post,
+            "/api/v1/leads",
+            csrf,
+            new
+            {
+                partnerId,
+                name = "Cliente de teste",
+                contact = "+5511999999999",
+                email = $"lead-{Guid.NewGuid():N}@example.test",
+                reason = "Consulta jurídica inicial",
+                partyKind = "individual",
+                taxIdentifier = "52998224725"
+            },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        return document.RootElement.GetProperty("attendanceId").GetGuid();
+    }
 
     private static async Task<HttpResponseMessage> UploadInitialPdfAsync(
         HttpClient client,

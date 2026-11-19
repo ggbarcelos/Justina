@@ -27,6 +27,8 @@ O Compose deve definir healthchecks, dependências, redes privadas e volumes por
 
 ## Cenários de validação inicial
 
+Na área interna, um administrador pode abrir **Equipe interna** (`/administration/users`) para convidar uma pessoa, consultar seu estado, editar nome, atribuir ou remover os perfis Jurídico e Comercial, bloquear/desbloquear uma conta ativa ou reenviar um convite pendente. O convite depende do worker e SMTP do ambiente; somente o consumo do link ativa uma conta convidada. Alterações efetivas de perfil e bloqueio revogam sessões existentes. Para testar, use apenas contas e caixa de e-mail do ambiente isolado; acesso com conta interna sem papel de administrador deve ser recusado. Este roteiro não declara o incremento pronto para teste do usuário nem substitui os gates de US1.
+
 | Cenário | Procedimento resumido | Resultado esperado |
 | --- | --- | --- |
 | Acesso e portabilidade | Criar parceiro/usuário, reduzir escopo, tentar link direto; criar nova versão de modelo aprovado, desativar o modelo e consultar documento anterior; configurar separadamente ações de IA e tentar chamada direta sem permissão; enviar comandos JSON e upload com token CSRF válido/ausente/inválido; rodar AdminCore e a mesma UI administrativa no host de referência com catálogo, persistência e tema próprios | 403/404 sem conteúdo indevido e sem chamada à IA; 400 antes de mutação sem CSRF válido; versão aprovada não é reescrita, modelo desativado não é selecionado e documentos anteriores mantêm versão exata; núcleo não depende de Justina/Supabase/tema; UI aplica tokens e componentes do outro host sem cópia ou alteração do núcleo; SC-005 |
