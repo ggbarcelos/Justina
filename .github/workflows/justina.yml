@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'justina-production' || format('justina-ci-{0}', github.run_id) }}
+  group: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 'justina-production' || format('justina-ci-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +40,12 @@ jobs:
 
   publish:
     name: Publish production images
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.production_readiness_confirmed
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && inputs.production_readiness_confirmed)
+      )
     needs: test
     runs-on: ${{ vars.VPS_BUILD_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 45
