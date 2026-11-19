@@ -191,7 +191,7 @@ cleanup_needed=true
 compose --profile application --profile test-runner up --build --detach --wait \
     api worker dashboard partner proxy playwright
 
-wait_for_published_assets() {
+wait_for_published_services() {
     local attempt
     for ((attempt = 1; attempt <= 60; attempt++)); do
         if curl --silent --fail --insecure \
@@ -199,17 +199,23 @@ wait_for_published_assets() {
             "https://dashboard.justina.test:${proxy_port}/manifest.webmanifest" >/dev/null \
             && curl --silent --fail --insecure \
                 --resolve "partner.justina.test:${proxy_port}:127.0.0.1" \
-                "https://partner.justina.test:${proxy_port}/manifest.webmanifest" >/dev/null; then
+                "https://partner.justina.test:${proxy_port}/manifest.webmanifest" >/dev/null \
+            && curl --silent --fail --insecure --max-time 5 \
+                --resolve "dashboard.justina.test:${proxy_port}:127.0.0.1" \
+                "https://dashboard.justina.test:${proxy_port}/api/v1/auth/csrf" >/dev/null \
+            && curl --silent --fail --insecure --max-time 5 \
+                --resolve "partner.justina.test:${proxy_port}:127.0.0.1" \
+                "https://partner.justina.test:${proxy_port}/api/v1/auth/csrf" >/dev/null; then
             return 0
         fi
         sleep 1
     done
 
-    echo "Published dashboard and partner assets did not become available on the test proxy." >&2
+    echo "The test proxy could not serve both PWA manifests and the CSRF endpoint." >&2
     return 1
 }
 
-wait_for_published_assets
+wait_for_published_services
 test_status=0
 run_test_group() {
     if compose --profile application --profile test-runner run --no-deps --build --rm "$1"; then

@@ -126,6 +126,10 @@ openssl pkcs12 -export -out "$dp_cert" -inkey "$dp_key" -in "$dp_crt" \
     -passout env:DATA_PROTECTION_CERT_PASSWORD
 rm -f "$dp_key" "$dp_crt"
 chmod 600 "$tls_key" "$dp_cert"
+if [ "${1:-dev}" = test ]; then
+    # Compose bind-mounts this disposable PFX into non-root containers. Its host directory is 0700.
+    chmod 444 "$dp_cert"
+fi
 
 complete=yes
 echo "Created ignored development-only environment: $output"

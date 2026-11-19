@@ -16,14 +16,14 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261103165419_IndividualOutlookConnections";
+    public override string LastMigrationId => "20261119151206_AttendanceChecklists";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("justina")
-            .HasAnnotation("ProductVersion", "11.0.0-rc.2.26504.105")
+            .HasAnnotation("ProductVersion", "11.0.0-rc.3.26522.148")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -688,6 +688,123 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_template_versions_version_state", "version > 0 AND state IN ('draft', 'approved')");
                     });
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Account")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("ProtectedRefreshToken")
+                    .HasColumnType("text");
+
+                b.Property<string>("ProtectedVerifier")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("SessionId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("State")
+                    .HasColumnType("text");
+
+                b.HasKey("UserId");
+
+                b.ToTable("outlook_connections", "justina");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklist", b =>
+            {
+                b.Property<Guid>("AttendanceId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("SendKeyHash")
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("SentAt")
+                    .IsConcurrencyToken()
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("TemplateId")
+                    .HasColumnType("uuid");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
+
+                b.HasKey("AttendanceId");
+
+                b.HasIndex("TemplateId");
+
+                b.ToTable("AttendanceChecklists", "justina");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklistItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("AdjustedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Adjustment")
+                    .HasColumnType("text");
+
+                b.Property<Guid>("AttendanceChecklistId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AttendanceChecklistId");
+
+                b.ToTable("AttendanceChecklistItem", "justina");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Documents.ChecklistTemplate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ApprovedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("ApprovedBy")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid");
+
+                b.PrimitiveCollection<string[]>("Items")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<string>("Service")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<long>("Version")
+                    .HasColumnType("bigint");
+
+                b.HasKey("Id");
+
+                b.ToTable("ChecklistTemplates", "justina");
             });
 
         modelBuilder.Entity("Justina.Api.Features.Documents.DocumentEntity", b =>
@@ -3857,6 +3974,45 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_template_versions_definitions_template_id");
             });
 
+        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
+            {
+                b.HasOne("Justina.Api.Features.Access.AdminUserEntity", null)
+                    .WithOne()
+                    .HasForeignKey("Justina.Api.Features.CalendarConnections.OutlookConnection", "UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklist", b =>
+            {
+                b.HasOne("Justina.Api.Features.Leads.AttendanceEntity", "Attendance")
+                    .WithMany()
+                    .HasForeignKey("AttendanceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Justina.Api.Features.Documents.ChecklistTemplate", "Template")
+                    .WithMany()
+                    .HasForeignKey("TemplateId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Attendance");
+
+                b.Navigation("Template");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklistItem", b =>
+            {
+                b.HasOne("Justina.Api.Features.Documents.AttendanceChecklist", "AttendanceChecklist")
+                    .WithMany("Items")
+                    .HasForeignKey("AttendanceChecklistId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("AttendanceChecklist");
+            });
+
         modelBuilder.Entity("Justina.Api.Features.Documents.DocumentEntity", b =>
             {
                 b.HasOne("Justina.Api.Features.Leads.AttendanceEntity", null)
@@ -4470,6 +4626,11 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklist", b =>
+            {
+                b.Navigation("Items");
+            });
+
         modelBuilder.Entity("Justina.Api.Features.Minutes.ContentUseAuthorization", b =>
             {
                 b.Navigation("Revisions");
@@ -4510,42 +4671,6 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Justina.Api.Features.Scheduling.OrganizerSchedule", b =>
             {
                 b.Navigation("Reservations");
-            });
-        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
-            {
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("Account")
-                    .HasColumnType("text");
-
-                b.Property<DateTimeOffset>("ExpiresAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("ProtectedRefreshToken")
-                    .HasColumnType("text");
-
-                b.Property<string>("ProtectedVerifier")
-                    .HasColumnType("text");
-
-                b.Property<Guid>("SessionId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("State")
-                    .HasColumnType("text");
-
-                b.HasKey("UserId");
-
-                b.ToTable("outlook_connections", "justina");
-            });
-
-        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
-            {
-                b.HasOne("Justina.Api.Features.Access.AdminUserEntity", null)
-                    .WithOne()
-                    .HasForeignKey("Justina.Api.Features.CalendarConnections.OutlookConnection", "UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

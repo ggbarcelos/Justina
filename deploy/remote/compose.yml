@@ -32,6 +32,11 @@ services:
     environment: &api-environment
       <<: *backend
       ASPNETCORE_ENVIRONMENT: Production
+      Documents__ClassifierRole: ${DOCUMENT_CLASSIFIER_ROLE:-}
+      Scheduling__TenantId: ${SCHEDULING_TENANT_ID:-}
+      Scheduling__OrganizerMailbox: ${SCHEDULING_ORGANIZER_MAILBOX:-}
+      Scheduling__ClientId: ${SCHEDULING_CLIENT_ID:-}
+      Scheduling__ClientSecret: ${SCHEDULING_CLIENT_SECRET:-}
       TrustedProxy__DashboardOrigin: https://${JUSTINA_DASHBOARD_HOST:?Configure the dashboard domain}:8443
       TrustedProxy__PartnerOrigin: https://${JUSTINA_PARTNER_HOST:?Configure the partner domain}:9443
       TrustedProxy__KnownProxies__0: ${JUSTINA_PROXY_IP:-172.30.12.2}

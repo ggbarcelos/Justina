@@ -68,6 +68,7 @@ public static class DocumentEndpoints
                 await handler.DownloadAsync(context, attendanceId, documentId, cancellationToken))
             .RequireAuthorization();
 
+        AttendanceChecklistEndpoints.Map(group);
         return endpoints;
     }
 }

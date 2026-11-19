@@ -2,7 +2,7 @@
 
 O workflow **Justina CI/CD** valida o Compose e executa as suítes unitárias, de integração e de navegador em Docker isolado a cada push e pull request. O deploy é iniciado manualmente em **Actions → Justina CI/CD → Run workflow**, na branch `main`. Após os testes, o GitHub Actions publica as imagens da API, do worker, do Dashboard e do Portal do Parceiro no GHCR, transfere o Compose e implanta as quatro imagens pelos respectivos digests.
 
-A VPS confirmada no hPanel é a `srv2151209.hstgr.cloud` (`187.53.106.40`), com Ubuntu 24.04 e Portainer. O Compose usa o Docker Engine desse servidor. O Portainer pode acompanhar os contêineres. PostgreSQL e Storage são fornecidos pelo Supabase do ambiente.
+A VPS confirmada no hPanel é a `srv2151209.hstgr.cloud` (`187.53.106.40`), com Ubuntu 24.04 e Portainer. O Compose usa o Docker Engine desse servidor. O Portainer pode acompanhar os contêineres. O PostgreSQL roda na VPS e o Supabase fornece o Storage privado.
 
 Os endereços previstos são `https://painel.advgoulart.com.br:8443` e `https://parceiros.advgoulart.com.br:9443`. Como alternativa temporária, configure o Dashboard com o IPv4 da VPS e o Portal com o hostname atribuído pela Hostinger. O certificado deve incluir o IPv4 como IP SAN e o hostname como DNS SAN. A API exige hosts distintos para os cookies de cada público. A porta 443 fica disponível para o site institucional.
 
@@ -16,9 +16,10 @@ Os endereços previstos são `https://painel.advgoulart.com.br:8443` e `https://
 
 ### Configuração da aplicação
 
-- Configure duas conexões Npgsql do Supabase. `JUSTINA_DATABASE` é usada pela aplicação. Use `JUSTINA_MIGRATION_DATABASE` para a conexão direta, com credenciais separadas e permissões sobre o schema da Justina. Confirme a conectividade IPv6 ou o acesso IPv4 da conexão direta. Valide a cadeia de confiança PostgreSQL com seu provedor.
+- Configure as duas conexões Npgsql para o PostgreSQL na VPS. Use credenciais separadas para a aplicação (`JUSTINA_DATABASE`) e para as migrações (`JUSTINA_MIGRATION_DATABASE`). No Docker, use o nome do contêiner PostgreSQL em uma rede compartilhada com os serviços que usam o banco. A porta 5432 deve ficar sem publicação no host.
 - Configure a URL HTTPS da Storage API, incluindo `/storage/v1`, a chave privada aceita pelo gateway e o bucket de documentos. O job cria o bucket privado ou verifica a privacidade de um bucket existente. Revise no Supabase as políticas de `storage.objects` e `storage.buckets` para manter o acesso por padrão negado aos papéis `anon` e `authenticated`. Valide o acesso autorizado pela API e a negação de acesso direto a objetos com a chave pública. A aplicação atual lê `Storage:DocumentsBucket`; a configuração de artefatos adicionais deve acompanhar a implementação que os consumir.
 - Configure SMTP com TLS, remetente e credenciais. Para Outlook, registre a URL HTTPS do Dashboard com o caminho `/api/v1/me/outlook/callback` na configuração do aplicativo. Preencha as chaves VAPID separadas por público quando o push for habilitado. Valide integrações e os respectivos gates em homologação conforme o quickstart da feature.
+- Defina `DOCUMENT_CLASSIFIER_ROLE` com o papel interno aprovado para classificar documentos. A classificação fica bloqueada enquanto a variável estiver vazia. As variáveis `SCHEDULING_*` configuram o calendário organizador e o acesso ao Graph.
 - Forneça o certificado PFX e a senha de Data Protection, e uma chave HMAC de alta entropia para os códigos de parceiros. Preserve o volume `justina-production_data-protection-keys` e o PFX em backup protegido. O PFX deve ser legível pelo UID do usuário da imagem .NET dentro do contêiner. Restrinja o acesso no host com um diretório de segredos privado e conceda leitura ao UID do contêiner no arquivo. Preserve a chave HMAC e o PFX em novas versões.
 
 ## Primeira publicação

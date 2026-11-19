@@ -6,12 +6,11 @@ namespace Justina.Pwa.BrowserTests.Access;
 public sealed class SessionChangeSignalTests
 {
     [Theory]
-    [InlineData("JUSTINA_TEST_DASHBOARD_URL", "internal", "session-shell__nav", "Parceiros e acessos")]
-    [InlineData("JUSTINA_TEST_PARTNER_URL", "partner", "partner-session__nav", "Leads")]
+    [InlineData("JUSTINA_TEST_DASHBOARD_URL", "internal", "Parceiros e acessos")]
+    [InlineData("JUSTINA_TEST_PARTNER_URL", "partner", "CRM")]
     public async Task Layout_reloads_current_session_after_account_change_and_honors_partner_menu_visibility(
         string baseUrlSetting,
         string audience,
-        string navigationClass,
         string visibleLink)
     {
         var baseUrl = Environment.GetEnvironmentVariable(baseUrlSetting);
@@ -51,12 +50,10 @@ public sealed class SessionChangeSignalTests
         await subscriber.GotoAsync(new Uri(origin, "/").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
 
-        await subscriber.GetByText(audience == "internal" ? "Equipe interna" : "Área parceira").WaitForAsync();
-        var navigation = subscriber.Locator($".{navigationClass}");
+        var navigation = subscriber.GetByRole(AriaRole.Navigation, new() { Name = "Navegação principal" });
         await navigation.GetByText(visibleLink, new LocatorGetByTextOptions { Exact = true }).WaitForAsync();
         if (audience == "partner")
         {
-            await navigation.GetByText("Leads", new LocatorGetByTextOptions { Exact = true }).WaitForAsync();
             Assert.Equal(0, await navigation.GetByText("Reuniões", new LocatorGetByTextOptions { Exact = true }).CountAsync());
         }
 
@@ -67,7 +64,7 @@ public sealed class SessionChangeSignalTests
         await publisher.EvaluateAsync("() => window.justinaSessionChange.publish('session-changed')");
         var sessionResponse = await revalidatedSession;
         Assert.Equal(200, sessionResponse.Status);
-        await subscriber.GetByText("user-b@example.test").WaitForAsync();
+        await subscriber.GetByRole(AriaRole.Banner).GetByText("user-b@example.test", new() { Exact = true }).First.WaitForAsync();
 
         var loginNavigation = subscriber.WaitForURLAsync("**/login?returnUrl=*");
         await publisher.EvaluateAsync("() => window.justinaSessionChange.publish('logout')");
@@ -149,7 +146,7 @@ public sealed class SessionChangeSignalTests
             onRequest?.Invoke();
             var response = new
             {
-                user = new { id = userId(), email = email(), name = "Usuário de teste" },
+                user = new { id = userId(), email = email(), name = email() },
                 audience,
                 permissionsVersion = "revision-test-2",
                 expiresAt = DateTimeOffset.UtcNow.AddHours(1),

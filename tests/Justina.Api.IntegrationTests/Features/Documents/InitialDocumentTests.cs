@@ -923,6 +923,7 @@ internal sealed class InitialDocumentTestFactory : JustinaWebApplicationFactory
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Documents:ClassifierRole"] = "administrator",
                 ["Storage:DocumentsBucket"] = "private-documents"
             }));
         builder.ConfigureTestServices(services =>

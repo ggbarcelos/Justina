@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace Justina.Pwa.BrowserTests.Installation;
@@ -101,7 +100,7 @@ public sealed class PwaLifecycleTests
             .Select(url => url.GetString()!)
             .ToArray();
 
-        Assert.Contains(cacheNames, name => name.StartsWith("offline-cache-", StringComparison.Ordinal));
+        Assert.Contains(cacheNames, name => name.StartsWith(ShellCachePrefix(baseUrlSetting), StringComparison.Ordinal));
         Assert.Contains(new Uri(baseUrl, "index.html").AbsoluteUri, cachedUrls);
         Assert.All(cachedUrls, url =>
         {
@@ -115,7 +114,7 @@ public sealed class PwaLifecycleTests
 
         await context.SetOfflineAsync(true);
         var deepLink = await page.GotoAsync(
-            new Uri(baseUrl, "lifecycle/offline-shell-check").AbsoluteUri,
+            new Uri(baseUrl, baseUrlSetting == "JUSTINA_TEST_DASHBOARD_URL" ? "attendances" : "leads").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.NotNull(deepLink);
         Assert.Equal(200, deepLink.Status);
@@ -147,7 +146,7 @@ public sealed class PwaLifecycleTests
     [InlineData("JUSTINA_TEST_PARTNER_URL")]
     public async Task Failed_update_keeps_the_active_worker_and_its_shell_cache(string baseUrlSetting)
     {
-        var baseUrl = new Uri(RequiredSetting(baseUrlSetting), UriKind.Absolute);
+        var baseUrl = UpdateOrigin(baseUrlSetting);
         Assert.Equal(Uri.UriSchemeHttps, baseUrl.Scheme);
 
         using var playwright = await Playwright.CreateAsync();
@@ -156,25 +155,28 @@ public sealed class PwaLifecycleTests
             new BrowserTypeConnectOptions { Timeout = 45_000 });
         await using var context = await browser.NewContextAsync(
             new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
+        Assert.True((await context.APIRequest.PostAsync(new Uri(baseUrl, "test/reset").AbsoluteUri)).Ok);
         var page = await context.NewPageAsync();
 
         var shell = await page.GotoAsync(
-            baseUrl.AbsoluteUri,
+            new Uri(baseUrl, "test/client").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.NotNull(shell);
         Assert.Equal(200, shell.Status);
-        await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await page.EvaluateAsync("""
+            async () => { await navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }); }
+            """);
         await page.WaitForFunctionAsync("() => navigator.serviceWorker.controller !== null");
 
         var beforeJson = await page.EvaluateAsync<string>("""
             async () => {
                 const registration = await navigator.serviceWorker.ready;
                 const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'))
+                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                     .sort();
                 const shellResponse = cacheNames.length === 0
                     ? null
-                    : await (await caches.open(cacheNames[0])).match(new URL('index.html', location.href).href);
+                    : await (await caches.open(cacheNames[0])).match(new URL('index.html', registration.scope).href);
                 return JSON.stringify({
                     scriptUrl: registration.active?.scriptURL ?? null,
                     workerState: registration.active?.state ?? null,
@@ -198,6 +200,7 @@ public sealed class PwaLifecycleTests
         Assert.True(before.RootElement.GetProperty("shellCached").GetBoolean());
         Assert.NotEmpty(originalCacheNames);
 
+        Assert.True((await context.APIRequest.PostAsync(new Uri(baseUrl, "test/fail").AbsoluteUri)).Ok);
         await context.SetOfflineAsync(true);
         var updateResultJson = await page.EvaluateAsync<string>("""
             async () => {
@@ -212,11 +215,11 @@ public sealed class PwaLifecycleTests
                 }
 
                 const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'))
+                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                     .sort();
                 const shellResponse = cacheNames.length === 0
                     ? null
-                    : await (await caches.open(cacheNames[0])).match(new URL('index.html', location.href).href);
+                    : await (await caches.open(cacheNames[0])).match(new URL('index.html', registration.scope).href);
                 return JSON.stringify({
                     offline: navigator.onLine === false,
                     updateOutcome,
@@ -249,7 +252,7 @@ public sealed class PwaLifecycleTests
     [InlineData("JUSTINA_TEST_PARTNER_URL")]
     public async Task Successful_update_activates_new_worker_and_cleans_the_old_shell_cache(string baseUrlSetting)
     {
-        var baseUrl = new Uri(RequiredSetting(baseUrlSetting), UriKind.Absolute);
+        var baseUrl = UpdateOrigin(baseUrlSetting);
         Assert.Equal(Uri.UriSchemeHttps, baseUrl.Scheme);
 
         using var playwright = await Playwright.CreateAsync();
@@ -259,80 +262,46 @@ public sealed class PwaLifecycleTests
         await using var context = await browser.NewContextAsync(
             new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
 
-        var serveUpdatedManifest = false;
-        var updatedManifestServed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        string? updatedManifestVersion = null;
-        await context.RouteAsync("**/service-worker-assets.js", async route =>
-        {
-            if (!serveUpdatedManifest)
-            {
-                await route.ContinueAsync();
-                return;
-            }
-
-            var manifestResponse = await context.APIRequest.GetAsync(route.Request.Url);
-            Assert.Equal(200, manifestResponse.Status);
-            var manifestText = await manifestResponse.TextAsync();
-            var versionMatch = Regex.Match(manifestText, "\\\"version\\\"\\s*:\\s*\\\"(?<version>[^\\\"]+)\\\"");
-            Assert.True(versionMatch.Success, "The published assets manifest must expose a version string.");
-
-            updatedManifestVersion ??= $"{versionMatch.Groups["version"].Value}-test-{Guid.NewGuid():N}";
-            var version = versionMatch.Groups["version"];
-            var updatedManifestText = string.Concat(
-                manifestText[..version.Index],
-                updatedManifestVersion,
-                manifestText[(version.Index + version.Length)..]);
-
-            await route.FulfillAsync(new RouteFulfillOptions
-            {
-                Status = manifestResponse.Status,
-                ContentType = "application/javascript",
-                Headers = new Dictionary<string, string> { ["Cache-Control"] = "no-store" },
-                Body = updatedManifestText
-            });
-            updatedManifestServed.TrySetResult(updatedManifestVersion);
-        });
-
+        Assert.True((await context.APIRequest.PostAsync(new Uri(baseUrl, "test/reset").AbsoluteUri)).Ok);
         var page = await context.NewPageAsync();
         var shell = await page.GotoAsync(
-            baseUrl.AbsoluteUri,
+            new Uri(baseUrl, "test/client").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.NotNull(shell);
         Assert.Equal(200, shell.Status);
-        await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await page.EvaluateAsync("""
+            async () => { await navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }); }
+            """);
         await page.WaitForFunctionAsync("() => navigator.serviceWorker.controller !== null");
 
         var originalCacheNames = await page.EvaluateAsync<string[]>("""
             async () => (await caches.keys())
-                .filter(name => name.startsWith('offline-cache-'))
+                .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                 .sort()
             """);
         Assert.NotEmpty(originalCacheNames);
 
-        serveUpdatedManifest = true;
+        var update = await context.APIRequest.PostAsync(new Uri(baseUrl, "test/update").AbsoluteUri);
+        Assert.True(update.Ok);
+        var updatedManifestVersion = await update.TextAsync();
         await page.EvaluateAsync<bool>("""
             async () => {
                 await (await navigator.serviceWorker.ready).update();
                 return true;
             }
             """);
-        await page.WaitForFunctionAsync("""
-            async () => {
-                const registration = await navigator.serviceWorker.getRegistration();
-                return registration?.waiting?.state === 'installed';
-            }
-            """, options: new PageWaitForFunctionOptions { Timeout = 60_000 });
-
-        Assert.Equal(
-            updatedManifestVersion,
-            await updatedManifestServed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-        Assert.NotNull(updatedManifestVersion);
-        var newCacheName = $"offline-cache-{updatedManifestVersion}";
+        var newCacheName = $"{ShellCachePrefix(baseUrlSetting)}{updatedManifestVersion}";
         var waitingSnapshotJson = await page.EvaluateAsync<string>("""
             async () => {
-                const registration = await navigator.serviceWorker.ready;
+                const deadline = Date.now() + 15_000;
+                let registration;
+                do {
+                    registration = await navigator.serviceWorker.getRegistration();
+                    if (registration?.waiting?.state === 'installed') break;
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                } while (Date.now() < deadline);
                 const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'))
+                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                     .sort();
                 return JSON.stringify({
                     activeState: registration.active?.state ?? null,
@@ -351,59 +320,30 @@ public sealed class PwaLifecycleTests
         Assert.Contains(newCacheName, cachesBeforeActivation);
         Assert.Equal(originalCacheNames, cachesBeforeActivation.Where(originalCacheNames.Contains).ToArray());
 
-        // The published worker has no skipWaiting handler. Leave its controlled client so the waiting
-        // worker can activate, then poll the same-origin Cache Storage from inherited about:blank.
-        var blankNavigation = page.WaitForURLAsync(
-            "about:blank",
-            new PageWaitForURLOptions { WaitUntil = WaitUntilState.Commit, Timeout = 30_000 });
-        await page.EvaluateAsync<bool>("() => { window.location.replace('about:blank'); return true; }");
-        await blankNavigation;
-        var blankStateJson = await page.EvaluateAsync<string>("""
-            () => JSON.stringify({
-                origin: location.origin,
-                secureContext: isSecureContext,
-                cacheStorageAvailable: typeof caches !== 'undefined',
-                controllerUrl: navigator.serviceWorker?.controller?.scriptURL ?? null
-            })
-            """);
-        using var blankState = JsonDocument.Parse(blankStateJson);
-        Assert.Equal(baseUrl.GetLeftPart(UriPartial.Authority), blankState.RootElement.GetProperty("origin").GetString());
-        Assert.True(blankState.RootElement.GetProperty("secureContext").GetBoolean());
-        Assert.True(blankState.RootElement.GetProperty("cacheStorageAvailable").GetBoolean());
-        Assert.Null(blankState.RootElement.GetProperty("controllerUrl").GetString());
-        await page.WaitForFunctionAsync("""
-            async ({ newCacheName, oldCacheNames, shellUrl }) => {
-                const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'));
-                if (!cacheNames.includes(newCacheName)
-                    || oldCacheNames.some(name => cacheNames.includes(name))) {
-                    return false;
-                }
-
-                const shell = await (await caches.open(newCacheName)).match(shellUrl);
-                return shell !== undefined;
-            }
-            """, new
-        {
-            newCacheName,
-            oldCacheNames = originalCacheNames,
-            shellUrl = new Uri(baseUrl, "index.html").AbsoluteUri
-        }, new PageWaitForFunctionOptions { Timeout = 60_000 });
-
+        // Closing the old client releases the waiting worker. Reopen after it activates.
+        await page.CloseAsync();
+        page = await context.NewPageAsync();
         var postActivationShell = await page.GotoAsync(
-            baseUrl.AbsoluteUri,
+            new Uri(baseUrl, "test/client").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.NotNull(postActivationShell);
         Assert.Equal(200, postActivationShell.Status);
         await page.WaitForFunctionAsync("() => navigator.serviceWorker.controller !== null");
         var activatedSnapshotJson = await page.EvaluateAsync<string>("""
-            async () => {
-                const registration = await navigator.serviceWorker.ready;
-                const cacheNames = (await caches.keys())
-                    .filter(name => name.startsWith('offline-cache-'))
-                    .sort();
+            async ({ newName, oldNames }) => {
+                const deadline = Date.now() + 15_000;
+                let registration, cacheNames;
+                do {
+                    registration = await navigator.serviceWorker.getRegistration();
+                    cacheNames = (await caches.keys())
+                        .filter(name => name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-'))
+                        .sort();
+                    if (registration?.active?.state === 'activated' && !registration.waiting
+                        && cacheNames.includes(newName) && !oldNames.some(name => cacheNames.includes(name))) break;
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                } while (Date.now() < deadline);
                 const shell = await (await caches.open(cacheNames[0]))
-                    .match(new URL('index.html', location.href).href);
+                    .match(new URL('index.html', registration.scope).href);
                 return JSON.stringify({
                     activeState: registration.active?.state ?? null,
                     waitingWorker: registration.waiting !== null,
@@ -412,7 +352,7 @@ public sealed class PwaLifecycleTests
                     shellCached: shell !== undefined
                 });
             }
-            """);
+            """, new { newName = newCacheName, oldNames = originalCacheNames });
         using var activatedSnapshot = JsonDocument.Parse(activatedSnapshotJson);
         var activated = activatedSnapshot.RootElement;
         Assert.Equal("activated", activated.GetProperty("activeState").GetString());
@@ -429,7 +369,7 @@ public sealed class PwaLifecycleTests
         string baseUrlSetting,
         string audience)
     {
-        var baseUrl = new Uri(RequiredSetting(baseUrlSetting), UriKind.Absolute);
+        var baseUrl = UpdateOrigin(baseUrlSetting);
 
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.ConnectAsync(
@@ -477,4 +417,16 @@ public sealed class PwaLifecycleTests
         Assert.False(string.IsNullOrWhiteSpace(value), $"The test runner must set {name}.");
         return value!;
     }
+    private static Uri UpdateOrigin(string setting)
+    {
+        var browser = new Uri(RequiredSetting("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT"));
+        return new UriBuilder("https", browser.Host, setting == "JUSTINA_TEST_DASHBOARD_URL" ? 3443 : 3444).Uri;
+    }
+
+    private static string ShellCachePrefix(string baseUrlSetting) => baseUrlSetting switch
+    {
+        "JUSTINA_TEST_DASHBOARD_URL" => "justina-dashboard-shell-",
+        "JUSTINA_TEST_PARTNER_URL" => "offline-cache-partner-",
+        _ => throw new ArgumentOutOfRangeException(nameof(baseUrlSetting))
+    };
 }

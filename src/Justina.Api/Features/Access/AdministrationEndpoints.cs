@@ -38,6 +38,7 @@ public static class AdministrationEndpoints
             return await next(filterContext).ConfigureAwait(false);
         });
 
+        Justina.Api.Features.Documents.ChecklistTemplateEndpoints.Map(group);
         group.MapGet("/partners", ListPartnersAsync);
         group.MapPost("/partners", CreatePartnerAsync).AddEndpointFilter<CsrfEndpointFilter>();
         group.MapPatch("/partners/{partnerId:guid}", PatchPartnerAsync).AddEndpointFilter<CsrfEndpointFilter>();
