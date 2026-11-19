@@ -71,7 +71,7 @@ probe_origin() {
         jq -e '.token | strings | length > 0' >/dev/null
 }
 
-ports=(8443 9443)
+ports=(8443 9444)
 portal_index=0
 while IFS= read -r host; do
     ready=false
