@@ -24,9 +24,9 @@ Os endereços previstos são `https://painel.advgoulart.com.br:8443` e `https://
 
 ## Primeiro teste privado
 
-Depois de integrar o workflow à `main`, abra **Actions → Justina CI/CD → Run workflow**, selecione a branch `main` e marque `private_test`. A publicação privada usa `/opt/justina/private-test.env`, banco e bucket de teste separados, captura de e-mail no Mailpit e credencial adicional exigida pelo proxy HTTPS. O workflow verifica que a API recusa acesso sem a credencial. Use dados fictícios durante o teste.
+Depois de integrar o workflow à `main`, abra **Actions → Justina CI/CD → Run workflow**, selecione a branch `main` e marque `private_test`. A publicação privada usa `/opt/justina/private-test.env`, banco e bucket de teste separados, captura de e-mail no Mailpit e acesso por HTTPS. Os portais e endpoints públicos ficam acessíveis sem credencial adicional do proxy; a autenticação da aplicação continua necessária para as áreas protegidas. O workflow verifica os endpoints públicos. Use dados fictícios durante o teste.
 
-No console autenticado da Hostinger, consulte `/opt/justina/private-test-access` para obter o usuário e a senha do proxy. Use o usuário inicial `admin@justina.test` na aplicação. O Mailpit só escuta em `127.0.0.1:8025` na VPS. Consulte o convite diretamente no console da VPS ou por um túnel SSH autorizado.
+Use o usuário inicial `admin@justina.test` na aplicação. O Mailpit só escuta em `127.0.0.1:8025` na VPS. Consulte o convite diretamente no console da VPS ou por um túnel SSH autorizado.
 
 Os dois modos usam as mesmas portas HTTPS. Antes da primeira publicação pública, pare os contêineres do projeto `justina-private-test` e configure o SMTP real em `/opt/justina/production.env`. O modo privado não altera os indicadores de prontidão da T093.
 
