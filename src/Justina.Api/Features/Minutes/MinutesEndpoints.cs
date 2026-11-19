@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 
 namespace Justina.Api.Features.Minutes;
 
@@ -576,8 +577,6 @@ public sealed class MinutesCommandHandler(
                 return Results.Conflict(new { code = "precontract_intent_unavailable" });
             }
 
-            await using var replayTransaction = await dbContext.Database.BeginTransactionAsync(cancellationToken)
-                .ConfigureAwait(false);
             dbContext.MinuteConfirmationReceipts.Add(CreateReceipt(
                 actor.User.Id,
                 attendanceId,
@@ -588,8 +587,20 @@ public sealed class MinutesCommandHandler(
                 advanceToProposal: true,
                 priorOperation.Id,
                 timeProvider.GetUtcNow()));
-            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await replayTransaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+                {
+                    SqlState: PostgresErrorCodes.UniqueViolation,
+                    ConstraintName: "ux_minute_confirmation_receipts_actor_key"
+                })
+            {
+                dbContext.ChangeTracker.Clear();
+                return await ResolveConfirmationRaceAsync(actor.User.Id, idempotencyHash, fingerprint, cancellationToken)
+                    .ConfigureAwait(false);
+            }
             return ConfirmationResponse(priorContract.MinuteVersionNumber, priorContract, priorOperation.Id);
         }
 
