@@ -64,17 +64,19 @@ fi
 "${compose[@]}" up -d --pull never --force-recreate --wait --wait-timeout 90 "${running_services[@]}"
 
 probe_origin() {
-    local host=$1
-    local curl_args=(--fail --silent --show-error --max-time 5 --noproxy '*' --resolve "$host:443:127.0.0.1")
-    curl "${curl_args[@]}" --output /dev/null "https://$host/service-worker.js" &&
-        curl "${curl_args[@]}" "https://$host/api/v1/auth/csrf" |
+    local host=$1 port=$2
+    local curl_args=(--fail --silent --show-error --max-time 5 --noproxy '*' --resolve "$host:$port:127.0.0.1")
+    curl "${curl_args[@]}" --output /dev/null "https://$host:$port/service-worker.js" &&
+        curl "${curl_args[@]}" "https://$host:$port/api/v1/auth/csrf" |
         jq -e '.token | strings | length > 0' >/dev/null
 }
 
+ports=(8443 9443)
+portal_index=0
 while IFS= read -r host; do
     ready=false
     for attempt in {1..15}; do
-        if probe_origin "$host"; then
+        if probe_origin "$host" "${ports[$portal_index]}"; then
             ready=true
             break
         fi
@@ -84,6 +86,7 @@ while IFS= read -r host; do
         echo "HTTPS, PWA or API check failed for $host." >&2
         exit 1
     fi
+    portal_index=$((portal_index + 1))
 done <<<"$hosts"
 
 worker=$("${compose[@]}" ps -q worker)

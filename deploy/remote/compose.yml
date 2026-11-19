@@ -32,12 +32,12 @@ services:
     environment: &api-environment
       <<: *backend
       ASPNETCORE_ENVIRONMENT: Production
-      TrustedProxy__DashboardOrigin: https://${JUSTINA_DASHBOARD_HOST:?Configure the dashboard domain}
-      TrustedProxy__PartnerOrigin: https://${JUSTINA_PARTNER_HOST:?Configure the partner domain}
+      TrustedProxy__DashboardOrigin: https://${JUSTINA_DASHBOARD_HOST:?Configure the dashboard domain}:8443
+      TrustedProxy__PartnerOrigin: https://${JUSTINA_PARTNER_HOST:?Configure the partner domain}:9443
       TrustedProxy__KnownProxies__0: ${JUSTINA_PROXY_IP:-172.30.12.2}
       OutlookConnection__ClientId: ${OUTLOOK_CLIENT_ID:-}
       OutlookConnection__ClientSecret: ${OUTLOOK_CLIENT_SECRET:-}
-      OutlookConnection__RedirectUri: https://${JUSTINA_DASHBOARD_HOST}/api/v1/me/outlook/callback
+      OutlookConnection__RedirectUri: https://${JUSTINA_DASHBOARD_HOST}:8443/api/v1/me/outlook/callback
       Notifications__Push__Internal__Vapid__Subject: ${INTERNAL_VAPID_SUBJECT:-}
       Notifications__Push__Internal__Vapid__PublicKey: ${INTERNAL_VAPID_PUBLIC_KEY:-}
       Notifications__Push__Internal__Vapid__PrivateKey: ${INTERNAL_VAPID_PRIVATE_KEY:-}
@@ -86,11 +86,10 @@ services:
     <<: *runtime
     image: nginx:1.27.5-alpine3.21@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     environment:
-      NGINX_ENVSUBST_FILTER: '^(JUSTINA_DASHBOARD_HOST|JUSTINA_PARTNER_HOST|JUSTINA_PUBLIC_HTTPS_PORT)$$'
+      NGINX_ENVSUBST_FILTER: '^(JUSTINA_DASHBOARD_HOST|JUSTINA_PARTNER_HOST)$$'
       JUSTINA_DASHBOARD_HOST: ${JUSTINA_DASHBOARD_HOST}
       JUSTINA_PARTNER_HOST: ${JUSTINA_PARTNER_HOST}
-      JUSTINA_PUBLIC_HTTPS_PORT: "443"
-    ports: ["443:443"]
+    ports: ["8443:8443", "9443:9443"]
     volumes:
       - ./proxy.conf:/etc/nginx/templates/default.conf.template:ro
       - ${JUSTINA_TLS_CERT_FILE:?Configure the public certificate chain}:/etc/nginx/tls/tls.crt:ro
