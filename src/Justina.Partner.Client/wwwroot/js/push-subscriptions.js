@@ -144,7 +144,8 @@
 
     const closeNotifications = async () => {
         try {
-            const registration = await readyRegistration();
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (!registration) return;
             (await registration.getNotifications()).forEach(notification => notification.close());
         } catch {
             // Notification cleanup is best effort when the worker is unavailable.
@@ -153,7 +154,8 @@
 
     const unsubscribeNative = async () => {
         try {
-            const registration = await readyRegistration();
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (!registration) return;
             const subscription = await registration.pushManager.getSubscription();
             if (subscription) {
                 await subscription.unsubscribe();
@@ -311,9 +313,9 @@
                 vapidKeyId: configuration.vapidKeyId
             });
             state.subscriptionChanged = false;
+            await updateFromServer();
             state.message = 'Notificações push ativadas para esta conta e navegador.';
             state.level = 'success';
-            await updateFromServer();
         } catch (error) {
             if (error.status === 409) {
                 state.message = 'Este navegador está associado a outra conta. Encerre a sessão anterior e confirme novamente para usar notificações nesta conta.';

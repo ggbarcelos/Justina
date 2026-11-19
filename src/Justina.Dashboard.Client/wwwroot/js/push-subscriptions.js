@@ -138,7 +138,8 @@
 
     const closeNotifications = async () => {
         try {
-            const registration = await readyRegistration();
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (!registration) return;
             const notifications = await registration.getNotifications();
             notifications.forEach(notification => notification.close());
         } catch {
@@ -148,7 +149,8 @@
 
     const unsubscribeNative = async () => {
         try {
-            const registration = await readyRegistration();
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (!registration) return;
             const subscription = await registration.pushManager.getSubscription();
             if (subscription) {
                 await subscription.unsubscribe();
@@ -292,9 +294,9 @@
                 vapidKeyId: configuration.vapidKeyId
             });
             state.ownSubscriptionId = registered?.subscriptionId || null;
+            await updateFromServer();
             state.message = 'Notificações push ativadas para esta conta e navegador.';
             state.level = 'success';
-            await updateFromServer();
         } catch (error) {
             if (error.status === 409) {
                 state.message = 'Este navegador está associado a outra conta. Saia da outra conta e ative novamente para confirmar a troca.';

@@ -122,7 +122,7 @@ public sealed class PushRevocationMarkerTests
             browserEndpoint!,
             new BrowserTypeConnectOptions { Timeout = 45_000 });
         await using var context = await browser.NewContextAsync(
-            new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
+            new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR", ServiceWorkers = ServiceWorkerPolicy.Block });
         var page = await context.NewPageAsync();
         var sibling = await context.NewPageAsync();
         var logoutStatus = 503;
@@ -225,7 +225,7 @@ public sealed class PushRevocationMarkerTests
         var browser = await playwright.Chromium.ConnectAsync(
             browserEndpoint!,
             new BrowserTypeConnectOptions { Timeout = 45_000 });
-        var context = await browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
+        var context = await browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR", ServiceWorkers = ServiceWorkerPolicy.Block });
         var page = await context.NewPageAsync();
         var response = await page.GotoAsync(
             new Uri(new Uri(baseUrl!, UriKind.Absolute), "login").AbsoluteUri,
