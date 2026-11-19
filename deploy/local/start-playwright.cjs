@@ -21,6 +21,11 @@ function startUpdateOrigin(upstream, port) {
       response.writeHead(400).end();
       return;
     }
+    if (request.url === "/test/client") {
+      response.writeHead(200, {"content-type": "text/html", "cache-control": "no-store"});
+      response.end("<!doctype html><title>Service worker test client</title>");
+      return;
+    }
     if (request.url === "/service-worker.js" && unavailable) {
       response.writeHead(503, {"cache-control": "no-store"}).end();
       return;

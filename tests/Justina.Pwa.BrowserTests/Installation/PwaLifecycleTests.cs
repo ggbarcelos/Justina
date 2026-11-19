@@ -159,11 +159,13 @@ public sealed class PwaLifecycleTests
         var page = await context.NewPageAsync();
 
         var shell = await page.GotoAsync(
-            baseUrl.AbsoluteUri,
+            new Uri(baseUrl, "test/client").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.NotNull(shell);
         Assert.Equal(200, shell.Status);
-        await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await page.EvaluateAsync("""
+            async () => { await navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }); }
+            """);
         await page.WaitForFunctionAsync("() => navigator.serviceWorker.controller !== null");
 
         var beforeJson = await page.EvaluateAsync<string>("""
@@ -174,7 +176,7 @@ public sealed class PwaLifecycleTests
                     .sort();
                 const shellResponse = cacheNames.length === 0
                     ? null
-                    : await (await caches.open(cacheNames[0])).match(new URL('index.html', location.href).href);
+                    : await (await caches.open(cacheNames[0])).match(new URL('index.html', registration.scope).href);
                 return JSON.stringify({
                     scriptUrl: registration.active?.scriptURL ?? null,
                     workerState: registration.active?.state ?? null,
@@ -217,7 +219,7 @@ public sealed class PwaLifecycleTests
                     .sort();
                 const shellResponse = cacheNames.length === 0
                     ? null
-                    : await (await caches.open(cacheNames[0])).match(new URL('index.html', location.href).href);
+                    : await (await caches.open(cacheNames[0])).match(new URL('index.html', registration.scope).href);
                 return JSON.stringify({
                     offline: navigator.onLine === false,
                     updateOutcome,
@@ -263,11 +265,13 @@ public sealed class PwaLifecycleTests
         Assert.True((await context.APIRequest.PostAsync(new Uri(baseUrl, "test/reset").AbsoluteUri)).Ok);
         var page = await context.NewPageAsync();
         var shell = await page.GotoAsync(
-            baseUrl.AbsoluteUri,
+            new Uri(baseUrl, "test/client").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.NotNull(shell);
         Assert.Equal(200, shell.Status);
-        await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await page.EvaluateAsync("""
+            async () => { await navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }); }
+            """);
         await page.WaitForFunctionAsync("() => navigator.serviceWorker.controller !== null");
 
         var originalCacheNames = await page.EvaluateAsync<string[]>("""
@@ -286,17 +290,16 @@ public sealed class PwaLifecycleTests
                 return true;
             }
             """);
-        await page.WaitForFunctionAsync("""
-            async () => {
-                const registration = await navigator.serviceWorker.getRegistration();
-                return registration?.waiting?.state === 'installed';
-            }
-            """, options: new PageWaitForFunctionOptions { Timeout = 60_000 });
-
         var newCacheName = $"{ShellCachePrefix(baseUrlSetting)}{updatedManifestVersion}";
         var waitingSnapshotJson = await page.EvaluateAsync<string>("""
             async () => {
-                const registration = await navigator.serviceWorker.ready;
+                const deadline = Date.now() + 15_000;
+                let registration;
+                do {
+                    registration = await navigator.serviceWorker.getRegistration();
+                    if (registration?.waiting?.state === 'installed') break;
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                } while (Date.now() < deadline);
                 const cacheNames = (await caches.keys())
                     .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
                     .sort();
@@ -321,20 +324,26 @@ public sealed class PwaLifecycleTests
         await page.CloseAsync();
         page = await context.NewPageAsync();
         var postActivationShell = await page.GotoAsync(
-            baseUrl.AbsoluteUri,
+            new Uri(baseUrl, "test/client").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.NotNull(postActivationShell);
         Assert.Equal(200, postActivationShell.Status);
         await page.WaitForFunctionAsync("() => navigator.serviceWorker.controller !== null");
-        await page.WaitForFunctionAsync("async name => (await caches.keys()).includes(name) && !(await navigator.serviceWorker.ready).waiting", newCacheName);
         var activatedSnapshotJson = await page.EvaluateAsync<string>("""
-            async () => {
-                const registration = await navigator.serviceWorker.ready;
-                const cacheNames = (await caches.keys())
-                    .filter(name => (name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-')))
-                    .sort();
+            async ({ newName, oldNames }) => {
+                const deadline = Date.now() + 15_000;
+                let registration, cacheNames;
+                do {
+                    registration = await navigator.serviceWorker.getRegistration();
+                    cacheNames = (await caches.keys())
+                        .filter(name => name.startsWith('offline-cache-partner-') || name.startsWith('justina-dashboard-shell-'))
+                        .sort();
+                    if (registration?.active?.state === 'activated' && !registration.waiting
+                        && cacheNames.includes(newName) && !oldNames.some(name => cacheNames.includes(name))) break;
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                } while (Date.now() < deadline);
                 const shell = await (await caches.open(cacheNames[0]))
-                    .match(new URL('index.html', location.href).href);
+                    .match(new URL('index.html', registration.scope).href);
                 return JSON.stringify({
                     activeState: registration.active?.state ?? null,
                     waitingWorker: registration.waiting !== null,
@@ -343,7 +352,7 @@ public sealed class PwaLifecycleTests
                     shellCached: shell !== undefined
                 });
             }
-            """);
+            """, new { newName = newCacheName, oldNames = originalCacheNames });
         using var activatedSnapshot = JsonDocument.Parse(activatedSnapshotJson);
         var activated = activatedSnapshot.RootElement;
         Assert.Equal("activated", activated.GetProperty("activeState").GetString());
