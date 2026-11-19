@@ -1,3 +1,4 @@
+using Justina.Api.Features.Access;
 using Justina.Api.Infrastructure.Microsoft365;
 using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.Infrastructure.Security;
@@ -13,7 +14,7 @@ internal static class GetScheduleOptions
         [FromServices] JustinaDbContext db, IGraphCalendarAdapter graph, CancellationToken ct)
     {
         if (attendanceId == Guid.Empty) return Results.NotFound();
-        var access = await authorization.AuthorizeAsync(context, new(attendanceId, SchedulingOperationActions.CreateMeeting, "meeting", attendanceId), ct);
+        var access = await authorization.AuthorizeAsync(context, new(attendanceId, JustinaAdministrationCatalog.ActionKeys.ConsultMeeting, "meeting", attendanceId), ct);
         if (access != ResourceAuthorizationOutcome.Allowed) return access switch
         {
             ResourceAuthorizationOutcome.Unauthenticated => Results.Unauthorized(),

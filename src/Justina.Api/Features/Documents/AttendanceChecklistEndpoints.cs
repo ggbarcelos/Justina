@@ -75,7 +75,9 @@ internal static class AttendanceChecklistEndpoints
         if (checklist == null || checklist.Version != input.ExpectedVersion || (checklist.SentAt != null && checklist.SendKeyHash != hash)) return Results.Conflict();
         if (checklist.SentAt == null)
         {
-            checklist.SentAt = clock.GetUtcNow();
+            // PostgreSQL timestamps have microsecond precision. Return the persisted value on every replay.
+            var now = clock.GetUtcNow();
+            checklist.SentAt = now.AddTicks(-(now.Ticks % 10));
             checklist.SendKeyHash = hash;
             db.ExternalOperations.Add(new ExternalOperation(attendanceId, "checklist.notify", Actor(context).User.Id,
                 "checklist.send", "checklist", attendanceId, checklist.Version, key,

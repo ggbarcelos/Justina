@@ -1,3 +1,4 @@
+using Justina.Api.Features.Access;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.Infrastructure.Security;
@@ -39,7 +40,7 @@ public static class SchedulingEndpoints
         }
 
         var access = await authorization.AuthorizeAsync(context,
-            new ResourceAuthorizationTarget(attendanceId, operation.Action, "meeting", operation.MeetingId),
+            new ResourceAuthorizationTarget(attendanceId, JustinaAdministrationCatalog.ActionKeys.ConsultMeeting, "meeting", operation.MeetingId),
             cancellationToken);
         if (access != ResourceAuthorizationOutcome.Allowed)
         {

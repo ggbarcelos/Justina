@@ -33,6 +33,7 @@ if (!string.IsNullOrWhiteSpace(connectionString))
     {
         builder.Services.AddJustinaIdentity(builder.Configuration);
         builder.Services.AddJustinaAdministration();
+        builder.Services.AddScoped<IResourceAccessPolicy, SchedulingAccessPolicy>();
     }
 }
 

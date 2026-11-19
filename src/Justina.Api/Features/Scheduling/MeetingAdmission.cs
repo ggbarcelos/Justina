@@ -1,3 +1,4 @@
+using Justina.Api.Features.Access;
 using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -20,7 +21,7 @@ internal static class MeetingAdmission
         if (attendanceId == Guid.Empty) return Results.NotFound();
         var create = HttpMethods.IsPost(context.Request.Method);
         var action = create ? SchedulingOperationActions.CreateMeeting : SchedulingOperationActions.RescheduleMeeting;
-        var access = await authorization.AuthorizeAsync(context, new(attendanceId, action, "meeting", attendanceId), ct);
+        var access = await authorization.AuthorizeAsync(context, new(attendanceId, create ? JustinaAdministrationCatalog.ActionKeys.ConfirmMeeting : JustinaAdministrationCatalog.ActionKeys.RescheduleMeeting, "meeting", attendanceId), ct);
         if (access != ResourceAuthorizationOutcome.Allowed) return access switch
         {
             ResourceAuthorizationOutcome.Forbidden => Results.Forbid(),
