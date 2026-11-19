@@ -1,3 +1,4 @@
+using Justina.Api.Infrastructure.Microsoft365;
 using System.Collections;
 using System.Net;
 using System.Net.Http.Json;
@@ -704,11 +705,17 @@ internal sealed class SchedulingApiFactory : JustinaWebApplicationFactory
         base.ConfigureWebHost(builder);
         builder.ConfigureTestServices(services =>
         {
+            services.AddScoped<IGraphCalendarAdapter>(_ => new GraphCalendarAdapter(CreateExternalHttpClient(), new FixtureToken()));
             services.RemoveAll<IResourceAccessPolicy>();
             services.AddSingleton<SchedulingTestResourceAccessPolicy>();
             services.AddSingleton<IResourceAccessPolicy>(provider =>
                 provider.GetRequiredService<SchedulingTestResourceAccessPolicy>());
         });
+    }
+
+    private sealed class FixtureToken : IGraphAccessTokenProvider
+    {
+        public Task<string> GetAccessTokenAsync(CancellationToken cancellationToken) => Task.FromResult("fixture");
     }
 
     public void SetAccessDecision(ResourceAccessDecision decision) =>

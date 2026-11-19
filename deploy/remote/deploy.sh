@@ -12,14 +12,27 @@ if [[ "$release_dir" != "$root/releases/$release_id" || ! "$release_id" =~ ^[0-9
     exit 2
 fi
 
+export JUSTINA_APP_ENVIRONMENT=Production JUSTINA_AUTH_REALM=off JUSTINA_AUTH_FILE=
+project=justina-production
+settings_file=$root/production.env
+current=$root/current
+
 case "$mode" in
+    private-test)
+        : "${2:?Registry actor required}"
+        project=justina-private-test
+        settings_file=$root/private-test.env
+        current=$root/current-private-test
+        export JUSTINA_APP_ENVIRONMENT=Testing JUSTINA_AUTH_REALM=Justina-Private-Test
+        export JUSTINA_AUTH_FILE=$root/secrets/private-test.htpasswd
+        ;;
     deploy)
         : "${2:?Registry actor required}"
         ;;
     rollback)
         ;;
     *)
-        echo "Usage: deploy.sh deploy <registry-actor> | rollback" >&2
+        echo "Usage: deploy.sh {deploy|private-test} <registry-actor> | rollback" >&2
         exit 2
         ;;
 esac
@@ -27,7 +40,7 @@ esac
 exec 9>"$root/deploy.lock"
 flock -x 9
 
-compose=(docker compose --env-file "$root/production.env" --env-file "$release_dir/images.env" -f "$release_dir/compose.yml")
+compose=(docker compose --project-name "$project" --env-file "$settings_file" --env-file "$release_dir/images.env" -f "$release_dir/compose.yml")
 running_services=(api worker dashboard partner proxy)
 
 settings=$("${compose[@]}" config --format json | jq -ce '
@@ -48,7 +61,15 @@ while IFS= read -r file; do
     fi
 done < <(jq -r '.files[]' <<<"$settings")
 
-if [[ "$mode" == deploy ]]; then
+if [[ "$mode" == private-test ]]; then
+    IFS= read -r probe_credentials < "$root/private-test-access"
+    if [[ ! "$probe_credentials" =~ ^justina:[a-f0-9]{48}$ ]]; then
+        echo "Missing or invalid private-test gateway credentials." >&2
+        exit 2
+    fi
+fi
+
+if [[ "$mode" != rollback ]]; then
     docker_config=$(mktemp -d)
     trap 'rm -rf -- "$docker_config"' EXIT
     export DOCKER_CONFIG="$docker_config"
@@ -64,17 +85,27 @@ fi
 "${compose[@]}" up -d --pull never --force-recreate --wait --wait-timeout 90 "${running_services[@]}"
 
 probe_origin() {
-    local host=$1
-    local curl_args=(--fail --silent --show-error --max-time 5 --noproxy '*' --resolve "$host:443:127.0.0.1")
-    curl "${curl_args[@]}" --output /dev/null "https://$host/service-worker.js" &&
-        curl "${curl_args[@]}" "https://$host/api/v1/auth/csrf" |
+    local host=$1 port=$2 status
+    local curl_args=(--fail --silent --show-error --max-time 5 --noproxy '*' --resolve "$host:$port:127.0.0.1")
+    if [[ "$mode" == private-test ]]; then
+        status=$(curl "${curl_args[@]:1}" --output /dev/null --write-out '%{http_code}' "https://$host:$port/api/v1/auth/csrf")
+        if [[ "$status" != 401 ]]; then
+            echo "The private-test gateway did not deny unauthenticated access to $host." >&2
+            return 1
+        fi
+        curl_args+=(--config <(printf 'user = "%s"\n' "$probe_credentials"))
+    fi
+    curl "${curl_args[@]}" --output /dev/null "https://$host:$port/service-worker.js" &&
+        curl "${curl_args[@]}" "https://$host:$port/api/v1/auth/csrf" |
         jq -e '.token | strings | length > 0' >/dev/null
 }
 
+ports=(8443 9444)
+portal_index=0
 while IFS= read -r host; do
     ready=false
     for attempt in {1..15}; do
-        if probe_origin "$host"; then
+        if probe_origin "$host" "${ports[$portal_index]}"; then
             ready=true
             break
         fi
@@ -84,6 +115,7 @@ while IFS= read -r host; do
         echo "HTTPS, PWA or API check failed for $host." >&2
         exit 1
     fi
+    portal_index=$((portal_index + 1))
 done <<<"$hosts"
 
 worker=$("${compose[@]}" ps -q worker)
@@ -92,5 +124,9 @@ if [[ -z "$worker" || "$(docker inspect --format '{{.State.Running}} {{.RestartC
     exit 1
 fi
 
-ln -sfn "$release_dir" "$root/current"
+if [[ "$mode" == private-test ]]; then
+    "${compose[@]}" run --rm --no-deps --pull never -T bootstrap-admin </dev/null
+fi
+
+ln -sfn "$release_dir" "$current"
 printf 'Release %s active.\n' "$release_id"

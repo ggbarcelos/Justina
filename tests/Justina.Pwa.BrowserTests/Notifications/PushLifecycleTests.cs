@@ -17,9 +17,9 @@ public sealed class PushLifecycleTests
         string baseUrlSetting, string bridgeName, string audience)
     {
         var (page, context, browser, playwright) = await OpenLoginAsync(baseUrlSetting, bridgeName);
-        await using (context)
-        await using (browser)
         using (playwright)
+        await using (browser)
+        await using (context)
         {
             await StubApiAsync(page, audience);
             await page.EvaluateAsync("""
@@ -51,9 +51,9 @@ public sealed class PushLifecycleTests
         string baseUrlSetting, string bridgeName, string audience)
     {
         var (page, context, browser, playwright) = await OpenLoginAsync(baseUrlSetting, bridgeName);
-        await using (context)
-        await using (browser)
         using (playwright)
+        await using (browser)
+        await using (context)
         {
             var putBodies = new List<string>();
             var apiPaths = new List<string>();
@@ -73,7 +73,9 @@ public sealed class PushLifecycleTests
                     requestPermission() { window.__permissionRequests++; window.__pushPermission = 'granted'; return Promise.resolve('granted'); }
                 }});
                 const registration = Object.getOwnPropertyDescriptor(ServiceWorkerContainer.prototype, 'ready');
+                Object.defineProperty(navigator.serviceWorker, 'getRegistration', { configurable: true, value: () => navigator.serviceWorker.ready });
                 Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve({
+                    active: { state: "activated" },
                     pushManager: {
                         async getSubscription() { window.__getSubscriptionCalls++; return window.__nativeSubscription; },
                         async subscribe(options) {
@@ -136,9 +138,9 @@ public sealed class PushLifecycleTests
         string baseUrlSetting, string bridgeName, string audience)
     {
         var (page, context, browser, playwright) = await OpenLoginAsync(baseUrlSetting, bridgeName);
-        await using (context)
-        await using (browser)
         using (playwright)
+        await using (browser)
+        await using (context)
         {
             var deleteCalls = 0;
             await StubApiAsync(page, audience, request =>
@@ -152,7 +154,9 @@ public sealed class PushLifecycleTests
                     async unsubscribe() { window.__unsubscribed = true; return true; }
                 };
                 Object.defineProperty(window, 'Notification', { configurable: true, value: { get permission() { return 'granted'; } } });
+                Object.defineProperty(navigator.serviceWorker, 'getRegistration', { configurable: true, value: () => navigator.serviceWorker.ready });
                 Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve({
+                    active: { state: "activated" },
                     pushManager: { async getSubscription() { return window.__nativeSubscription; } },
                     async getNotifications() { return [{ close() { window.__notificationClosed = true; } }]; }
                 }) });
@@ -244,8 +248,15 @@ public sealed class PushLifecycleTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.ConnectAsync(
             RequiredSetting("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT"), new BrowserTypeConnectOptions { Timeout = 45_000 });
-        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR", ServiceWorkers = ServiceWorkerPolicy.Block });
         var page = await context.NewPageAsync();
+        var audience = baseUrlSetting == "JUSTINA_TEST_PARTNER_URL" ? "partner" : "internal";
+        await page.RouteAsync("**/api/v1/auth/session", route => route.FulfillAsync(new()
+        {
+            Status = 200, ContentType = "application/json",
+            Body = JsonSerializer.Serialize(new { user = new { id = Guid.NewGuid(), email = "user@example.test", name = "Test" },
+                audience, visibleMenus = new[] { "notifications" }, permissionsVersion = "1", expiresAt = DateTimeOffset.UtcNow.AddHours(1) })
+        }));
         var resolveCalls = 0;
         await page.RouteAsync("**/api/v1/notifications/*/resolve", async route =>
         {
@@ -296,7 +307,7 @@ public sealed class PushLifecycleTests
             $"Set {baseUrlSetting} and JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT to run push lifecycle coverage.");
         var playwright = await Playwright.CreateAsync();
         var browser = await playwright.Chromium.ConnectAsync(endpoint!, new BrowserTypeConnectOptions { Timeout = 45_000 });
-        var context = await browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR" });
+        var context = await browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, Locale = "pt-BR", ServiceWorkers = ServiceWorkerPolicy.Block });
         var page = await context.NewPageAsync();
         var response = await page.GotoAsync(new Uri(new Uri(baseUrl!, UriKind.Absolute), "login").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });

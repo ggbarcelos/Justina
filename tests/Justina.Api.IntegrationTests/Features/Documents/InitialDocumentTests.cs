@@ -545,11 +545,11 @@ public sealed class InitialDocumentTests
             Assert.Equal(2, requests.Length);
             Assert.Equal(HttpMethod.Post, requests[0].Method);
             Assert.Equal(HttpMethod.Delete, requests[1].Method);
-            const string uploadObjectPathPrefix = "/object/private-documents/";
+            const string uploadObjectPathPrefix = "/storage/v1/object/private-documents/";
             var uploadObjectPath = requests[0].Uri!.AbsolutePath;
             Assert.StartsWith(uploadObjectPathPrefix, uploadObjectPath, StringComparison.Ordinal);
             var uploadedObjectKey = Uri.UnescapeDataString(uploadObjectPath[uploadObjectPathPrefix.Length..]);
-            Assert.Equal("/object/private-documents", requests[1].Uri!.AbsolutePath);
+            Assert.Equal("/storage/v1/object/private-documents", requests[1].Uri!.AbsolutePath);
             using (var deleteBody = JsonDocument.Parse(requests[1].Content))
             {
                 Assert.Equal(new[] { "prefixes" }, deleteBody.RootElement.EnumerateObject().Select(property => property.Name));
@@ -923,6 +923,7 @@ internal sealed class InitialDocumentTestFactory : JustinaWebApplicationFactory
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Documents:ClassifierRole"] = "administrator",
                 ["Storage:DocumentsBucket"] = "private-documents"
             }));
         builder.ConfigureTestServices(services =>

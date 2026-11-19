@@ -133,12 +133,17 @@
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.isSecureContext) {
             throw new Error('Este navegador não oferece notificações push neste contexto.');
         }
-        return navigator.serviceWorker.ready;
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (!registration?.active) {
+            throw new Error('A instalação do aplicativo ainda não está pronta. Tente novamente em alguns segundos.');
+        }
+        return registration;
     };
 
     const closeNotifications = async () => {
         try {
-            const registration = await readyRegistration();
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (!registration) return;
             const notifications = await registration.getNotifications();
             notifications.forEach(notification => notification.close());
         } catch {
@@ -148,7 +153,8 @@
 
     const unsubscribeNative = async () => {
         try {
-            const registration = await readyRegistration();
+            const registration = await navigator.serviceWorker?.getRegistration();
+            if (!registration) return;
             const subscription = await registration.pushManager.getSubscription();
             if (subscription) {
                 await subscription.unsubscribe();
@@ -182,8 +188,8 @@
             : [];
 
         try {
-            const registration = await readyRegistration();
-            state.nativeSubscription = Boolean(await registration.pushManager.getSubscription());
+            const registration = await navigator.serviceWorker?.getRegistration();
+            state.nativeSubscription = Boolean(await registration?.pushManager?.getSubscription());
         } catch {
             state.nativeSubscription = false;
         }
@@ -292,9 +298,9 @@
                 vapidKeyId: configuration.vapidKeyId
             });
             state.ownSubscriptionId = registered?.subscriptionId || null;
+            await updateFromServer();
             state.message = 'Notificações push ativadas para esta conta e navegador.';
             state.level = 'success';
-            await updateFromServer();
         } catch (error) {
             if (error.status === 409) {
                 state.message = 'Este navegador está associado a outra conta. Saia da outra conta e ative novamente para confirmar a troca.';

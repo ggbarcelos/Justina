@@ -112,6 +112,7 @@ async function onActivate() {
     await Promise.all(oldCacheNames
         .filter(name => name.startsWith(cacheNamePrefix) && name !== cacheName)
         .map(name => caches.delete(name)));
+    await self.clients.claim();
 }
 
 async function onFetch(event) {
