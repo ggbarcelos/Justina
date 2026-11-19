@@ -133,7 +133,11 @@
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.isSecureContext) {
             throw new Error('Este navegador não oferece notificações push neste contexto.');
         }
-        return navigator.serviceWorker.ready;
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (!registration?.active) {
+            throw new Error('A instalação do aplicativo ainda não está pronta. Tente novamente em alguns segundos.');
+        }
+        return registration;
     };
 
     const closeNotifications = async () => {
@@ -184,8 +188,8 @@
             : [];
 
         try {
-            const registration = await readyRegistration();
-            state.nativeSubscription = Boolean(await registration.pushManager.getSubscription());
+            const registration = await navigator.serviceWorker?.getRegistration();
+            state.nativeSubscription = Boolean(await registration?.pushManager?.getSubscription());
         } catch {
             state.nativeSubscription = false;
         }

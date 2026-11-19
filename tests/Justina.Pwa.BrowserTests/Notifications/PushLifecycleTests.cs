@@ -75,6 +75,7 @@ public sealed class PushLifecycleTests
                 const registration = Object.getOwnPropertyDescriptor(ServiceWorkerContainer.prototype, 'ready');
                 Object.defineProperty(navigator.serviceWorker, 'getRegistration', { configurable: true, value: () => navigator.serviceWorker.ready });
                 Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve({
+                    active: { state: "activated" },
                     pushManager: {
                         async getSubscription() { window.__getSubscriptionCalls++; return window.__nativeSubscription; },
                         async subscribe(options) {
@@ -155,6 +156,7 @@ public sealed class PushLifecycleTests
                 Object.defineProperty(window, 'Notification', { configurable: true, value: { get permission() { return 'granted'; } } });
                 Object.defineProperty(navigator.serviceWorker, 'getRegistration', { configurable: true, value: () => navigator.serviceWorker.ready });
                 Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve({
+                    active: { state: "activated" },
                     pushManager: { async getSubscription() { return window.__nativeSubscription; } },
                     async getNotifications() { return [{ close() { window.__notificationClosed = true; } }]; }
                 }) });
