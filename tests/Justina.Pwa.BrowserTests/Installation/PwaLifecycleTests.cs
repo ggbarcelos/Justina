@@ -114,7 +114,7 @@ public sealed class PwaLifecycleTests
 
         await context.SetOfflineAsync(true);
         var deepLink = await page.GotoAsync(
-            new Uri(baseUrl, "leads").AbsoluteUri,
+            new Uri(baseUrl, baseUrlSetting == "JUSTINA_TEST_DASHBOARD_URL" ? "attendances" : "leads").AbsoluteUri,
             new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.NotNull(deepLink);
         Assert.Equal(200, deepLink.Status);
