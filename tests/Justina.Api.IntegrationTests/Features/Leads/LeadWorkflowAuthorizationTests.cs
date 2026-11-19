@@ -56,7 +56,7 @@ public sealed class LeadWorkflowAuthorizationTests
         try
         {
             using var created = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post, "/api/v1/leads", owner.CsrfToken,
-                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725" }, ct);
+                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var body = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = body.RootElement.GetProperty("attendanceId").GetGuid();
@@ -171,7 +171,7 @@ public sealed class LeadWorkflowAuthorizationTests
         try
         {
             using var created = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post, "/api/v1/leads", owner.CsrfToken,
-                new { name = "Representante", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "event", partyKind = "company", taxIdentifier = "11.222.333/0001-81", legalName = "Empresa sintética" }, ct);
+                new { name = "Representante", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "event", partyKind = "company", taxIdentifier = "11.222.333/0001-81", legalName = "Empresa sintética", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var body = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = body.RootElement.GetProperty("attendanceId").GetGuid();
@@ -211,7 +211,7 @@ public sealed class LeadWorkflowAuthorizationTests
         try
         {
             using var created = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post, "/api/v1/leads", owner.CsrfToken,
-                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725" }, ct);
+                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = createdBody.RootElement.GetProperty("attendanceId").GetGuid();
@@ -279,7 +279,7 @@ public sealed class LeadWorkflowAuthorizationTests
         try
         {
             using var created = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post, "/api/v1/leads", owner.CsrfToken,
-                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725" }, ct);
+                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = createdBody.RootElement.GetProperty("attendanceId").GetGuid();
@@ -337,7 +337,7 @@ public sealed class LeadWorkflowAuthorizationTests
         try
         {
             using var created = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post, "/api/v1/leads", owner.CsrfToken,
-                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725" }, ct);
+                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = createdBody.RootElement.GetProperty("attendanceId").GetGuid();
@@ -394,7 +394,7 @@ public sealed class LeadWorkflowAuthorizationTests
         try
         {
             using var created = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post, "/api/v1/leads", owner.CsrfToken,
-                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725" }, ct);
+                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = createdBody.RootElement.GetProperty("attendanceId").GetGuid();
@@ -441,7 +441,7 @@ public sealed class LeadWorkflowAuthorizationTests
         try
         {
             using var created = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Post, "/api/v1/leads", owner.CsrfToken,
-                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725" }, ct);
+                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = createdBody.RootElement.GetProperty("attendanceId").GetGuid();

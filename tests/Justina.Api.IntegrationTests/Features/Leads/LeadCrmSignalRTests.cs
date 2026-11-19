@@ -30,12 +30,22 @@ public sealed class LeadCrmSignalRTests
             var cookie = Assert.Single(login.Headers.GetValues("Set-Cookie"), value => value.StartsWith("__Host-Justina.Dashboard=", StringComparison.Ordinal)).Split(';')[0];
             using var loginBody = JsonDocument.Parse(await login.Content.ReadAsStringAsync(ct));
             var loginCsrf = loginBody.RootElement.GetProperty("csrfToken").GetString()!;
+            var dashboardUri = new Uri("https://dashboard.justina.test/api/v1/hubs/lead-crm");
+            var cookies = new CookieContainer();
+            cookies.Add(new Uri("https://dashboard.justina.test"), new Cookie(
+                "__Host-Justina.Dashboard",
+                cookie["__Host-Justina.Dashboard=".Length..])
+            {
+                Path = "/",
+                Secure = true,
+                HttpOnly = true
+            });
 
-            await using var connection = new HubConnectionBuilder().WithUrl("https://dashboard.justina.test/api/v1/hubs/lead-crm", options =>
+            await using var connection = new HubConnectionBuilder().WithUrl(dashboardUri, options =>
             {
                 options.Transports = HttpTransportType.LongPolling;
                 options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
-                options.Headers["Cookie"] = cookie;
+                options.Cookies = cookies;
                 options.Headers["X-Forwarded-For"] = "127.0.0.1";
                 options.Headers["X-Forwarded-Proto"] = "https";
                 options.Headers["X-Forwarded-Host"] = "dashboard.justina.test";
@@ -49,7 +59,7 @@ public sealed class LeadCrmSignalRTests
             await Task.Delay(500, ct);
             Assert.Equal(HubConnectionState.Connected, connection.State);
             using var created = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post, "/api/v1/leads", partner.CsrfToken,
-                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725" }, ct);
+                new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var body = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = body.RootElement.GetProperty("attendanceId").GetGuid();
