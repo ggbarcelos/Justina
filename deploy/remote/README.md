@@ -1,6 +1,6 @@
 # Implantação da Justina na Hostinger
 
-O workflow **Justina CI/CD** valida o Compose e executa as suítes unitárias, de integração e de navegador em Docker isolado a cada push e pull request. O deploy é iniciado manualmente em **Actions → Justina CI/CD → Run workflow**, na branch `main`. Após os testes, o GitHub Actions publica as imagens da API, do worker, do Dashboard e do Portal do Parceiro no GHCR, transfere o Compose e implanta as quatro imagens pelos respectivos digests.
+O workflow **Justina CI/CD** valida o Compose e executa as suítes unitárias, de integração e de navegador em Docker isolado a cada push e pull request. Cada push na `main`, incluindo merges de pull requests, inicia o fluxo de publicação. Após os testes, o GitHub Actions publica as quatro imagens por commit no GHCR. A etapa de deploy verifica a prontidão de produção, transfere o Compose e implanta as imagens pelos respectivos digests. O disparo manual pela `main` permanece disponível em **Actions → Justina CI/CD → Run workflow**.
 
 A VPS confirmada no hPanel é a `srv2151209.hstgr.cloud` (`187.53.106.40`), com Ubuntu 24.04 e Portainer. O Compose usa o Docker Engine desse servidor. O Portainer pode acompanhar os contêineres. O PostgreSQL roda na VPS e o Supabase fornece o Storage privado.
 
@@ -26,7 +26,7 @@ Os endereços previstos são `https://painel.advgoulart.com.br:8443` e `https://
 
 Antes da liberação pública, a tarefa T093 exige evidência de restauração do PostgreSQL, dos arquivos do Storage e do key ring, além de limites numéricos aprovados para latência dos fluxos principais, download inicial e tempo de instalação das PWAs. Registre aqui os valores, método, ambiente e responsável pela aprovação quando houver evidência. Os limites e a restauração continuam pendentes.
 
-1. Integre à `main` o código da Justina que deve ser publicado e os arquivos do workflow. Execute **Run workflow** com `production_readiness_confirmed` após confirmar a prontidão exigida por T093 e a janela de implantação. Sem essa confirmação, o workflow executa apenas o CI.
+1. Após registrar as evidências da T093 e aprovar a janela de implantação, defina a variável `PRODUCTION_READINESS_CONFIRMED=true` no ambiente `production` do GitHub. O próximo merge na `main` executa testes, publica as imagens e implanta a release. Enquanto a variável estiver ausente ou com outro valor, a etapa de deploy interrompe a execução antes da conexão SSH. Para disparar manualmente na `main`, use **Run workflow** com `production_readiness_confirmed` após confirmar as mesmas condições.
 2. O script serializa a implantação no host. Ele baixa as imagens e provisiona o bucket antes de parar a API e o worker. Em seguida, executa `--migrate` e inicia os serviços. Planeje uma janela de indisponibilidade para a migração e a troca dos contêineres.
 3. O deploy só registra a versão em `/opt/justina/current` depois que, a partir da VPS, os domínios passam nas verificações HTTPS do service worker e do endpoint CSRF. O processo também verifica se o contêiner do worker está em execução sem reinícios. Em uma rede externa, valide DNS, HTTPS e a instalação das duas PWAs. Execute os cenários de login, e-mail, autorização e documentos do quickstart.
 
