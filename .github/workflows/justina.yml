@@ -11,6 +11,10 @@ on:
         type: boolean
         required: true
         default: false
+      private_test:
+        description: Deploy the isolated Mailpit test environment behind HTTPS authentication
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,7 +47,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' && (
         (github.event_name == 'push' && !github.event.deleted) ||
-        (github.event_name == 'workflow_dispatch' && inputs.production_readiness_confirmed)
+        (github.event_name == 'workflow_dispatch' && (inputs.production_readiness_confirmed || inputs.private_test))
       )
     needs: test
     runs-on: ${{ vars.VPS_BUILD_RUNNER || 'ubuntu-24.04' }}
@@ -113,6 +117,7 @@ jobs:
           persist-credentials: false
       - name: Transfer and activate the release
         env:
+          DEPLOY_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.private_test && 'private-test' || 'deploy' }}
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_PORT: ${{ vars.VPS_PORT || '22' }}
           VPS_USER: ${{ vars.VPS_USER }}
@@ -146,4 +151,4 @@ jobs:
           tar -C "$stage" -cf - compose.yml proxy.conf deploy.sh images.env provision-storage.sh |
             "${ssh_vps[@]}" "umask 077 && mkdir -p '$release_dir' && tar -xf - -C '$release_dir'"
           printf '%s\n' "$GHCR_TOKEN" |
-            "${ssh_vps[@]}" "bash '$release_dir/deploy.sh' deploy '$GITHUB_ACTOR'"
+            "${ssh_vps[@]}" "bash '$release_dir/deploy.sh' '$DEPLOY_MODE' '$GITHUB_ACTOR'"

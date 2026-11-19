@@ -31,7 +31,7 @@ services:
     image: ${JUSTINA_API_IMAGE:?Release image required}
     environment: &api-environment
       <<: *backend
-      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_ENVIRONMENT: ${JUSTINA_APP_ENVIRONMENT:-Production}
       Documents__ClassifierRole: ${DOCUMENT_CLASSIFIER_ROLE:-}
       Scheduling__TenantId: ${SCHEDULING_TENANT_ID:-}
       Scheduling__OrganizerMailbox: ${SCHEDULING_ORGANIZER_MAILBOX:-}
@@ -63,7 +63,7 @@ services:
     image: ${JUSTINA_WORKER_IMAGE:?Release image required}
     environment:
       <<: *backend
-      DOTNET_ENVIRONMENT: Production
+      DOTNET_ENVIRONMENT: ${JUSTINA_APP_ENVIRONMENT:-Production}
       Notifications__Push__Internal__Vapid__Subject: ${INTERNAL_VAPID_SUBJECT:-}
       Notifications__Push__Internal__Vapid__PublicKey: ${INTERNAL_VAPID_PUBLIC_KEY:-}
       Notifications__Push__Internal__Vapid__PrivateKey: ${INTERNAL_VAPID_PRIVATE_KEY:-}
@@ -91,14 +91,16 @@ services:
     <<: *runtime
     image: nginx:1.27.5-alpine3.21@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     environment:
-      NGINX_ENVSUBST_FILTER: '^(JUSTINA_DASHBOARD_HOST|JUSTINA_PARTNER_HOST)$$'
+      NGINX_ENVSUBST_FILTER: '^(JUSTINA_DASHBOARD_HOST|JUSTINA_PARTNER_HOST|JUSTINA_AUTH_REALM)$$'
       JUSTINA_DASHBOARD_HOST: ${JUSTINA_DASHBOARD_HOST}
       JUSTINA_PARTNER_HOST: ${JUSTINA_PARTNER_HOST}
+      JUSTINA_AUTH_REALM: ${JUSTINA_AUTH_REALM:-off}
     ports: ["8443:8443", "9444:9444"]
     volumes:
       - ./proxy.conf:/etc/nginx/templates/default.conf.template:ro
       - ${JUSTINA_TLS_CERT_FILE:?Configure the public certificate chain}:/etc/nginx/tls/tls.crt:ro
       - ${JUSTINA_TLS_KEY_FILE:?Configure the TLS private key}:/etc/nginx/tls/tls.key:ro
+      - ${JUSTINA_AUTH_FILE:-${JUSTINA_TLS_CERT_FILE}}:/etc/nginx/tls/test-users:ro
     networks:
       ingress:
       edge:
@@ -144,6 +146,8 @@ volumes:
 networks:
   ingress:
   outbound:
+    external: true
+    name: justina-production_outbound
   edge:
     internal: true
   proxy-api:

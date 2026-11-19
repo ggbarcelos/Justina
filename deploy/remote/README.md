@@ -22,6 +22,14 @@ Os endereços previstos são `https://painel.advgoulart.com.br:8443` e `https://
 - Defina `DOCUMENT_CLASSIFIER_ROLE` com o papel interno aprovado para classificar documentos. A classificação fica bloqueada enquanto a variável estiver vazia. As variáveis `SCHEDULING_*` configuram o calendário organizador e o acesso ao Graph.
 - Forneça o certificado PFX e a senha de Data Protection, e uma chave HMAC de alta entropia para os códigos de parceiros. Preserve o volume `justina-production_data-protection-keys` e o PFX em backup protegido. O PFX deve ser legível pelo UID do usuário da imagem .NET dentro do contêiner. Restrinja o acesso no host com um diretório de segredos privado e conceda leitura ao UID do contêiner no arquivo. Preserve a chave HMAC e o PFX em novas versões.
 
+## Primeiro teste privado
+
+Depois de integrar o workflow à `main`, abra **Actions → Justina CI/CD → Run workflow**, selecione a branch `main` e marque `private_test`. A publicação privada usa `/opt/justina/private-test.env`, banco e bucket de teste separados, captura de e-mail no Mailpit e credencial adicional exigida pelo proxy HTTPS. O workflow verifica que a API recusa acesso sem a credencial. Use dados fictícios durante o teste.
+
+No console autenticado da Hostinger, consulte `/opt/justina/private-test-access` para obter o usuário e a senha do proxy. Use o usuário inicial `admin@justina.test` na aplicação. O Mailpit só escuta em `127.0.0.1:8025` na VPS. Consulte o convite diretamente no console da VPS ou por um túnel SSH autorizado.
+
+Os dois modos usam as mesmas portas HTTPS. Antes da primeira publicação pública, pare os contêineres do projeto `justina-private-test` e configure o SMTP real em `/opt/justina/production.env`. O modo privado não altera os indicadores de prontidão da T093.
+
 ## Primeira publicação
 
 Antes da liberação pública, a tarefa T093 exige evidência de restauração do PostgreSQL, dos arquivos do Storage e do key ring, além de limites numéricos aprovados para latência dos fluxos principais, download inicial e tempo de instalação das PWAs. Registre aqui os valores, método, ambiente e responsável pela aprovação quando houver evidência. Os limites e a restauração continuam pendentes.
