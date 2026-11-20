@@ -48,10 +48,29 @@ public sealed class LeadCrmSignalRTests
                 options.Headers["X-CSRF-Token"] = loginCsrf;
             }).Build();
             var received = Channel.CreateUnbounded<bool>();
+            Exception? connectionError = null;
+            connection.Closed += error => { connectionError = error; return Task.CompletedTask; };
             connection.On("crmChanged", () => received.Writer.TryWrite(true));
             await connection.StartAsync(ct);
+            var partnerReceived = Channel.CreateUnbounded<bool>();
+            await using var partnerConnection = new HubConnectionBuilder().WithUrl(
+                new Uri("https://partner.justina.test/api/v1/hubs/lead-crm"), options =>
+                {
+                    options.Transports = HttpTransportType.LongPolling;
+                    options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
+                    options.Headers["Cookie"] = partner.Client.DefaultRequestHeaders.GetValues("Cookie").Single();
+                    options.Headers["X-Forwarded-For"] = "127.0.0.1";
+                    options.Headers["X-Forwarded-Proto"] = "https";
+                    options.Headers["X-Forwarded-Host"] = "partner.justina.test";
+                    options.Headers["Origin"] = "https://partner.justina.test";
+                    options.Headers["X-Justina-Client-Version"] = "1.0.0";
+                    options.Headers["X-CSRF-Token"] = partner.CsrfToken;
+                }).Build();
+            partnerConnection.On("crmChanged", () => partnerReceived.Writer.TryWrite(true));
+            await partnerConnection.StartAsync(ct);
             await Task.Delay(500, ct);
-            Assert.Equal(HubConnectionState.Connected, connection.State);
+            Assert.True(connection.State == HubConnectionState.Connected, $"CRM connection closed: {connectionError}");
+            Assert.Equal(HubConnectionState.Connected, partnerConnection.State);
             using var created = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post, "/api/v1/leads", partner.CsrfToken,
                 new { name = "Pessoa sintética", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "referral", partyKind = "individual", taxIdentifier = "52998224725", temperature = "warm" }, ct);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -74,6 +93,7 @@ public sealed class LeadCrmSignalRTests
                 new { participantUserId = admin.AdminUserId, expectedVersion = 2 }, ct);
             Assert.Equal(HttpStatusCode.OK, forwarded.StatusCode);
             await ExpectRefreshAsync();
+            while (partnerReceived.Reader.TryRead(out _)) { }
             Guid meetingOptionId;
             await using (var scope = factory.Services.CreateAsyncScope())
             {
@@ -88,6 +108,9 @@ public sealed class LeadCrmSignalRTests
                 new { expectedVersion = 3, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
             await ExpectRefreshAsync();
+            using var partnerTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            partnerTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+            Assert.True(await partnerReceived.Reader.ReadAsync(partnerTimeout.Token));
 
             using var partnerNegotiate = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post,
                 "/api/v1/hubs/lead-crm/negotiate?negotiateVersion=1", partner.CsrfToken, new { }, ct);

@@ -513,7 +513,7 @@ public sealed class LeadWorkflowAuthorizationTests
                 where businessEvent.AttendanceId == attendanceId && notification.RecipientUserId == recipient.Id
                 select new { businessEvent.Action, notification.Status, notification.SubscriptionId }).ToArrayAsync(ct);
             Assert.Equal(2, notifications.Length);
-            Assert.Equal(new[] { "meeting.requested", "meeting.scheduled" }, notifications.Select(x => x.Action).Order().ToArray());
+            Assert.Equal(new[] { "meeting.requested", "meeting.scheduled.manual" }, notifications.Select(x => x.Action).Order().ToArray());
             Assert.All(notifications, notification =>
             {
                 Assert.Equal("pending", notification.Status);

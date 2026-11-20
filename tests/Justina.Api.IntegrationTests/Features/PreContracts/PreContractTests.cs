@@ -284,7 +284,9 @@ public sealed class PreContractTests
             cancellationToken);
         Assert.Equal(HttpStatusCode.OK, confirmation.StatusCode);
 
-        using var pendingResume = await ResumeAsync(scenario, cancellationToken);
+        var pending = await ReadPreContractAsync(factory, scenario.AttendanceId, cancellationToken);
+        var operationRevision = await ReadOperationRevisionAsync(factory, pending.ExternalOperationId, cancellationToken);
+        using var pendingResume = await ResumeAtRevisionAsync(scenario, operationRevision, cancellationToken);
         Assert.Equal(HttpStatusCode.Accepted, pendingResume.StatusCode);
 
         factory.AccessPolicy.GeneratePreContractPermissionGranted = false;

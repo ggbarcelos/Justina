@@ -34,8 +34,9 @@ public sealed class LeadCrmHub(
             return;
         }
 
-        var audience = httpContext.Features.Get<PublicRequestContext>()?.Audience;
-        if (audience == PublicAudience.Internal && session.Session.Audience == IdentityAudiences.Internal
+        // SessionValidator has already matched the session audience to the trusted public origin.
+        // SignalR's connection HttpContext retains Items but not custom request features.
+        if (session.Session.Audience == IdentityAudiences.Internal
             && session.PartnerIdentity is null)
         {
             var canViewCrm = await InternalLeadDocumentAccess.HasAccessAsync(userManager, session.User).ConfigureAwait(false)
@@ -49,7 +50,7 @@ public sealed class LeadCrmHub(
             }
         }
 
-        if (audience == PublicAudience.Partner && session.Session.Audience == IdentityAudiences.Partner
+        if (session.Session.Audience == IdentityAudiences.Partner
             && session.PartnerIdentity is { } partner
             && session.Session.PartnerId == partner.PartnerId
             && catalog.CanGrantToPartner(PartnerLeadReadGrant)
