@@ -12,7 +12,7 @@ on:
         required: true
         default: false
       private_test:
-        description: Deploy the isolated Mailpit test environment behind HTTPS authentication
+        description: Deploy the isolated test environment
         type: boolean
         default: false
 
@@ -104,7 +104,7 @@ jobs:
     environment: production
     steps:
       - name: Verify automatic deployment readiness
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && vars.DEPLOY_TARGET != 'private-test'
         env:
           PRODUCTION_READINESS_CONFIRMED: ${{ vars.PRODUCTION_READINESS_CONFIRMED }}
         run: |
@@ -117,7 +117,7 @@ jobs:
           persist-credentials: false
       - name: Transfer and activate the release
         env:
-          DEPLOY_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.private_test && 'private-test' || 'deploy' }}
+          DEPLOY_MODE: ${{ ((github.event_name == 'workflow_dispatch' && inputs.private_test) || (github.event_name == 'push' && vars.DEPLOY_TARGET == 'private-test')) && 'private-test' || 'deploy' }}
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_PORT: ${{ vars.VPS_PORT || '22' }}
           VPS_USER: ${{ vars.VPS_USER }}
