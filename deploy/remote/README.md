@@ -24,9 +24,11 @@ Os endereços previstos são `https://painel.advgoulart.com.br:8443` e `https://
 
 ## Primeiro teste privado
 
-Depois de integrar o workflow à `main`, abra **Actions → Justina CI/CD → Run workflow**, selecione a branch `main` e marque `private_test`. A publicação privada usa `/opt/justina/private-test.env`, banco e bucket de teste separados, captura de e-mail no Mailpit e credencial adicional exigida pelo proxy HTTPS. O workflow verifica que a API recusa acesso sem a credencial. Use dados fictícios durante o teste.
+Depois de integrar o workflow à `main`, abra **Actions → Justina CI/CD → Run workflow**, selecione a branch `main` e marque `private_test`. A publicação de teste usa `/opt/justina/private-test.env`, banco e bucket de teste separados e mantém a autenticação própria da aplicação. Use dados fictícios durante o teste. Para atualizar automaticamente esse ambiente após cada merge, configure `DEPLOY_TARGET=private-test` no ambiente `production` do GitHub; sem essa variável, a implantação de produção continua sujeita ao gate T093.
 
-No console autenticado da Hostinger, consulte `/opt/justina/private-test-access` para obter o usuário e a senha do proxy. Use o usuário inicial `admin@justina.test` na aplicação. O Mailpit só escuta em `127.0.0.1:8025` na VPS. Consulte o convite diretamente no console da VPS ou por um túnel SSH autorizado.
+O usuário inicial e o serviço de envio são os configurados no ambiente de teste. O Mailpit só escuta em `127.0.0.1:8025` na VPS quando for utilizado.
+
+Para repetir apenas a implantação de imagens já validadas, execute **Deploy validated test release** na `main` e informe o ID de uma execução de `main` cujos jobs de testes e publicação foram aprovados e o SHA completo correspondente. O workflow verifica esses resultados e resolve os digests das imagens antes de atualizar o ambiente de teste, sem repetir as suítes. Faça backup do banco antes de uma migração e mantenha a release anterior para recuperação compatível com o schema.
 
 Os dois modos usam as mesmas portas HTTPS. Antes da primeira publicação pública, pare os contêineres do projeto `justina-private-test` e configure o SMTP real em `/opt/justina/production.env`. O modo privado não altera os indicadores de prontidão da T093.
 

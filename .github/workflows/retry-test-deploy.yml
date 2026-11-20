@@ -1,0 +1,84 @@
+name: Deploy validated test release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Main CI run with successful tests and image publication
+        required: true
+        type: string
+      source_sha:
+        description: Full commit SHA published by that run
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  packages: read
+
+concurrency:
+  group: justina-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy validated release to test VPS
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source run and resolve immutable images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN: ${{ inputs.source_run_id }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ && "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg sha "$SOURCE_SHA" '.event == "push" and .head_branch == "main" and .head_sha == $sha and .status == "completed" and .path == ".github/workflows/justina.yml"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/jobs?per_page=100" |
+            jq -e 'any(.jobs[]; .name == "Docker test suites" and .conclusion == "success") and any(.jobs[]; .name == "Publish production images" and .conclusion == "success")' >/dev/null
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s\n' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          : > images.env
+          for service in api worker dashboard partner; do
+            image="$registry-$service"
+            digest=$(docker buildx imagetools inspect "$image:$SOURCE_SHA" --format '{{json .Manifest.Digest}}' | jq -er 'select(test("^sha256:[a-f0-9]{64}$"))')
+            printf 'JUSTINA_%s_IMAGE=%s@%s\n' "${service^^}" "$image" "$digest" >> images.env
+          done
+      - name: Transfer and activate test release
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${VPS_HOST:?}" "${VPS_USER:?}" "${VPS_SSH_KEY:?}" "${VPS_KNOWN_HOSTS:?}"
+          stage=$(mktemp -d)
+          trap 'rm -rf -- "$stage"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$stage/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$stage/known_hosts"
+          ssh_vps=(ssh -i "$stage/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$stage/known_hosts" -o BatchMode=yes -o ConnectTimeout=15
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -l "$VPS_USER" -p "$VPS_PORT" -- "$VPS_HOST")
+          release_dir="/opt/justina/releases/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cp deploy/remote/{compose.yml,proxy.conf,deploy.sh} "$stage/"
+          cp deploy/local/provision-storage.sh "$stage/"
+          cp images.env "$stage/"
+          tar -C "$stage" -cf - compose.yml proxy.conf deploy.sh images.env provision-storage.sh |
+            "${ssh_vps[@]}" "umask 077 && mkdir -p '$release_dir' && tar -xf - -C '$release_dir'"
+          printf '%s\n' "$GHCR_TOKEN" | "${ssh_vps[@]}" "bash '$release_dir/deploy.sh' private-test '$GITHUB_ACTOR'"

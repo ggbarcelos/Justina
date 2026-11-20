@@ -23,8 +23,7 @@ case "$mode" in
         project=justina-private-test
         settings_file=$root/private-test.env
         current=$root/current-private-test
-        export JUSTINA_APP_ENVIRONMENT=Testing JUSTINA_AUTH_REALM=Justina-Private-Test
-        export JUSTINA_AUTH_FILE=$root/secrets/private-test.htpasswd
+        export JUSTINA_APP_ENVIRONMENT=Testing JUSTINA_AUTH_REALM=off JUSTINA_AUTH_FILE=
         ;;
     deploy)
         : "${2:?Registry actor required}"
@@ -61,14 +60,6 @@ while IFS= read -r file; do
     fi
 done < <(jq -r '.files[]' <<<"$settings")
 
-if [[ "$mode" == private-test ]]; then
-    IFS= read -r probe_credentials < "$root/private-test-access"
-    if [[ ! "$probe_credentials" =~ ^justina:[a-f0-9]{48}$ ]]; then
-        echo "Missing or invalid private-test gateway credentials." >&2
-        exit 2
-    fi
-fi
-
 if [[ "$mode" != rollback ]]; then
     docker_config=$(mktemp -d)
     trap 'rm -rf -- "$docker_config"' EXIT
@@ -85,16 +76,8 @@ fi
 "${compose[@]}" up -d --pull never --force-recreate --wait --wait-timeout 90 "${running_services[@]}"
 
 probe_origin() {
-    local host=$1 port=$2 status
+    local host=$1 port=$2
     local curl_args=(--fail --silent --show-error --max-time 5 --noproxy '*' --resolve "$host:$port:127.0.0.1")
-    if [[ "$mode" == private-test ]]; then
-        status=$(curl "${curl_args[@]:1}" --output /dev/null --write-out '%{http_code}' "https://$host:$port/api/v1/auth/csrf")
-        if [[ "$status" != 401 ]]; then
-            echo "The private-test gateway did not deny unauthenticated access to $host." >&2
-            return 1
-        fi
-        curl_args+=(--config <(printf 'user = "%s"\n' "$probe_credentials"))
-    fi
     curl "${curl_args[@]}" --output /dev/null "https://$host:$port/service-worker.js" &&
         curl "${curl_args[@]}" "https://$host:$port/api/v1/auth/csrf" |
         jq -e '.token | strings | length > 0' >/dev/null
