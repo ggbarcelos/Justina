@@ -3,6 +3,7 @@ using Justina.Api.Features.Access;
 using Justina.Api.Features.Documents;
 using Justina.Api.Features.Minutes;
 using Justina.Api.Features.PreContracts;
+using Justina.Api.Features.Leads;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.Infrastructure.Security;
@@ -18,8 +19,11 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddDbContext<JustinaDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddJustinaIdentity(builder.Configuration);
+builder.Services.AddAuthentication();
 builder.Services.AddJustinaAdministration();
 builder.Services.AddResourceAuthorization();
+builder.Services.AddScoped<IAssignmentAuthorizationPolicy, IdentityAssignmentAuthorizationPolicy>();
+builder.Services.AddScoped<Justina.Api.Infrastructure.Security.IResourceAccessPolicy, LeadAttendanceResourceAccessPolicy>();
 builder.Services.AddIdentityMailDelivery(builder.Configuration, builder.Environment);
 builder.Services.AddDocumentFeature(builder.Configuration);
 builder.Services.AddMinutesFeature();

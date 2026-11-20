@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Justina.AdminCore/Justina.AdminCore.csproj" />
     <ProjectReference Include="../../src/Justina.AdminCore.ReferenceHost/Justina.AdminCore.ReferenceHost.csproj" />
+    <ProjectReference Include="../../src/Justina.Dashboard.Client/Justina.Dashboard.Client.csproj" />
     <ProjectReference Include="../../src/Justina.Ui.Shared/Justina.Ui.Shared.csproj" />
   </ItemGroup>
 

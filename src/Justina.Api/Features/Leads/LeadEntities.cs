@@ -1,5 +1,6 @@
 using Justina.Api.Features.Access;
 using Justina.Api.Infrastructure.Persistence;
+using Justina.AdminCore.Administration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -55,6 +56,15 @@ public static class LeadNextActions
     public static bool IsValid(string? value) => value is None or Contact or ScheduleMeeting or RequestDocuments or FollowUp;
 }
 
+public static class MeetingRequestStates
+{
+    public const string None = "none";
+    public const string NeedsOptions = "needs_options";
+    public const string Requested = "requested";
+    public const string Forwarded = "forwarded";
+    public const string Scheduled = "scheduled";
+}
+
 /// <summary>Client contact data submitted as a lead. The email is contact information, never an identity.</summary>
 public sealed class LeadEntity
 {
@@ -73,7 +83,9 @@ public sealed class LeadEntity
         string origin,
         DateTimeOffset createdAt,
         string source = LeadSources.Unspecified,
-        string partyKind = LeadPartyKinds.Unknown)
+        string partyKind = LeadPartyKinds.Unknown,
+        string? taxIdentifier = null,
+        string? legalName = null)
     {
         Id = PersistenceValue.RequiredId(id, nameof(id));
         PartnerId = PersistenceValue.RequiredId(partnerId, nameof(partnerId));
@@ -85,6 +97,7 @@ public sealed class LeadEntity
         Origin = ValidateOrigin(origin);
         Source = ValidateSource(source);
         PartyKind = ValidatePartyKind(partyKind);
+        (TaxIdentifier, LegalName) = ValidatePartyIdentification(PartyKind, taxIdentifier, legalName);
         CreatedAt = createdAt.ToUniversalTime();
     }
 
@@ -98,7 +111,18 @@ public sealed class LeadEntity
     public string Origin { get; private set; } = string.Empty;
     public string Source { get; private set; } = LeadSources.Unspecified;
     public string PartyKind { get; private set; } = LeadPartyKinds.Unknown;
+    public string? TaxIdentifier { get; private set; }
+    public string? LegalName { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public void UpdateContactDetails(string name, string contact, string email, string reason, string source)
+    {
+        Name = RequiredText(name, nameof(name), 256);
+        Contact = RequiredText(contact, nameof(contact), 256);
+        Email = RequiredText(email, nameof(email), 320);
+        Reason = RequiredText(reason, nameof(reason), 4000);
+        Source = ValidateSource(source);
+    }
 
     private static string RequiredText(string value, string parameterName, int maxLength)
     {
@@ -141,6 +165,37 @@ public sealed class LeadEntity
 
         return value;
     }
+
+    private static (string? TaxIdentifier, string? LegalName) ValidatePartyIdentification(
+        string partyKind,
+        string? taxIdentifier,
+        string? legalName)
+    {
+        if (partyKind == LeadPartyKinds.Unknown)
+        {
+            if (!string.IsNullOrWhiteSpace(taxIdentifier) || !string.IsNullOrWhiteSpace(legalName))
+            {
+                throw new ArgumentException("Unknown party kind cannot carry tax or legal-name data.", nameof(taxIdentifier));
+            }
+
+            return (null, null);
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(taxIdentifier);
+        if (partyKind == LeadPartyKinds.Individual)
+        {
+            if (!string.IsNullOrWhiteSpace(legalName))
+            {
+                throw new ArgumentException("An individual lead cannot have a separate legal name.", nameof(legalName));
+            }
+
+            return (BrazilianDocument.NormalizeAndValidateCpf(taxIdentifier), null);
+        }
+
+        return (
+            BrazilianDocument.NormalizeAndValidateCnpj(taxIdentifier),
+            RequiredText(legalName ?? string.Empty, nameof(legalName), 256));
+    }
 }
 
 /// <summary>Partner-owned commercial request and its current workflow state.</summary>
@@ -156,7 +211,8 @@ public sealed class AttendanceEntity
         Guid partnerId,
         Guid createdByUserId,
         Guid? assignedToUserId,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        string temperature = LeadTemperatures.Unclassified)
     {
         Id = PersistenceValue.RequiredId(id, nameof(id));
         LeadId = PersistenceValue.RequiredId(leadId, nameof(leadId));
@@ -167,9 +223,16 @@ public sealed class AttendanceEntity
             : PersistenceValue.RequiredId(assignedToUserId.Value, nameof(assignedToUserId));
         Stage = AttendanceStates.New;
         Status = AssignedToUserId is null ? AttendanceStates.AwaitingAssignment : AttendanceStates.Assigned;
-        Temperature = LeadTemperatures.Unclassified;
+        if (!LeadTemperatures.IsValid(temperature))
+        {
+            throw new ArgumentOutOfRangeException(nameof(temperature), "Lead temperature is not supported.");
+        }
+
+        Temperature = temperature;
         NextAction = LeadNextActions.None;
+        MeetingRequestStatus = MeetingRequestStates.None;
         PendingCount = 0;
+        IsDeleted = false;
         CreatedAt = createdAt.ToUniversalTime();
         UpdatedAt = CreatedAt;
         Revision = 1;
@@ -185,6 +248,19 @@ public sealed class AttendanceEntity
     public string Temperature { get; private set; } = LeadTemperatures.Unclassified;
     public string NextAction { get; private set; } = LeadNextActions.None;
     public DateTimeOffset? NextActionAt { get; private set; }
+    public string MeetingRequestStatus { get; private set; } = MeetingRequestStates.None;
+    public DateTimeOffset? MeetingRequestedAt { get; private set; }
+    public Guid? MeetingRequesterContactId { get; private set; }
+    public string? MeetingRequesterName { get; private set; }
+    public string? MeetingRequesterEmail { get; private set; }
+    public DateTimeOffset? MeetingForwardedAt { get; private set; }
+    public Guid? MeetingForwardedByUserId { get; private set; }
+    public Guid? MeetingParticipantUserId { get; private set; }
+    public DateTimeOffset? MeetingScheduledAt { get; private set; }
+    public string? MeetingTimeZoneId { get; private set; }
+    public string? MeetingUrl { get; private set; }
+    public bool IsDeleted { get; private set; }
+    public DateTimeOffset? DeletedAt { get; private set; }
     public int PendingCount { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -225,12 +301,138 @@ public sealed class AttendanceEntity
         Touch(changedAt);
     }
 
+    public void RequestMeeting(
+        DateTimeOffset requestedAt,
+        Guid requesterContactId,
+        string requesterName,
+        string requesterEmail)
+    {
+        if (IsDeleted || MeetingRequestStatus is not (MeetingRequestStates.None or MeetingRequestStates.NeedsOptions))
+            throw new InvalidOperationException("This lead cannot request another meeting.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(requesterName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(requesterEmail);
+        if (requesterName.Trim().Length > 256 || requesterEmail.Trim().Length > 320)
+            throw new ArgumentException("The requester snapshot is too long.");
+        MeetingRequestStatus = MeetingRequestStates.Requested;
+        MeetingRequestedAt = requestedAt.ToUniversalTime();
+        MeetingRequesterContactId = PersistenceValue.RequiredId(requesterContactId, nameof(requesterContactId));
+        MeetingRequesterName = requesterName.Trim();
+        MeetingRequesterEmail = requesterEmail.Trim();
+        Touch(requestedAt);
+    }
+
+    public void ForwardMeetingRequest(Guid actorUserId, DateTimeOffset forwardedAt)
+        => ForwardMeetingRequest(actorUserId, null, forwardedAt);
+
+    public void ForwardMeetingRequest(Guid actorUserId, Guid? participantUserId, DateTimeOffset forwardedAt)
+    {
+        if (IsDeleted || MeetingRequestStatus != MeetingRequestStates.Requested)
+            throw new InvalidOperationException("Only a pending meeting request can be forwarded.");
+        MeetingRequestStatus = MeetingRequestStates.Forwarded;
+        MeetingForwardedAt = forwardedAt.ToUniversalTime();
+        MeetingForwardedByUserId = PersistenceValue.RequiredId(actorUserId, nameof(actorUserId));
+        MeetingParticipantUserId = participantUserId is null
+            ? null
+            : PersistenceValue.RequiredId(participantUserId.Value, nameof(participantUserId));
+        Touch(forwardedAt);
+    }
+
+    public void AssignMeetingParticipant(Guid participantUserId, DateTimeOffset changedAt)
+    {
+        if (IsDeleted || MeetingRequestStatus != MeetingRequestStates.Forwarded)
+            throw new InvalidOperationException("A meeting participant can be changed only for a forwarded request.");
+        MeetingParticipantUserId = PersistenceValue.RequiredId(participantUserId, nameof(participantUserId));
+        Touch(changedAt);
+    }
+
+    public void RequestMoreMeetingOptions(DateTimeOffset changedAt)
+    {
+        if (IsDeleted || MeetingRequestStatus != MeetingRequestStates.Forwarded)
+            throw new InvalidOperationException("Only a forwarded meeting request can request more options.");
+        MeetingRequestStatus = MeetingRequestStates.NeedsOptions;
+        MeetingForwardedAt = null;
+        MeetingForwardedByUserId = null;
+        MeetingParticipantUserId = null;
+        MeetingScheduledAt = null;
+        MeetingTimeZoneId = null;
+        MeetingUrl = null;
+        Touch(changedAt);
+    }
+
+    public void ScheduleMeeting(DateTimeOffset scheduledAt, string timeZoneId, string? meetingUrl, DateTimeOffset changedAt)
+    {
+        if (IsDeleted || MeetingRequestStatus != MeetingRequestStates.Forwarded)
+            throw new InvalidOperationException("Only a forwarded meeting request can be scheduled.");
+        if (scheduledAt <= changedAt)
+            throw new ArgumentException("The meeting must be scheduled in the future.", nameof(scheduledAt));
+        ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
+        if (timeZoneId.Length > 128) throw new ArgumentException("Time zone is too long.", nameof(timeZoneId));
+        if (meetingUrl is { Length: > 2048 }) throw new ArgumentException("Meeting URL is too long.", nameof(meetingUrl));
+        MeetingScheduledAt = scheduledAt.ToUniversalTime();
+        MeetingTimeZoneId = timeZoneId.Trim();
+        MeetingUrl = string.IsNullOrWhiteSpace(meetingUrl) ? null : meetingUrl.Trim();
+        MeetingRequestStatus = MeetingRequestStates.Scheduled;
+        Touch(changedAt);
+    }
+
+    public void DeleteByPartner(DateTimeOffset deletedAt)
+    {
+        if (IsDeleted || MeetingRequestStatus != MeetingRequestStates.None)
+            throw new InvalidOperationException("A lead can be deleted only before a meeting is requested.");
+        IsDeleted = true;
+        DeletedAt = deletedAt.ToUniversalTime();
+        Touch(deletedAt);
+    }
+
+    public void RecordLeadUpdate(DateTimeOffset changedAt)
+    {
+        if (IsDeleted || MeetingRequestStatus != MeetingRequestStates.None)
+            throw new InvalidOperationException("Lead details are locked after a meeting request.");
+        Touch(changedAt);
+    }
+
     private void Touch(DateTimeOffset changedAt)
     {
         var utcChangedAt = changedAt.ToUniversalTime();
         ArgumentOutOfRangeException.ThrowIfLessThan(utcChangedAt, UpdatedAt);
         UpdatedAt = utcChangedAt;
         Revision = checked(Revision + 1);
+    }
+}
+
+/// <summary>A partner-proposed meeting time tied to one attendance request.</summary>
+public sealed class MeetingRequestOptionEntity
+{
+    private MeetingRequestOptionEntity() { }
+
+    public MeetingRequestOptionEntity(
+        Guid id,
+        Guid attendanceId,
+        int position,
+        DateTimeOffset proposedAt,
+        string timeZoneId)
+    {
+        Id = PersistenceValue.RequiredId(id, nameof(id));
+        AttendanceId = PersistenceValue.RequiredId(attendanceId, nameof(attendanceId));
+        if (position is < 1 or > 12) throw new ArgumentOutOfRangeException(nameof(position));
+        ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
+        if (timeZoneId.Length > 128) throw new ArgumentException("Time zone is too long.", nameof(timeZoneId));
+        Position = position;
+        ProposedAt = proposedAt.ToUniversalTime();
+        TimeZoneId = timeZoneId.Trim();
+    }
+
+    public Guid Id { get; private set; }
+    public Guid AttendanceId { get; private set; }
+    public int Position { get; private set; }
+    public DateTimeOffset ProposedAt { get; private set; }
+    public string TimeZoneId { get; private set; } = string.Empty;
+    public DateTimeOffset? SelectedAt { get; private set; }
+
+    public void MarkSelected(DateTimeOffset selectedAt)
+    {
+        if (SelectedAt is not null) throw new InvalidOperationException("This meeting option is already selected.");
+        SelectedAt = selectedAt.ToUniversalTime();
     }
 }
 
@@ -376,6 +578,7 @@ internal sealed class LeadEntityConfiguration : IEntityTypeConfiguration<LeadEnt
         {
             table.HasCheckConstraint("ck_leads_origin", "origin IN ('internal', 'partner')");
             table.HasCheckConstraint("ck_leads_party_kind", "party_kind IN ('unknown', 'individual', 'company')");
+            table.HasCheckConstraint("ck_leads_party_identification", "(party_kind = 'unknown' AND tax_identifier IS NULL AND legal_name IS NULL) OR (party_kind = 'individual' AND tax_identifier ~ '^[0-9]{11}$' AND legal_name IS NULL) OR (party_kind = 'company' AND tax_identifier IS NOT NULL AND length(btrim(legal_name)) > 0)");
             table.HasCheckConstraint("ck_leads_contact_text", "length(btrim(name)) > 0 AND length(btrim(contact)) > 0 AND length(btrim(email)) > 0 AND length(btrim(reason)) > 0");
         });
         builder.HasKey(item => item.Id).HasName("pk_leads");
@@ -391,6 +594,8 @@ internal sealed class LeadEntityConfiguration : IEntityTypeConfiguration<LeadEnt
         builder.Property(item => item.Origin).HasColumnName("origin").HasMaxLength(24).IsRequired();
         builder.Property(item => item.Source).HasColumnName("source").HasMaxLength(32).HasDefaultValue(LeadSources.Unspecified).IsRequired();
         builder.Property(item => item.PartyKind).HasColumnName("party_kind").HasMaxLength(24).HasDefaultValue(LeadPartyKinds.Unknown).IsRequired();
+        builder.Property(item => item.TaxIdentifier).HasColumnName("tax_identifier").HasMaxLength(14);
+        builder.Property(item => item.LegalName).HasColumnName("legal_name").HasMaxLength(256);
         builder.Property(item => item.CreatedAt).HasColumnName("created_at");
         builder.HasIndex(item => new { item.PartnerId, item.CreatedAt, item.Id })
             .HasDatabaseName("ix_leads_partner_created_at");
@@ -418,6 +623,8 @@ internal sealed class AttendanceEntityConfiguration : IEntityTypeConfiguration<A
             table.HasCheckConstraint("ck_attendances_codes", "stage ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$' AND status ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'");
             table.HasCheckConstraint("ck_attendances_temperature", "temperature IN ('unclassified', 'cold', 'warm', 'hot')");
             table.HasCheckConstraint("ck_attendances_next_action", "next_action IN ('none', 'contact', 'schedule_meeting', 'request_documents', 'follow_up') AND ((next_action = 'none' AND next_action_at IS NULL) OR (next_action <> 'none' AND next_action_at IS NOT NULL))");
+            table.HasCheckConstraint("ck_attendances_meeting_request", "meeting_request_status IN ('none', 'needs_options', 'requested', 'forwarded', 'scheduled') AND ((meeting_request_status = 'none' AND meeting_requested_at IS NULL AND meeting_forwarded_at IS NULL AND meeting_forwarded_by_user_id IS NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'needs_options' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NULL AND meeting_forwarded_by_user_id IS NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'requested' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NULL AND meeting_forwarded_by_user_id IS NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'forwarded' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NOT NULL AND meeting_forwarded_by_user_id IS NOT NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'scheduled' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NOT NULL AND meeting_forwarded_by_user_id IS NOT NULL AND meeting_scheduled_at IS NOT NULL AND meeting_time_zone_id IS NOT NULL)) AND (is_deleted = (deleted_at IS NOT NULL))");
+            table.HasCheckConstraint("ck_attendances_meeting_participant_state", "(meeting_request_status IN ('none', 'needs_options', 'requested') AND meeting_participant_user_id IS NULL) OR meeting_request_status IN ('forwarded', 'scheduled')");
             table.HasCheckConstraint("ck_attendances_partner_creator", "partner_id <> created_by_user_id");
         });
         builder.HasKey(item => item.Id).HasName("pk_attendances");
@@ -431,6 +638,19 @@ internal sealed class AttendanceEntityConfiguration : IEntityTypeConfiguration<A
         builder.Property(item => item.Temperature).HasColumnName("temperature").HasMaxLength(24).HasDefaultValue(LeadTemperatures.Unclassified).IsRequired();
         builder.Property(item => item.NextAction).HasColumnName("next_action").HasMaxLength(32).HasDefaultValue(LeadNextActions.None).IsRequired();
         builder.Property(item => item.NextActionAt).HasColumnName("next_action_at");
+        builder.Property(item => item.MeetingRequestStatus).HasColumnName("meeting_request_status").HasMaxLength(24).HasDefaultValue(MeetingRequestStates.None).IsRequired();
+        builder.Property(item => item.MeetingRequestedAt).HasColumnName("meeting_requested_at");
+        builder.Property(item => item.MeetingRequesterContactId).HasColumnName("meeting_requester_contact_id");
+        builder.Property(item => item.MeetingRequesterName).HasColumnName("meeting_requester_name").HasMaxLength(256);
+        builder.Property(item => item.MeetingRequesterEmail).HasColumnName("meeting_requester_email").HasMaxLength(320);
+        builder.Property(item => item.MeetingForwardedAt).HasColumnName("meeting_forwarded_at");
+        builder.Property(item => item.MeetingForwardedByUserId).HasColumnName("meeting_forwarded_by_user_id");
+        builder.Property(item => item.MeetingParticipantUserId).HasColumnName("meeting_participant_user_id");
+        builder.Property(item => item.MeetingScheduledAt).HasColumnName("meeting_scheduled_at");
+        builder.Property(item => item.MeetingTimeZoneId).HasColumnName("meeting_time_zone_id").HasMaxLength(128);
+        builder.Property(item => item.MeetingUrl).HasColumnName("meeting_url").HasMaxLength(2048);
+        builder.Property(item => item.IsDeleted).HasColumnName("is_deleted").HasDefaultValue(false).IsRequired();
+        builder.Property(item => item.DeletedAt).HasColumnName("deleted_at");
         builder.Property(item => item.PendingCount).HasColumnName("pending_count");
         builder.Property(item => item.CreatedAt).HasColumnName("created_at");
         builder.Property(item => item.UpdatedAt).HasColumnName("updated_at");
@@ -451,6 +671,16 @@ internal sealed class AttendanceEntityConfiguration : IEntityTypeConfiguration<A
             .HasForeignKey(item => item.PartnerId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_attendances_partners_partner_id");
+        builder.HasOne<PartnerContactEntity>()
+            .WithMany()
+            .HasForeignKey(item => item.MeetingRequesterContactId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_attendances_partner_contacts_meeting_requester_contact_id");
+        builder.HasOne<AdminUserEntity>()
+            .WithMany()
+            .HasForeignKey(item => item.MeetingParticipantUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_attendances_admin_users_meeting_participant_user_id");
         builder.HasOne<AdminUserEntity>()
             .WithMany()
             .HasForeignKey(item => item.CreatedByUserId)
@@ -461,6 +691,34 @@ internal sealed class AttendanceEntityConfiguration : IEntityTypeConfiguration<A
             .HasForeignKey(item => item.AssignedToUserId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_attendances_admin_users_assigned_to_user_id");
+    }
+}
+
+internal sealed class MeetingRequestOptionEntityConfiguration : IEntityTypeConfiguration<MeetingRequestOptionEntity>
+{
+    public void Configure(EntityTypeBuilder<MeetingRequestOptionEntity> builder)
+    {
+        builder.ToTable("meeting_request_options", table =>
+        {
+            table.HasCheckConstraint("ck_meeting_request_options_position", "position BETWEEN 1 AND 12");
+            table.HasCheckConstraint("ck_meeting_request_options_time_zone", "length(time_zone_id) BETWEEN 1 AND 128");
+        });
+        builder.HasKey(item => item.Id).HasName("pk_meeting_request_options");
+        builder.Property(item => item.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(item => item.AttendanceId).HasColumnName("attendance_id").IsRequired();
+        builder.Property(item => item.Position).HasColumnName("position").IsRequired();
+        builder.Property(item => item.ProposedAt).HasColumnName("proposed_at").IsRequired();
+        builder.Property(item => item.TimeZoneId).HasColumnName("time_zone_id").HasMaxLength(128).IsRequired();
+        builder.Property(item => item.SelectedAt).HasColumnName("selected_at");
+        builder.HasIndex(item => new { item.AttendanceId, item.Position }).IsUnique()
+            .HasDatabaseName("ux_meeting_request_options_attendance_position");
+        builder.HasIndex(item => new { item.AttendanceId, item.ProposedAt }).IsUnique()
+            .HasDatabaseName("ux_meeting_request_options_attendance_instant");
+        builder.HasIndex(item => item.AttendanceId).IsUnique().HasFilter("selected_at IS NOT NULL")
+            .HasDatabaseName("ux_meeting_request_options_selected_per_attendance");
+        builder.HasOne<AttendanceEntity>().WithMany().HasForeignKey(item => item.AttendanceId)
+            .OnDelete(DeleteBehavior.Cascade)
+            .HasConstraintName("fk_meeting_request_options_attendances_attendance_id");
     }
 }
 

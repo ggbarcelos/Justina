@@ -187,7 +187,10 @@ public sealed class LeadFlowTests
                     name = "Cliente fora do escopo",
                     contact = "+5511999999999",
                     email = $"foreign-lead-{Guid.NewGuid():N}@example.test",
-                    reason = "Consulta jurídica inicial"
+                    reason = "Consulta jurídica inicial",
+                    partyKind = "individual",
+                    taxIdentifier = "52998224725",
+                    temperature = "warm"
                 },
                 cancellationToken);
             AssertT029Status(foreignCreate, HttpStatusCode.NotFound, "partner cannot submit another partner scope");
@@ -202,7 +205,10 @@ public sealed class LeadFlowTests
                     name = "Cliente de teste",
                     contact = "+5511999999999",
                     email = $"partner-lead-{Guid.NewGuid():N}@example.test",
-                    reason = "Consulta jurídica inicial"
+                    reason = "Consulta jurídica inicial",
+                    partyKind = "individual",
+                    taxIdentifier = "52998224725",
+                    temperature = "warm"
                 },
                 cancellationToken);
             AssertT029Status(create, HttpStatusCode.Created, "partner POST /leads derives own partner scope with active create grant");
@@ -348,7 +354,7 @@ public sealed class LeadFlowTests
     }
 
     [Fact]
-    public async Task Internal_role_outside_the_approved_matrix_cannot_create_or_read_leads()
+    public async Task Internal_commercial_can_read_but_cannot_create_leads()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var factory = new AuthApiFactory();
@@ -379,9 +385,9 @@ public sealed class LeadFlowTests
                 cancellationToken);
 
             AssertT029Status(create, HttpStatusCode.Forbidden, "commercial internal POST /leads");
-            AssertT029Status(queue, HttpStatusCode.Forbidden, "commercial internal GET /attendances");
-            AssertT029Status(detail, HttpStatusCode.Forbidden, "commercial internal GET /attendances/{id}");
-            AssertT029Status(history, HttpStatusCode.Forbidden, "commercial internal GET /attendances/{id}/history");
+            AssertT029Status(queue, HttpStatusCode.OK, "commercial internal GET /attendances");
+            AssertT029Status(detail, HttpStatusCode.NotFound, "commercial internal GET missing /attendances/{id}");
+            AssertT029Status(history, HttpStatusCode.NotFound, "commercial internal GET missing /attendances/{id}/history");
         }
         finally
         {
@@ -1412,7 +1418,10 @@ internal static class LeadFlowTestSupport
         name = "Cliente de teste",
         contact = "+5511999999999",
         email = $"lead-{Guid.NewGuid():N}@example.test",
-        reason = "Consulta jurídica inicial"
+        reason = "Consulta jurídica inicial",
+        partyKind = "individual",
+        taxIdentifier = CreateValidCpf(),
+        temperature = "warm"
     };
 
     public static async Task<Guid> CreatePartnerAsync(

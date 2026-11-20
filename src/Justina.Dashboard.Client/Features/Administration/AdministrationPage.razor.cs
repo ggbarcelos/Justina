@@ -506,7 +506,14 @@ public partial class AdministrationPage : ComponentBase
         }
         catch (AdministrationApiException exception)
         {
-            if (exception.StatusCode == 409)
+            if (exception.ValidationErrors.Count > 0)
+            {
+                contact.Preview = null;
+                contact.PreviewRevision = null;
+                contact.PreviewError = null;
+                contact.ValidationErrors.AddRange(exception.ValidationErrors);
+            }
+            else if (exception.StatusCode == 409)
             {
                 contact.Preview = null;
                 contact.PreviewError = $"{exception.Message} Confira as permissões novamente antes de continuar.";
@@ -516,7 +523,6 @@ public partial class AdministrationPage : ComponentBase
                 contact.PreviewError = exception.Message;
             }
 
-            contact.ValidationErrors.AddRange(exception.ValidationErrors);
         }
         catch (HttpRequestException)
         {

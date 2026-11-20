@@ -47,6 +47,7 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
     public DbSet<TemplateVersionEntity> TemplateVersions => Set<TemplateVersionEntity>();
     public DbSet<LeadEntity> Leads => Set<LeadEntity>();
     public DbSet<AttendanceEntity> Attendances => Set<AttendanceEntity>();
+    public DbSet<MeetingRequestOptionEntity> MeetingRequestOptions => Set<MeetingRequestOptionEntity>();
     public DbSet<AssignmentPolicyEntity> AssignmentPolicies => Set<AssignmentPolicyEntity>();
     public DbSet<AssignmentEventEntity> AssignmentEvents => Set<AssignmentEventEntity>();
     public DbSet<AttendanceChecklist> AttendanceChecklists => Set<AttendanceChecklist>();
@@ -87,6 +88,7 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
         modelBuilder.ApplyConfiguration(new ExternalOperationConfiguration());
         modelBuilder.ApplyConfiguration(new LeadEntityConfiguration());
         modelBuilder.ApplyConfiguration(new AttendanceEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new MeetingRequestOptionEntityConfiguration());
         modelBuilder.ApplyConfiguration(new AssignmentPolicyEntityConfiguration());
         modelBuilder.ApplyConfiguration(new AssignmentEventEntityConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentEntityConfiguration());

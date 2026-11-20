@@ -22,6 +22,21 @@ internal sealed class AdministrationApiClient(HttpClient http)
         return GetAsync<AccessCatalogDto>($"{Api}/access/catalog{query}", cancellationToken);
     }
 
+    public Task<PagedResponseDto<InternalUserDto>?> GetInternalUsersAsync(int page, CancellationToken cancellationToken = default) =>
+        GetAsync<PagedResponseDto<InternalUserDto>>($"{Api}/users?page={page}&pageSize=50", cancellationToken);
+
+    public Task<InternalUserDto?> CreateInternalUserAsync(string name, string email, string[] profiles, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<object, InternalUserDto>(HttpMethod.Post, $"{Api}/users", new { name, email, profiles }, cancellationToken);
+
+    public Task<InternalUserDto?> PatchInternalUserAsync(Guid id, long expectedRevision, string? name, string? state, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<object, InternalUserDto>(HttpMethod.Patch, $"{Api}/users/{id:D}", new { expectedRevision, name, state }, cancellationToken);
+
+    public Task<InternalUserProfilesDto?> SetInternalUserProfilesAsync(Guid id, long expectedRevision, string[] profiles, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<object, InternalUserProfilesDto>(HttpMethod.Put, $"{Api}/users/{id:D}/profiles", new { expectedRevision, profiles }, cancellationToken);
+
+    public Task<InternalActivationDto?> ResendInternalActivationAsync(Guid id, long expectedRevision, CancellationToken cancellationToken = default) =>
+        SendJsonAsync<object, InternalActivationDto>(HttpMethod.Post, $"{Api}/users/{id:D}/activation", new { expectedRevision }, cancellationToken);
+
     public Task<PartnerDto?> CreatePartnerAsync(CreatePartnerRequestDto request, CancellationToken cancellationToken = default) =>
         SendJsonAsync<CreatePartnerRequestDto, PartnerDto>(HttpMethod.Post, $"{Api}/partners", request, cancellationToken);
 
@@ -257,6 +272,9 @@ internal sealed record PatchContactRequestDto(
     string? State,
     AccessSetupDto? AccessSetup);
 internal sealed record PagedResponseDto<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int PageSize);
+internal sealed record InternalUserDto(Guid Id, string Name, string Email, string State, long Revision, IReadOnlyList<string>? Profiles = null, bool IsAdministrator = false);
+internal sealed record InternalUserProfilesDto(Guid Id, IReadOnlyList<string> Profiles, long Revision);
+internal sealed record InternalActivationDto(Guid Id, string State, long Revision);
 internal sealed record PartnerDto(
     Guid Id,
     string Kind,

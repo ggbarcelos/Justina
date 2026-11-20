@@ -51,12 +51,12 @@ public partial class TemplatePage : ComponentBase
         {
             if (_versionDraftContext is not { } context)
             {
-                return "another template";
+                return "outro modelo";
             }
 
             var templates = context.Kind == "contract" ? _contractTemplates : _opinionTemplates;
             var name = templates.FirstOrDefault(item => item.Template.Id == context.TemplateId)?.Template.Name
-                ?? "template unavailable";
+                ?? "modelo indisponível";
             return $"{TemplateKindName(context.Kind)} ‘{name}’";
         }
     }
@@ -82,13 +82,21 @@ public partial class TemplatePage : ComponentBase
             var separator = error.IndexOf(':');
             if (separator <= 0)
             {
-                _validationErrors.Add(new TemplateValidationError(null, error));
+                _validationErrors.Add(new TemplateValidationError(null, "Revise os dados informados e tente novamente."));
                 continue;
             }
 
             var apiField = error[..separator].Trim();
             var fieldId = fieldIds.GetValueOrDefault(apiField);
-            var message = fieldId is null ? error : error[(separator + 1)..].Trim();
+            var message = apiField.ToLowerInvariant() switch
+            {
+                "name" => "Informe um nome com até 128 caracteres.",
+                "description" => "Revise a descrição informada.",
+                "service" => "Informe um serviço com até 128 caracteres.",
+                "type" => "Informe um tipo com até 128 caracteres.",
+                "content" or "artifactreference" => "Informe o conteúdo ou uma referência privada do arquivo.",
+                _ => "Revise os dados informados e tente novamente."
+            };
             _validationErrors.Add(new TemplateValidationError(fieldId, message));
         }
     }
@@ -133,12 +141,12 @@ public partial class TemplatePage : ComponentBase
         }
         catch (AdministrationApiException exception)
         {
-            _error = exception.Message;
+            _error = ApiErrorMessage(exception.StatusCode);
             _loadFailed = true;
         }
         catch (HttpRequestException)
         {
-            _error = "Templates could not be loaded. Check the connection and try again.";
+            _error = "Não foi possível carregar os modelos. Verifique a conexão e tente novamente.";
             _loadFailed = true;
         }
         finally
@@ -176,11 +184,11 @@ public partial class TemplatePage : ComponentBase
         }
         catch (AdministrationApiException exception)
         {
-            record.HistoryError = exception.Message;
+            record.HistoryError = ApiErrorMessage(exception.StatusCode);
         }
         catch (HttpRequestException)
         {
-            record.HistoryError = "Version history could not be loaded. Check the connection and retry.";
+            record.HistoryError = "Não foi possível carregar o histórico de versões. Verifique a conexão e tente novamente.";
         }
         finally
         {
@@ -231,7 +239,7 @@ public partial class TemplatePage : ComponentBase
         _isConflict = false;
         if (string.IsNullOrWhiteSpace(_newTemplateName))
         {
-            _validationErrors.Add(new TemplateValidationError("new-template-name", "Template name is required."));
+            _validationErrors.Add(new TemplateValidationError("new-template-name", "Informe o nome do modelo."));
             return;
         }
 
@@ -243,7 +251,7 @@ public partial class TemplatePage : ComponentBase
                 string.IsNullOrWhiteSpace(_newTemplateDescription) ? null : _newTemplateDescription.Trim()));
             if (result is null)
             {
-                _error = "The host returned no template record.";
+                _error = "O servidor não retornou o modelo criado.";
                 return;
             }
 
@@ -252,7 +260,7 @@ public partial class TemplatePage : ComponentBase
             LoadSelectedTemplateMetadata();
             _newTemplateName = string.Empty;
             _newTemplateDescription = string.Empty;
-            _success = "Template created. Add its first draft version when the content is ready.";
+            _success = "Modelo criado. Adicione a primeira versão em rascunho quando o conteúdo estiver pronto.";
         }
         catch (AdministrationApiException exception)
         {
@@ -265,7 +273,7 @@ public partial class TemplatePage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            _error = "The template could not be created because the server could not be reached.";
+            _error = "Não foi possível criar o modelo. Verifique a conexão com o servidor.";
         }
         finally
         {
@@ -302,7 +310,7 @@ public partial class TemplatePage : ComponentBase
 
         if (string.IsNullOrWhiteSpace(_editTemplateName) || _editTemplateName.Trim().Length > 128)
         {
-            _validationErrors.Add(new TemplateValidationError("edit-template-name", "Name must contain 1 to 128 characters."));
+            _validationErrors.Add(new TemplateValidationError("edit-template-name", "O nome deve conter de 1 a 128 caracteres."));
             return;
         }
 
@@ -316,14 +324,14 @@ public partial class TemplatePage : ComponentBase
                 ExpectedVersion: selected.Template.Revision));
             if (result is null)
             {
-                _error = "The host returned no template update.";
+                _error = "O servidor não retornou a atualização do modelo.";
                 return;
             }
 
             selected.Template = result;
             _editTemplateName = result.Name;
             _editTemplateDescription = result.Description ?? string.Empty;
-            _success = "Template details saved. Existing versions remain unchanged.";
+            _success = "Detalhes do modelo salvos. As versões existentes permanecem inalteradas.";
         }
         catch (AdministrationApiException exception)
         {
@@ -336,7 +344,7 @@ public partial class TemplatePage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            _error = "Template details could not be saved because the server could not be reached.";
+            _error = "Não foi possível salvar os detalhes. Verifique a conexão com o servidor.";
         }
         finally
         {
@@ -371,7 +379,7 @@ public partial class TemplatePage : ComponentBase
         if (submissionContext is null
             || (_versionDraftContext is { } draftContext && draftContext != submissionContext.Value))
         {
-            _error = "This unfinished draft belongs to another template. Return to it or discard the draft before saving.";
+            _error = "Este rascunho não concluído pertence a outro modelo. Volte a ele ou descarte o rascunho antes de salvar.";
             return;
         }
 
@@ -379,21 +387,21 @@ public partial class TemplatePage : ComponentBase
 
         if (string.IsNullOrWhiteSpace(_versionService))
         {
-            _validationErrors.Add(new TemplateValidationError("version-service", "Service is required."));
+            _validationErrors.Add(new TemplateValidationError("version-service", "Informe o serviço."));
         }
 
         if (string.IsNullOrWhiteSpace(_versionType))
         {
-            _validationErrors.Add(new TemplateValidationError("version-type", "Type is required."));
+            _validationErrors.Add(new TemplateValidationError("version-type", "Informe o tipo."));
         }
 
         if (_useInlineContent && string.IsNullOrWhiteSpace(_versionContent))
         {
-            _validationErrors.Add(new TemplateValidationError("version-content", "Version content is required."));
+            _validationErrors.Add(new TemplateValidationError("version-content", "Informe o conteúdo da versão."));
         }
         else if (!_useInlineContent && string.IsNullOrWhiteSpace(_artifactReference))
         {
-            _validationErrors.Add(new TemplateValidationError("version-reference", "A private artifact reference is required."));
+            _validationErrors.Add(new TemplateValidationError("version-reference", "Informe a referência privada do arquivo."));
         }
 
         if (_validationErrors.Count > 0)
@@ -413,7 +421,7 @@ public partial class TemplatePage : ComponentBase
                 selected.Template.Revision));
             if (result is null)
             {
-                _error = "The host returned no draft version.";
+                _error = "O servidor não retornou a versão em rascunho.";
                 return;
             }
 
@@ -424,7 +432,7 @@ public partial class TemplatePage : ComponentBase
             };
             selected.Versions.Add(result);
             ClearVersionDraftFields();
-            _success = $"Draft version {result.Version} saved. It will not be selectable until approved.";
+            _success = $"Versão {result.Version} salva como rascunho. Ela só poderá ser selecionada após a aprovação.";
         }
         catch (AdministrationApiException exception)
         {
@@ -439,7 +447,7 @@ public partial class TemplatePage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            _error = "The draft could not be saved because the server could not be reached.";
+            _error = "Não foi possível salvar o rascunho. Verifique a conexão com o servidor.";
         }
         finally
         {
@@ -458,7 +466,7 @@ public partial class TemplatePage : ComponentBase
             var result = await _api.ApproveTemplateVersionAsync(CurrentRoute, selected.Template.Id, version.Version);
             if (result is null)
             {
-                _error = "The host returned no approval result.";
+                _error = "O servidor não retornou o resultado da aprovação.";
                 return;
             }
 
@@ -467,7 +475,7 @@ public partial class TemplatePage : ComponentBase
             {
                 selected.Versions[index] = result;
             }
-            _success = $"Version {result.Version} approved and locked.";
+            _success = $"Versão {result.Version} aprovada e bloqueada para alterações.";
         }
         catch (AdministrationApiException exception)
         {
@@ -476,7 +484,7 @@ public partial class TemplatePage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            _error = "The version could not be approved because the server could not be reached.";
+            _error = "Não foi possível aprovar a versão. Verifique a conexão com o servidor.";
         }
         finally
         {
@@ -499,12 +507,12 @@ public partial class TemplatePage : ComponentBase
                 ExpectedVersion: selected.Template.Revision));
             if (result is null)
             {
-                _error = "The host returned no template update.";
+                _error = "O servidor não retornou a atualização do modelo.";
                 return;
             }
 
             selected.Template = result;
-            _success = "Template deactivated. Existing version links remain available to past records.";
+            _success = "Modelo desativado. Os registros anteriores permanecem vinculados às suas versões.";
         }
         catch (AdministrationApiException exception)
         {
@@ -513,7 +521,7 @@ public partial class TemplatePage : ComponentBase
         }
         catch (HttpRequestException)
         {
-            _error = "The template could not be deactivated because the server could not be reached.";
+            _error = "Não foi possível desativar o modelo. Verifique a conexão com o servidor.";
         }
         finally
         {
@@ -533,9 +541,18 @@ public partial class TemplatePage : ComponentBase
     {
         _isConflict = exception.StatusCode == 409;
         _error = _isConflict
-            ? "The template or draft changed since it was loaded. Reload the latest details before trying again."
-            : exception.Message;
+            ? "O modelo ou rascunho mudou desde o carregamento. Recarregue os detalhes antes de tentar novamente."
+            : ApiErrorMessage(exception.StatusCode);
     }
+
+    private static string ApiErrorMessage(int statusCode) => statusCode switch
+    {
+        401 => "Sua sessão terminou. Entre novamente para continuar.",
+        403 => "Esta conta não tem permissão para administrar modelos.",
+        404 => "O modelo solicitado não foi encontrado. Recarregue a página.",
+        409 => "O modelo ou rascunho mudou. Recarregue os detalhes antes de tentar novamente.",
+        _ => "Não foi possível concluir a solicitação. Revise os dados e tente novamente."
+    };
 
     private void LoadSelectedTemplateMetadata()
     {
@@ -592,8 +609,15 @@ public partial class TemplatePage : ComponentBase
         : "opinion-templates";
 
     private static string TemplateKindName(string kind) => kind == "contract"
-        ? "contract template"
-        : "opinion template";
+        ? "modelo de contrato"
+        : "modelo de parecer";
+
+    private static string VersionStateName(string state) => state switch
+    {
+        "approved" => "Aprovada",
+        "draft" => "Rascunho",
+        _ => "Estado desconhecido"
+    };
 
     private sealed class TemplateRecord(TemplateDto template)
     {

@@ -34,12 +34,7 @@ public sealed class SmtpIdentityDeliveryTests
         {
             var provider = provisionScope.ServiceProvider;
             var dbContext = provider.GetRequiredService<JustinaDbContext>();
-            var provisioner = new ProvisionInternalUserHandler(
-                dbContext,
-                provider.GetRequiredService<HostIdentityAdapter>(),
-                provider.GetRequiredService<IdentityMessageEnvelopeProtector>(),
-                provider.GetRequiredService<IOptions<IdentitySecurityOptions>>(),
-                TimeProvider.System);
+            var provisioner = provider.GetRequiredService<ProvisionInternalUserHandler>();
             var account = await provisioner.ExecuteAsync(
                 "SMTP integration test",
                 recipient,

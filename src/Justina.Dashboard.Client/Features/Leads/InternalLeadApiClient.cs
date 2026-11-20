@@ -62,6 +62,36 @@ internal sealed class InternalLeadApiClient(HttpClient http)
         CancellationToken cancellationToken) =>
         SendAsync<AttendanceDetailResponse>($"{Api}/attendances/{attendanceId:D}", cancellationToken);
 
+    public Task<LeadApiResponse<IReadOnlyList<MeetingRequestSummary>>> GetMeetingRequestsAsync(CancellationToken cancellationToken) =>
+        SendAsync<IReadOnlyList<MeetingRequestSummary>>($"{Api}/meeting-requests", cancellationToken);
+
+    public Task<LeadApiResponse<IReadOnlyList<MeetingRequestParticipantSummary>>> GetMeetingRequestParticipantsAsync(CancellationToken cancellationToken) =>
+        SendAsync<IReadOnlyList<MeetingRequestParticipantSummary>>($"{Api}/meeting-request-participants", cancellationToken);
+
+    public Task<LeadApiResponse<MeetingRequestAvailabilitySummary>> GetMeetingRequestAvailabilityAsync(
+        Guid attendanceId,
+        Guid participantUserId,
+        CancellationToken cancellationToken) =>
+        SendAsync<MeetingRequestAvailabilitySummary>(
+            $"{Api}/attendances/{attendanceId:D}/meeting-request/availability?participantUserId={participantUserId:D}", cancellationToken);
+
+    public Task<LeadApiResponse<LeadEditResponse>> ForwardMeetingRequestAsync(
+        Guid attendanceId,
+        Guid participantUserId,
+        long expectedVersion,
+        CancellationToken cancellationToken) =>
+        SendJsonAsync<MeetingRequestForwardRequest, LeadEditResponse>(HttpMethod.Put,
+            $"{Api}/attendances/{attendanceId:D}/meeting-request/forward",
+            new(participantUserId, expectedVersion), null, cancellationToken);
+
+    public Task<LeadApiResponse<LeadEditResponse>> RequestMoreMeetingOptionsAsync(Guid attendanceId, long expectedVersion, CancellationToken cancellationToken) =>
+        SendJsonAsync<MeetingRequestVersionRequest, LeadEditResponse>(HttpMethod.Put,
+            $"{Api}/attendances/{attendanceId:D}/meeting-request/more-options", new(expectedVersion), null, cancellationToken);
+
+    public Task<LeadApiResponse<LeadEditResponse>> ScheduleMeetingRequestAsync(Guid attendanceId, MeetingRequestScheduleRequest request, CancellationToken cancellationToken) =>
+        SendJsonAsync<MeetingRequestScheduleRequest, LeadEditResponse>(HttpMethod.Put,
+            $"{Api}/attendances/{attendanceId:D}/meeting-request/schedule", request, null, cancellationToken);
+
     public Task<LeadApiResponse<CommercialFollowUpResponse>> UpdateCommercialFollowUpAsync(
         Guid attendanceId,
         CommercialFollowUpRequest requestBody,
@@ -156,6 +186,7 @@ internal sealed class InternalLeadApiClient(HttpClient http)
         }
 
         var errors = new List<string>();
+        string? errorCode = null;
         try
         {
             using var document = await JsonDocument.ParseAsync(
@@ -180,13 +211,18 @@ internal sealed class InternalLeadApiClient(HttpClient http)
                     }
                 }
             }
+            if (document.RootElement.TryGetProperty("code", out var codeElement)
+                && codeElement.ValueKind == JsonValueKind.String)
+            {
+                errorCode = codeElement.GetString();
+            }
         }
         catch (JsonException)
         {
             // Status-specific guidance remains useful when the API returns no JSON body.
         }
 
-        return new LeadApiResponse<T>(response.StatusCode, default, errors.AsReadOnly());
+        return new LeadApiResponse<T>(response.StatusCode, default, errors.AsReadOnly(), errorCode);
     }
 
     private static void PrepareBrowserRequest(HttpRequestMessage request)
@@ -198,31 +234,75 @@ internal sealed class InternalLeadApiClient(HttpClient http)
     }
 }
 
-internal sealed record LeadApiResponse<T>(HttpStatusCode StatusCode, T? Value, IReadOnlyList<string> ValidationErrors)
+internal sealed record LeadApiResponse<T>(HttpStatusCode StatusCode, T? Value, IReadOnlyList<string> ValidationErrors, string? ErrorCode = null)
 {
     public bool IsSuccess => (int)StatusCode is >= 200 and < 300;
 
-    public string UserMessage => StatusCode switch
+    public string UserMessage
     {
-        HttpStatusCode.Unauthorized => "Sua sessão interna expirou. Entre novamente para continuar.",
-        HttpStatusCode.Forbidden => "Sua conta não tem permissão para esta operação.",
-        HttpStatusCode.NotFound => "O registro não está disponível nesta área.",
-        HttpStatusCode.Conflict => "O registro mudou no servidor. Recarregue os dados antes de tentar novamente.",
-        HttpStatusCode.ServiceUnavailable => "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
-        HttpStatusCode.BadRequest => "O servidor recusou os dados. Revise os campos indicados.",
-        _ => "A solicitação não foi concluída. Verifique a conexão e tente novamente."
-    };
+        get
+        {
+            if (ErrorCode == "meeting_option_passed")
+                return "Esse horário já passou. Solicite novas opções ao parceiro.";
+
+            if (StatusCode == HttpStatusCode.BadRequest && ValidationErrors.Count > 0)
+            {
+                if (ValidationErrors.Any(error => error.Contains("HTTPS", StringComparison.OrdinalIgnoreCase)))
+                    return "O link da reunião deve começar com https://. Deixe o campo vazio se ainda não tiver o link.";
+
+                if (ValidationErrors.Any(error => error.Contains("selectedOptionId", StringComparison.OrdinalIgnoreCase)))
+                    return "Essa opção não está mais disponível. Atualize o pedido e escolha outro horário.";
+
+                return "Revise os dados do agendamento: " + string.Join(" ", ValidationErrors);
+            }
+
+            return ErrorCode switch
+            {
+                "meeting_participant_required" => "Escolha o comercial que participará desta reunião.",
+                "meeting_participant_ineligible" => "O participante não é mais um comercial ativo. Escolha outro participante.",
+                "external_confirmation_required" => "Confirme que o horário foi combinado externamente antes de registrar a reunião.",
+                "meeting_option_unavailable" => "Esse horário está ocupado na agenda do participante. Escolha outra opção ou peça novos horários.",
+                "outlook_calendar_unavailable" => "Não foi possível conferir a agenda do participante. A reunião não foi registrada; tente novamente.",
+                _ => StatusCode switch
+                {
+                    HttpStatusCode.Unauthorized => "Sua sessão interna expirou. Entre novamente para continuar.",
+                    HttpStatusCode.Forbidden => "Sua conta não tem permissão para esta operação.",
+                    HttpStatusCode.NotFound => "O registro não está disponível nesta área.",
+                    HttpStatusCode.Conflict => "O registro mudou no servidor. Recarregue os dados antes de tentar novamente.",
+                    HttpStatusCode.ServiceUnavailable => "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
+                    HttpStatusCode.BadRequest => "O servidor recusou os dados. Revise os campos indicados.",
+                    _ => "A solicitação não foi concluída. Verifique a conexão e tente novamente."
+                }
+            };
+        }
+    }
 }
 
 internal sealed record CsrfTokenResponse(string Token);
-internal sealed record RegisterLeadRequest(Guid? PartnerId, string? Name, string? Contact, string? Email, string? Reason, string? Source = null, string? PartyKind = null);
+internal sealed record RegisterLeadRequest(Guid? PartnerId, string? Name, string? Contact, string? Email, string? Reason, string? Source = null, string? PartyKind = null, string? TaxIdentifier = null, string? LegalName = null, string? Temperature = null);
 internal sealed record RegisterLeadResponse(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
 internal sealed record CommercialFollowUpRequest(string Temperature, string NextAction, DateTimeOffset? NextActionAt, long ExpectedVersion);
 internal sealed record CommercialFollowUpResponse(Guid AttendanceId, string Temperature, string NextAction, DateTimeOffset? NextActionAt, long Version);
+internal sealed record MeetingRequestSummary(Guid AttendanceId, string LeadName, string LeadEmail, string PartnerName,
+    string? RequesterContactName, string? RequesterContactEmail, string MeetingRequestStatus, DateTimeOffset MeetingRequestedAt,
+    Guid? AssignedTo, Guid? MeetingParticipantUserId, string? MeetingParticipantName,
+    bool MeetingParticipantCalendarConnected, long Version, IReadOnlyList<MeetingRequestOptionSummary> Suggestions);
+internal sealed record MeetingRequestOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, bool IsSelected);
+internal sealed record MeetingRequestParticipantSummary(Guid ParticipantUserId, string Name, bool CalendarConnected);
+internal sealed record MeetingRequestAvailabilityOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, string Status);
+internal sealed record MeetingRequestAvailabilitySummary(Guid AttendanceId, Guid ParticipantUserId, bool CalendarConnected, IReadOnlyList<MeetingRequestAvailabilityOptionSummary> Options);
+internal sealed record MeetingRequestForwardRequest(Guid ParticipantUserId, long ExpectedVersion);
+internal sealed record MeetingRequestVersionRequest(long ExpectedVersion);
+internal sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, string? MeetingUrl, long ExpectedVersion, bool ConfirmedExternally);
+internal sealed record LeadEditResponse(Guid AttendanceId, long Version);
 internal sealed record PagedLeadResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 internal sealed record LeadPartnerOption(Guid Id, string Kind, string Name, string State);
 internal sealed record AttendanceQueueResponse(IReadOnlyList<AttendanceQueueItem> Items, int Page, int PageSize, int TotalCount);
-internal sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo, string Temperature, string NextAction, DateTimeOffset? NextActionAt);
+internal sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo,
+    Guid? MeetingParticipantUserId, string? MeetingParticipantName, bool? MeetingParticipantCalendarConnected,
+    string Temperature, string LeadName, string PartnerName, string MeetingRequestStatus,
+    DateTimeOffset? MeetingRequestedAt, DateTimeOffset? MeetingScheduledAt, string? MeetingUrl,
+    DateTimeOffset CreatedAt, long Version);
 internal sealed record AttendanceDetailResponse(
     Guid Id,
     string Stage,
@@ -236,7 +316,13 @@ internal sealed record AttendanceDetailResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     AttendanceLeadDetails Lead,
-    IReadOnlyList<AttendanceHistoryItem> History);
+    IReadOnlyList<AttendanceHistoryItem> History,
+    string MeetingRequestStatus,
+    DateTimeOffset? MeetingRequestedAt,
+    DateTimeOffset? MeetingScheduledAt,
+    string? MeetingTimeZoneId,
+    string? MeetingUrl,
+    bool IsDeleted);
 internal sealed record AttendanceLeadDetails(
     Guid Id,
     Guid PartnerId,
@@ -248,6 +334,8 @@ internal sealed record AttendanceLeadDetails(
     string Origin,
     string Source,
     string PartyKind,
+    string? TaxIdentifier,
+    string? LegalName,
     DateTimeOffset CreatedAt);
 internal sealed record AttendanceHistoryItem(
     Guid Id,

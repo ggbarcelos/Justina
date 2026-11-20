@@ -1,12 +1,8 @@
 using Justina.Api.Features.Access;
-using Justina.Api.Features.Minutes;
-using Justina.Api.Features.Scheduling;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
-using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.Infrastructure.Security;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Justina.Api.Features.Meetings;
 
@@ -23,117 +19,43 @@ public static class MeetingOccurrenceEndpoints
     }
 
     private static async Task<IResult> RecordAsync(
-        Guid attendanceId,
-        HttpContext context,
-        [FromBody] RecordMeetingOccurrenceRequest request,
-        [FromServices] JustinaDbContext dbContext,
-        [FromServices] ResourceAuthorization resourceAuthorization,
-        [FromServices] TimeProvider timeProvider,
-        CancellationToken cancellationToken)
+        Guid attendanceId, HttpContext context, [FromBody] RecordMeetingOccurrenceRequest request,
+        [FromServices] RecordMeetingOccurrenceHandler handler, [FromServices] ResourceAuthorization resourceAuthorization,
+        [FromServices] SessionValidator sessionValidator, CancellationToken ct)
     {
-        if (attendanceId == Guid.Empty || request.ExpectedVersion <= 0
-            || request.EvidenceReference is not null
-                && (string.IsNullOrWhiteSpace(request.EvidenceReference) || request.EvidenceReference.Trim().Length > 2048))
-        {
-            return Results.BadRequest(new { code = "invalid_occurrence_request" });
-        }
-
         if (context.Items[SessionValidator.ValidatedSessionItemKey] is not ValidatedSession actor)
-        {
             return Results.Unauthorized();
-        }
 
-        // The meeting is read only to identify the action/resource check. All response data is
-        // returned only after the normal attendance-scoped meeting permission succeeds.
-        var meeting = await dbContext.Meetings.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.AttendanceId == attendanceId, cancellationToken)
-            .ConfigureAwait(false);
-        if (meeting is null)
+        async Task<ResourceAuthorizationOutcome> Authorize(Guid meetingId, bool refresh, CancellationToken token)
         {
-            return Results.NotFound();
-        }
-
-        var authorization = await resourceAuthorization.AuthorizeAsync(
-            context,
-            new ResourceAuthorizationTarget(
-                attendanceId,
-                JustinaAdministrationCatalog.ActionKeys.ManageMeetingRecords,
-                JustinaAdministrationCatalog.ResourceKeys.Meeting,
-                meeting.Id),
-            cancellationToken).ConfigureAwait(false);
-        var authorizationResult = ResourceAuthorization.ToHttpResult(authorization);
-        if (authorizationResult is not null)
-        {
-            return authorizationResult;
-        }
-
-        if (request.ExpectedVersion != meeting.Revision)
-        {
-            return Results.Conflict(new { code = "meeting_revision_conflict", currentVersion = meeting.Revision });
-        }
-
-        if (!request.Occurred)
-        {
-            return Results.Ok(new
+            if (refresh)
             {
-                meetingId = meeting.Id,
-                occurred = false,
-                occurrenceState = "not_occurred",
-                version = meeting.Revision
-            });
-        }
-
-        var existing = await dbContext.MeetingOccurrences.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.MeetingId == meeting.Id, cancellationToken)
-            .ConfigureAwait(false);
-        if (existing is not null)
-        {
-            return Results.Ok(ToResponse(existing));
-        }
-
-        var now = timeProvider.GetUtcNow();
-        dbContext.MeetingOccurrences.Add(new MeetingOccurrence(
-            Guid.NewGuid(),
-            meeting.Id,
-            now,
-            actor.User.AdminUserId,
-            now,
-            "manual",
-            request.EvidenceReference));
-
-        try
-        {
-            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (DbUpdateException)
-        {
-            dbContext.ChangeTracker.Clear();
-            var winner = await dbContext.MeetingOccurrences.AsNoTracking()
-                .SingleOrDefaultAsync(item => item.MeetingId == meeting.Id, cancellationToken)
-                .ConfigureAwait(false);
-            if (winner is not null)
-            {
-                return Results.Ok(ToResponse(winner));
+                var current = await sessionValidator.ValidateAsync(context, token);
+                if (current is null || current.User.Id != actor.User.Id || current.User.AdminUserId != actor.User.AdminUserId || current.Session.Id != actor.Session.Id)
+                    return ResourceAuthorizationOutcome.Unauthenticated;
+                context.Items[SessionValidator.ValidatedSessionItemKey] = current;
             }
-
-            return Results.Conflict(new { code = "meeting_occurrence_conflict" });
+            return await resourceAuthorization.AuthorizeAsync(context,
+                new ResourceAuthorizationTarget(attendanceId, JustinaAdministrationCatalog.ActionKeys.ManageMeetingRecords,
+                    JustinaAdministrationCatalog.ResourceKeys.Meeting, meetingId), token);
         }
 
-        var occurrence = await dbContext.MeetingOccurrences.AsNoTracking()
-            .SingleAsync(item => item.MeetingId == meeting.Id, cancellationToken)
-            .ConfigureAwait(false);
-        return Results.Ok(ToResponse(occurrence));
+        var result = await handler.ExecuteAsync(attendanceId, request, actor.User.Id,
+            actor.User.AdminUserId, actor.Session.Id, Authorize, ct);
+        return result.Decision switch
+        {
+            OccurrenceDecision.Invalid => Results.Problem(statusCode: StatusCodes.Status400BadRequest,
+                title: "Invalid occurrence request", extensions: new Dictionary<string, object?> { ["code"] = "invalid_occurrence_request" }),
+            OccurrenceDecision.Unauthorized => Results.Unauthorized(),
+            OccurrenceDecision.Forbidden => Results.Forbid(),
+            OccurrenceDecision.NotFound => Results.NotFound(),
+            OccurrenceDecision.Conflict => Results.Conflict(new { code = "meeting_revision_conflict", currentVersion = result.Version }),
+            OccurrenceDecision.NotOccurred => Results.Ok(new { meetingId = result.MeetingId, occurred = false, occurrenceState = "not_occurred", version = result.Version }),
+            OccurrenceDecision.Existing => Results.Ok(new { meetingId = result.MeetingId, occurred = true, occurrenceState = "occurred", occurrenceId = result.Occurrence!.Id, occurredAt = result.Occurrence.OccurredAt, version = result.Version }),
+            _ => throw new InvalidOperationException("Unexpected occurrence decision.")
+        };
     }
 
-    private static object ToResponse(MeetingOccurrence occurrence) => new
-    {
-        meetingId = occurrence.MeetingId,
-        occurred = true,
-        occurrenceState = "occurred",
-        occurrenceId = occurrence.Id,
-        occurredAt = occurrence.OccurredAt,
-        version = 1L
-    };
 }
 
 public sealed record RecordMeetingOccurrenceRequest(

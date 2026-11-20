@@ -45,6 +45,8 @@
       "issueState": "open",
       "projectStatus": "In Progress",
       "projectItemId": 277873477,
+      "syncStatus": "pending",
+      "syncPendingReason": "The US3 scheduling requirements were updated on 2026-11-09. GitHub MCP returned 401 Bad credentials; issue and Project readback/update remain pending.",
       "lastVerifiedAt": "2026-10-22T08:06:35Z"
     },
     "US4": {
@@ -929,13 +931,18 @@
           "date": "2026-10-21",
           "previousScope": "Implementar registro, fila, detalhe, histórico, atribuição manual e rodízio transacional em `src/Justina.Api/Features/Leads/LeadEndpoints.cs` e `src/Justina.Api/Features/Leads/AssignmentHandlers.cs`; implementar `POST/GET /attendances/{id}/documents` para PDF inicial sem item, com autorização por atendimento, validação de assinatura/MIME/tamanho, vínculo persistido após Storage privado, idempotência e reconciliação de falha parcial em `src/Justina.Api/Features/Documents/InitialDocumentHandler.cs` e `src/Justina.Api/Features/Documents/DocumentEndpoints.cs`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-11-05",
+          "previousScope": "Meeting requests used a single request with an arbitrary internal date/time and did not persist multiple partner-proposed options or the requester contact snapshot.",
+          "reason": "User request on 2026-11-05 extended US2 meeting intake and internal triage to multiple proposed options, identity snapshots, and a return path when no slot fits."
         }
       ],
       "issueId": "5950737641",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-25T19:39:37Z",
-      "implementationStatus": "In Progress. Business decisions are resolved: only administrators assign/remove explicit lawyer and commercial profiles and control manual assignment; only active internal commercial users enter rotation. Internal admins/lawyers may manage leads and send/read PDFs; partners may do so only in their own scope with active grants. No extra rights are inferred from 'and similar'; document classification remains fail-closed because no explicit grant was given and is outside T029's authorized lead/PDF actions. Release API and integration builds passed (NU1900 feed warnings). AccessEndpointsTests: 13 passed/11 skipped; LeadFlowTests: 8 passed/9 skipped because JUSTINA_TEST_POSTGRES is unset. Assignment locks identity rows before admin-user rows and revalidates within the transaction; newly eligible users are deferred until the next rotation unless included in the locked candidate set. Partner lead creation derives PartnerId from the authenticated partner session and rejects a supplied foreign ID. PostgreSQL race scenarios remain the acceptance gate. Latest local fallback diagnosis found the host System V IPC pool exhausted (kern.sysv.shmmni=32, all slots occupied); initdb failed even with memory-mapped settings. GitHub #40 remains open/In Progress; see recovery comment 6402249139.",
-      "evidence": "The final integration-project Release build passed with 0 errors and NU1900 feed warnings. Independent reviews confirmed lock ordering/revalidation, the newly eligible candidate filter and regression test, and partner-scope derivation with no remaining actionable P1/P2 findings. PostgreSQL race tests remain unexecuted: JUSTINA_TEST_POSTGRES is unset, the Docker/Colima socket is absent, and a disposable PostgreSQL 16 initdb fails because all 32 system shared-memory segments are occupied. Sandboxed initdb failed with Operation not permitted; elevated initdb failed with shmget(...): No space left on device. No IPC segments, kernel settings, services, Docker/Colima data, persistent database, or repository code were altered. The earlier 27/27 LeadFlowTests + InitialDocumentTests PostgreSQL run predates the profile/assignment changes and does not validate these scenarios. GitHub #40 and Project item 277873817 remain open/In Progress in Product Backlog with Sprint unset; progress recorded at https://github.com/ggbarcelos/Justina/issues/40#issuecomment-6402249139."
+      "lastVerifiedAt": "2026-11-05T19:41:28Z",
+      "implementationStatus": "In Progress. Business decisions are resolved: only administrators assign/remove explicit lawyer and commercial profiles and control manual assignment; only active internal commercial users enter rotation. Internal admins/lawyers may manage leads and send/read PDFs; partners may do so only in their own scope with active grants. No extra rights are inferred from 'and similar'; document classification remains fail-closed because no explicit grant was given and is outside T029's authorized lead/PDF actions. Release API and integration builds passed (NU1900 feed warnings). AccessEndpointsTests: 13 passed/11 skipped; LeadFlowTests: 8 passed/9 skipped because JUSTINA_TEST_POSTGRES is unset. Assignment locks identity rows before admin-user rows and revalidates within the transaction; newly eligible users are deferred until the next rotation unless included in the locked candidate set. Partner lead creation derives PartnerId from the authenticated partner session and rejects a supplied foreign ID. PostgreSQL race scenarios remain the acceptance gate. Latest local fallback diagnosis found the host System V IPC pool exhausted (kern.sysv.shmmni=32, all slots occupied); initdb failed even with memory-mapped settings. GitHub #40 remains open/In Progress; see recovery comment 6402249139.\n\n2026-11-05: Meeting proposals implemented: 1–12 timezone-validated slots, requester snapshot from the validated partner session, separate prospect contact, indexed options table, internal forward/select/return-for-more-options flow, and legacy needs_options migration. API Release passed. Dashboard/Partner builds remain unconfirmed after silent MSBuild stalls; migration not applied; tests not run.",
+      "evidence": "The final integration-project Release build passed with 0 errors and NU1900 feed warnings. Independent reviews confirmed lock ordering/revalidation, the newly eligible candidate filter and regression test, and partner-scope derivation with no remaining actionable P1/P2 findings. PostgreSQL race tests remain unexecuted: JUSTINA_TEST_POSTGRES is unset, the Docker/Colima socket is absent, and a disposable PostgreSQL 16 initdb fails because all 32 system shared-memory segments are occupied. Sandboxed initdb failed with Operation not permitted; elevated initdb failed with shmget(...): No space left on device. No IPC segments, kernel settings, services, Docker/Colima data, persistent database, or repository code were altered. The earlier 27/27 LeadFlowTests + InitialDocumentTests PostgreSQL run predates the profile/assignment changes and does not validate these scenarios. GitHub #40 and Project item 277873817 remain open/In Progress in Product Backlog with Sprint unset; progress recorded at https://github.com/ggbarcelos/Justina/issues/40#issuecomment-6402249139.\n\n2026-11-05: API Release build passed (2 projects, 0 errors/warnings); T134 scaffold generated, not applied; independent review finished with no findings after fixes; git diff --check passed. Dashboard build was interrupted after 60 seconds without output; Partner build had also stalled. No tests were run."
     },
     "001-T030": {
       "number": 41,
@@ -1008,13 +1015,18 @@
           "date": "2026-10-21",
           "previousScope": "Criar fila comercial, filtros, detalhe com vínculo dos PDFs iniciais, atribuição e estado textual em `src/Justina.Dashboard.Client/Features/Leads/LeadQueue.razor` e `src/Justina.Dashboard.Client/Features/Leads/AttendanceDetail.razor`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-11-05",
+          "previousScope": "Internal meeting queue showed lead/partner and let staff enter a schedule date/time; it did not show separate requester/prospect identities, proposed options, or a return path when none fit.",
+          "reason": "User request on 2026-11-05 extended US2 meeting intake and internal triage to multiple proposed options, identity snapshots, and a return path when no slot fits."
         }
       ],
       "issueId": "5950738429",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-23T18:36:08Z",
-      "implementationStatus": "In Progress: internal lead registration, optional initial PDF upload, filterable/paginated queue, attendance detail, history and authorized PDF access implemented. Release client build stalled during ComputeWasmBuildAssets without compiler diagnostics; compilation and UI acceptance remain pending.",
-      "evidence": "Dashboard task files were inspected and scoped to the assigned Leads feature folder. The serial Release build exceeded 60 seconds without output during WebAssembly asset generation; prior worker attempts fixed two captured compile errors but did not finish validation. GitHub #43 and Product Development item 277873845 remain open/In Progress; no sprint is assigned."
+      "lastVerifiedAt": "2026-11-05T19:41:30Z",
+      "implementationStatus": "In Progress: internal lead registration, optional initial PDF upload, filterable/paginated queue, attendance detail, history and authorized PDF access implemented. Release client build stalled during ComputeWasmBuildAssets without compiler diagnostics; compilation and UI acceptance remain pending.\n\n2026-11-05: Internal Kanban and meeting alerts show distinct partner requester and prospect contacts plus proposed options, allow selecting one after forwarding, and return the request to needs_options when none fits. Legacy needs_options cards include available participant data. Independent review found no remaining findings; Dashboard build remains unconfirmed after silent MSBuild stall.",
+      "evidence": "Dashboard task files were inspected and scoped to the assigned Leads feature folder. The serial Release build exceeded 60 seconds without output during WebAssembly asset generation; prior worker attempts fixed two captured compile errors but did not finish validation. GitHub #43 and Product Development item 277873845 remain open/In Progress; no sprint is assigned.\n\n2026-11-05: API Release passed; Kanban changes inspected; final independent review found no remaining findings. Dashboard Release build ended after 60 seconds without output; git diff --check passed; tests were not run."
     },
     "001-T033": {
       "number": 44,
@@ -1037,13 +1049,18 @@
           "date": "2026-10-21",
           "previousScope": "Criar entrada de lead, envio de PDF inicial e consulta autorizada do vínculo do arquivo na área parceira em `src/Justina.Partner.Client/Features/Leads/PartnerLeadPage.razor`.",
           "reason": "Reconciliado com plan/spec de 2026-10-21; sem reutilizar ID."
+        },
+        {
+          "date": "2026-11-05",
+          "previousScope": "Partner meeting requests had no proposed time fields, session-derived requester snapshot, or resubmission flow.",
+          "reason": "User request on 2026-11-05 extended US2 meeting intake and internal triage to multiple proposed options, identity snapshots, and a return path when no slot fits."
         }
       ],
       "issueId": "5950738642",
       "parentIssueNumber": 4,
-      "lastVerifiedAt": "2026-10-23T18:37:08Z",
-      "implementationStatus": "In Progress: authenticated partner lead form, session-scope indication, field errors, authorship confirmation, optional private PDF upload, retry after upload failure, and replacement after HTTP 400 implemented. Upload retry retains the same idempotency key; a replacement file starts a new operation. Retry/replacement controls remain visible in the lead confirmation. Request omits PartnerId and relies on the T029 server derivation. Release client build stalled during WebAssembly asset generation before compiler diagnostics.",
-      "evidence": "The Partner feature files were inspected; request contains only name, contact, email, and reason, with no browser-supplied PartnerId. PDF retry preserves its idempotency key, and replacement file selection clears it. The serial Release build exceeded 60 seconds without output during WebAssembly asset generation. GitHub #44 and Product Development item 277873851 remain open/In Progress; no sprint is assigned."
+      "lastVerifiedAt": "2026-11-05T19:41:33Z",
+      "implementationStatus": "In Progress: authenticated partner lead form, session-scope indication, field errors, authorship confirmation, optional private PDF upload, retry after upload failure, and replacement after HTTP 400 implemented. Upload retry retains the same idempotency key; a replacement file starts a new operation. Retry/replacement controls remain visible in the lead confirmation. Request omits PartnerId and relies on the T029 server derivation. Release client build stalled during WebAssembly asset generation before compiler diagnostics.\n\n2026-11-05: Partner meeting form starts with three slots and supports 1–12 future unique suggestions in the device timezone; it can resubmit after the team requests more options and hides edit/delete while options are pending. Partner Release build remains unconfirmed after silent MSBuild stall.",
+      "evidence": "The Partner feature files were inspected; request contains only name, contact, email, and reason, with no browser-supplied PartnerId. PDF retry preserves its idempotency key, and replacement file selection clears it. The serial Release build exceeded 60 seconds without output during WebAssembly asset generation. GitHub #44 and Product Development item 277873851 remain open/In Progress; no sprint is assigned.\n\n2026-11-05: Partner UI implements editable slot suggestions and needs_options resubmission; final review confirmed edit/delete are hidden in that state. Partner Release build ended after more than two minutes without output; no tests were run."
     },
     "001-T034": {
       "number": 45,
@@ -3274,19 +3291,33 @@
           "reason": "Amostragem mínima e cálculo dos critérios de usabilidade refinados com aprovação do usuário."
         }
       ]
+    },
+    "001-T135": {
+      "story": "US3",
+      "semanticState": "in_progress",
+      "issueState": "unknown",
+      "stateReason": null,
+      "projectStatus": "unknown",
+      "sprintIterationId": null,
+      "dependencies": [],
+      "scopeHash": "8e1719509b649d7386cfd923c79ff654cfff6f201da64f8f11b7d754ae6139bf",
+      "syncStatus": "pending",
+      "syncPendingReason": "GitHub MCP returned 401 Bad credentials for issue and Project reads. Verify whether the stable key already exists, then create/update the issue and Project item and read them back; no alternate write path is authorized.",
+      "parentIssueNumber": 5,
+      "implementationStatus": "In Progress: implementation applied; API Release build passed with 0 errors and 0 warnings. Two Dashboard Release build attempts and one Debug attempt produced no output and were interrupted after about 100, 75, and 60 seconds; the client remains unverified and tests were not run. Partner audience receives no internal meeting participant identity or Outlook connection state. Dashboard availability results are bound to attendance and participant, refreshed with version tokens, and invalidated on reload or failed refresh. The lead CRM owner remains unchanged."
     }
   },
   "reconciliation": {
-    "date": "2026-10-21",
-    "status": "verified",
-    "activeTaskCount": 116,
+    "date": "2026-11-09",
+    "status": "pending_sync",
+    "activeTaskCount": 117,
     "canceledTaskCount": 4,
-    "newTaskCount": 23,
+    "newTaskCount": 24,
     "activeCountsByStory": {
       "shared": 19,
       "US1": 20,
       "US2": 6,
-      "US3": 13,
+      "US3": 14,
       "US4": 9,
       "US5": 8,
       "US9": 17,
@@ -3323,15 +3354,16 @@
       "001-T117",
       "001-T118",
       "001-T119",
-      "001-T120"
+      "001-T120",
+      "001-T135"
     ],
     "existingSprintAssignmentsPreserved": false,
     "newTasksScheduled": false,
     "sprintCapacity": "pendente; estimativas e velocity não disponíveis. Sprint 01 mantém 10 tarefas; nenhuma tarefa do Product Backlog recebe sprint futura antes da estimativa de capacidade.",
     "source": "tasks.md",
     "verification": {
-      "checklist": "valid; 116 task definitions, unique IDs, no missing/canceled dependencies, acyclic graph, unique Mermaid node IDs",
-      "dependencyGraph": "acyclic; T008/T009 are internal-only with partner fail-closed; T012 is internal fixture; T026 uses the internal fixture and does not require partner sessions; T099 covers internal lifecycle tests after T012/T098; T100 owns partner-code rules/session-grant revalidation after T099/T019/T020; T015 requires T019/T020; T105 accepts partner HTTP sessions after T019/T020/T100 and cross-partner lead isolation after T029; T092/T114 partner work waits on T020/T100",
+      "checklist": "Local task definitions updated to 117; T135 has no open-task dependency. Full Spec Kit graph validation not run. T135 remote synchronization remains pending.",
+      "dependencyGraph": "acyclic in the prior 116-task reconciliation; T135 has no task dependency and extends US3 partner meeting requests without changing AssignedToUserId. T008/T009 are internal-only with partner fail-closed; T012 is internal fixture; T026 uses the internal fixture and does not require partner sessions; T099 covers internal lifecycle tests after T012/T098; T100 owns partner-code rules/session-grant revalidation after T099/T019/T020; T015 requires T019/T020; T105 accepts partner HTTP sessions after T019/T020/T100 and cross-partner lead isolation after T029; T092/T114 partner work waits on T020/T100",
       "remoteReadback": "GitHub issues 19, 20, 23, 26, 103, 111, 112, 117, 126 updated and read back via MCP during graph correction. T008 (#19) and T009 (#20) are closed/completed with Project Status Done; T077 (#88) remains open/Todo pending business matrix. Sprint field remains unset for these Product Backlog tasks. T012 (#23) closed/completed and Project Status Done; comment and updated issue body read back at 2026-10-21T22:23:45Z. T099 (#111) e T100 (#112) tiveram escopo atualizado em 2026-10-22 via GitHub MCP; estados e Product Backlog/sem sprint preservados e lidos novamente. Após a conclusão test-first de T099, issue #111 foi fechada como completed e o item do Project lido como Done; T100 (#112) continua aberto/Todo, ambos sem sprint. T100 (#112) iniciado: issue aberta/In Progress e item Project In Progress lidos via MCP; Product Backlog sem sprint. T112 (#124) fechada como completed e item Project Done confirmados via MCP em 2026-10-22T01:52:31Z; Product Backlog sem sprint. T102 (#114) issue body updated with implementation/build/test evidence and read back at 2026-10-22T01:54:25Z; issue remains open and Project In Progress in Product Backlog, no sprint. T112 (#124) issue closed/completed and Project Done freshly read back at 2026-10-22T01:54:25Z, no sprint. T015 (#26) marcada In Progress via GitHub MCP; issue aberta, item Project In Progress e Sprint sem valor confirmados em 2026-10-22T01:57:36Z. T113 (#125) marcada In Progress via GitHub MCP; issue aberta, Project In Progress e Sprint sem valor confirmados em 2026-10-22T01:58:41Z. T015 (#26) escopo sincronizado conforme divisão aprovada; issue aberta/In Progress e Project In Progress, Sprint sem valor, corpo e comentário confirmados via MCP em 2026-10-22T02:32:16Z. T115 (#127) issue body/comment updated and freshly read back open/In Progress at 2026-10-22T03:11:53Z; Product Development item In Progress, Sprint unset, freshly verified via GitHub MCP. T022 (#33) issue body set In Progress / Product Backlog; issue and parent US #3 read back open, project item In Progress, Sprint unset at 2026-10-22T03:18:14Z. Fresh MCP readback at 2026-10-22T03:45:29Z confirmed issue #37 open/In Progress and issue #117 open/Todo; their updated scopes/dependencies and comments were written, both Product Backlog items retained their statuses and Sprint unset. T022 (#33) closed/completed; Project Status Done and Sprint unset; updated body/comment and issue/project readback confirmed at 2026-10-22T03:50:14Z. T026 (#37) closed/completed; issue body contains test-first evidence; Project Status Done and Sprint unset were freshly read back via MCP at 2026-10-22T03:59:41Z. US1 (#3) remains open/In Progress. T028 (#39) closed/completed; evidence body read back; Project item 277873807 Status Done and Sprint unset confirmed by fresh MCP read at 2026-10-22T04:20:08Z. 2026-10-22T05:10:23Z: T100 (#112) issue closed/completed and Project item 278586653 Status Done; Sprint unset; issue body, closure reason, and evidence read back via GitHub MCP. T029 (#40) issue body updated with durable cleanup evidence; fresh MCP readback confirms issue open/In Progress, Project item 277873817 In Progress, Sprint unset at 2026-10-22T05:20:25Z. 2026-10-22T09:48:31Z: US2 (#4) acceptance criterion 8 and T029 (#40) scope/body updated; comments #6337804325/#6337804036 read back. Both issues remain open/In Progress; Project items 277873467/277873817 remain In Progress, Sprint unset. 2026-10-22T09:51:58Z: US9 #8 and T114 #126, T110 #122 issues/comments read back open; Project items 277873493/278589586/278588662 In Progress with Sprint unset. 2026-10-22T10:40:55Z: T029 #40 body/comment updated and read back; issue open/In Progress, Project item 277873817 In Progress, Sprint unset. US2 #4 remains open/In Progress and Project item 277873467 remains In Progress, Sprint unset. T114 #126 body/comment and updated T020/T100 dependency text read back; issue open/In Progress, Project item 278589586 In Progress, Sprint unset. US9 #8 remains open/In Progress and Project item 277873493 remains In Progress, Sprint unset. 2026-10-22T14:27:06Z: T029 (#40) body and latest decision/evidence comment freshly read back after MCP sync; issue remains open/In Progress. Product Development project #5 item 277873817 is In Progress and Sprint unset. 2026-10-22T14:43:06Z: T043 (#54) title/body/comment updated via GitHub MCP and freshly read back; issue open/In Progress, Product Development #5 item 277873576 In Progress, Sprint unset. T047 (#58) body/comment updated via GitHub MCP and freshly read back; issue open/Todo, Project item 277873878 Todo, Sprint unset. 2026-10-22T14:48:19Z: T110 (#122) body/comment updated and freshly read back via GitHub MCP. Issue remains open/In Progress; Project item 278588662 is In Progress and Sprint unset. Scope now depends on T037/T038/T039/T106-T109 and records server-side contention, worker recovery, and FK-safe teardown requirements.",
       "taskReadback": "2026-10-22T04:00:30Z: T026 (#37) issue closed/completed with test-first evidence in the body; Project item 277873792 Status Done and Sprint unset. T022 (#33) remains closed/completed, Project item 277873558 Done with Sprint unset; its body now records the explicit FromServices fix and the fresh route-fixture verification. 2026-10-22T04:03:22Z: T028 (#39) issue remains open/In Progress and Project item 277873807 is In Progress, Sprint unset; body says model and migration are in implementation. T105 (#117) issue remains open/Todo and Project item 278587831 is Todo, Sprint unset; remote body confirms partner-session acceptance follows T019/T020/T100 and cross-partner isolation follows T029. 2026-10-22T04:20:08Z: T028 (#39) closed/completed; body contains build, unit, fresh-PostgreSQL, FK, trigger and snapshot evidence; Project item 277873807 Status Done and Sprint unset. 2026-10-22T05:10:23Z: T100 (#112) issue closed/completed and Project item 278586653 Status Done; Sprint unset; issue body, closure reason, and evidence read back via GitHub MCP. 2026-10-22T05:20:25Z: T029 (#40) remains open/In Progress; Project item 277873817 remains In Progress with Sprint unset. Issue body records durable orphan cleanup evidence and leaves authorization/eligibility gates open. 2026-10-22T09:48:31Z: US2 (#4) and T029 (#40) body/comment readbacks confirmed the clarified permission matrix; both open/In Progress, Project In Progress, Sprint unset. 2026-10-22T09:51:58Z: US9/T114/T110 body and comment readbacks confirmed In Progress; Project In Progress, Sprint unset; acceptance not declared complete. 2026-10-22T10:40:55Z: T029/T114 issue bodies/comments freshly read after MCP writes; both tasks and US2/US9 remain open/In Progress in Product Backlog with Sprint unset. 2026-10-22T11:35:11Z: T035 (#46) closed/completed with test-first baseline in the issue body; Project item 277873779 Status Done and Sprint unset, freshly read back via GitHub MCP. Unit Release build passed; six focused scheduling rule tests are intentionally red until T037/T106/T107; no functional pass claimed. 2026-10-22T11:36:23Z: T037 (#48) open/In Progress, Project item 277873788 In Progress and Sprint unset, freshly read back via GitHub MCP after confirming T035/T028 dependencies. 2026-10-22T11:46:46Z: T035 (#46) issue body read back with the initial six-test red baseline explicitly dated before implementation; issue remains closed/completed and Project item 277873779 remains Done, Sprint unset. 2026-10-22T14:27:06Z: T029 (#40) issue body/comment refreshed via MCP and verified open/In Progress; Product Development #5 item 277873817 In Progress with Sprint unset. User profile/assignment decisions synchronized; PostgreSQL execution remains the only task gate. 2026-10-22T14:43:06Z: T043 (#54) title/body/comment updated via GitHub MCP and freshly read back; issue open/In Progress, Product Development #5 item 277873576 In Progress, Sprint unset. T047 (#58) body/comment updated via GitHub MCP and freshly read back; issue open/Todo, Project item 277873878 Todo, Sprint unset. 2026-10-22T14:48:19Z: T110 (#122) body/comment updated and freshly read back via GitHub MCP. Issue remains open/In Progress; Project item 278588662 is In Progress and Sprint unset. Scope now depends on T037/T038/T039/T106-T109 and records server-side contention, worker recovery, and FK-safe teardown requirements.",
       "projectRepositoryLink": "verified; ggbarcelos/Justina via github-project-link MCP",

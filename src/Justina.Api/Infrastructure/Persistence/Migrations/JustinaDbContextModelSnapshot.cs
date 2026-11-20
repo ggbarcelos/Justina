@@ -1103,9 +1103,71 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("created_by_user_id");
 
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<bool>("IsDeleted")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_deleted");
+
                 b.Property<Guid>("LeadId")
                     .HasColumnType("uuid")
                     .HasColumnName("lead_id");
+
+                b.Property<DateTimeOffset?>("MeetingForwardedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("meeting_forwarded_at");
+
+                b.Property<Guid?>("MeetingForwardedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("meeting_forwarded_by_user_id");
+
+                b.Property<Guid?>("MeetingParticipantUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("meeting_participant_user_id");
+
+                b.Property<string>("MeetingRequestStatus")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasDefaultValue("none")
+                    .HasColumnName("meeting_request_status");
+
+                b.Property<DateTimeOffset?>("MeetingRequestedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("meeting_requested_at");
+
+                b.Property<Guid?>("MeetingRequesterContactId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("meeting_requester_contact_id");
+
+                b.Property<string>("MeetingRequesterEmail")
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("meeting_requester_email");
+
+                b.Property<string>("MeetingRequesterName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("meeting_requester_name");
+
+                b.Property<DateTimeOffset?>("MeetingScheduledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("meeting_scheduled_at");
+
+                b.Property<string>("MeetingTimeZoneId")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("meeting_time_zone_id");
+
+                b.Property<string>("MeetingUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)")
+                    .HasColumnName("meeting_url");
 
                 b.Property<string>("NextAction")
                     .IsRequired()
@@ -1165,6 +1227,10 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ux_attendances_lead_id");
 
+                b.HasIndex("MeetingParticipantUserId");
+
+                b.HasIndex("MeetingRequesterContactId");
+
                 b.HasIndex("AssignedToUserId", "Status", "UpdatedAt")
                     .HasDatabaseName("ix_attendances_assignment_queue");
 
@@ -1176,6 +1242,10 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("attendances", "justina", t =>
                     {
                         t.HasCheckConstraint("ck_attendances_codes", "stage ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$' AND status ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'");
+
+                        t.HasCheckConstraint("ck_attendances_meeting_participant_state", "(meeting_request_status IN ('none', 'needs_options', 'requested') AND meeting_participant_user_id IS NULL) OR meeting_request_status IN ('forwarded', 'scheduled')");
+
+                        t.HasCheckConstraint("ck_attendances_meeting_request", "meeting_request_status IN ('none', 'needs_options', 'requested', 'forwarded', 'scheduled') AND ((meeting_request_status = 'none' AND meeting_requested_at IS NULL AND meeting_forwarded_at IS NULL AND meeting_forwarded_by_user_id IS NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'needs_options' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NULL AND meeting_forwarded_by_user_id IS NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'requested' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NULL AND meeting_forwarded_by_user_id IS NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'forwarded' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NOT NULL AND meeting_forwarded_by_user_id IS NOT NULL AND meeting_scheduled_at IS NULL AND meeting_time_zone_id IS NULL AND meeting_url IS NULL) OR (meeting_request_status = 'scheduled' AND meeting_requested_at IS NOT NULL AND meeting_forwarded_at IS NOT NULL AND meeting_forwarded_by_user_id IS NOT NULL AND meeting_scheduled_at IS NOT NULL AND meeting_time_zone_id IS NOT NULL)) AND (is_deleted = (deleted_at IS NOT NULL))");
 
                         t.HasCheckConstraint("ck_attendances_next_action", "next_action IN ('none', 'contact', 'schedule_meeting', 'request_documents', 'follow_up') AND ((next_action = 'none' AND next_action_at IS NULL) OR (next_action <> 'none' AND next_action_at IS NOT NULL))");
 
@@ -1212,6 +1282,11 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(320)
                     .HasColumnType("character varying(320)")
                     .HasColumnName("email");
+
+                b.Property<string>("LegalName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("legal_name");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -1251,6 +1326,11 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue("unspecified")
                     .HasColumnName("source");
 
+                b.Property<string>("TaxIdentifier")
+                    .HasMaxLength(14)
+                    .HasColumnType("character varying(14)")
+                    .HasColumnName("tax_identifier");
+
                 b.HasKey("Id")
                     .HasName("pk_leads");
 
@@ -1269,7 +1349,61 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_leads_origin", "origin IN ('internal', 'partner')");
 
+                        t.HasCheckConstraint("ck_leads_party_identification", "(party_kind = 'unknown' AND tax_identifier IS NULL AND legal_name IS NULL) OR (party_kind = 'individual' AND tax_identifier ~ '^[0-9]{11}$' AND legal_name IS NULL) OR (party_kind = 'company' AND tax_identifier IS NOT NULL AND length(btrim(legal_name)) > 0)");
+
                         t.HasCheckConstraint("ck_leads_party_kind", "party_kind IN ('unknown', 'individual', 'company')");
+                    });
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Leads.MeetingRequestOptionEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AttendanceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("attendance_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<DateTimeOffset>("ProposedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("proposed_at");
+
+                b.Property<DateTimeOffset?>("SelectedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("selected_at");
+
+                b.Property<string>("TimeZoneId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("time_zone_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_meeting_request_options");
+
+                b.HasIndex("AttendanceId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_meeting_request_options_selected_per_attendance")
+                    .HasFilter("selected_at IS NOT NULL");
+
+                b.HasIndex("AttendanceId", "Position")
+                    .IsUnique()
+                    .HasDatabaseName("ux_meeting_request_options_attendance_position");
+
+                b.HasIndex("AttendanceId", "ProposedAt")
+                    .IsUnique()
+                    .HasDatabaseName("ux_meeting_request_options_attendance_instant");
+
+                b.ToTable("meeting_request_options", "justina", t =>
+                    {
+                        t.HasCheckConstraint("ck_meeting_request_options_position", "position BETWEEN 1 AND 12");
+
+                        t.HasCheckConstraint("ck_meeting_request_options_time_zone", "length(time_zone_id) BETWEEN 1 AND 128");
                     });
             });
 
@@ -4089,6 +4223,18 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasConstraintName("fk_attendances_admin_users_created_by_user_id");
 
+                b.HasOne("Justina.Api.Features.Access.AdminUserEntity", null)
+                    .WithMany()
+                    .HasForeignKey("MeetingParticipantUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_attendances_admin_users_meeting_participant_user_id");
+
+                b.HasOne("Justina.Api.Features.Access.PartnerContactEntity", null)
+                    .WithMany()
+                    .HasForeignKey("MeetingRequesterContactId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_attendances_partner_contacts_meeting_requester_contact_id");
+
                 b.HasOne("Justina.Api.Features.Access.PartnerEntity", null)
                     .WithMany()
                     .HasForeignKey("PartnerId")
@@ -4120,6 +4266,16 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_leads_partners_partner_id");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Leads.MeetingRequestOptionEntity", b =>
+            {
+                b.HasOne("Justina.Api.Features.Leads.AttendanceEntity", null)
+                    .WithMany()
+                    .HasForeignKey("AttendanceId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_meeting_request_options_attendances_attendance_id");
             });
 
         modelBuilder.Entity("Justina.Api.Features.Minutes.ContentUseAuthorization", b =>

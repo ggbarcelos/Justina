@@ -1,0 +1,79 @@
+@page "/administration/users"
+
+<PageTitle>Equipe interna — Justina</PageTitle>
+<HeadContent><link href="Justina.Dashboard.Client.styles.css" rel="stylesheet" /></HeadContent>
+
+<main class="users-page">
+    <header class="users-header">
+        <div><h1>Equipe interna</h1><p>Cadastre pessoas, acompanhe convites e controle seus perfis de trabalho.</p></div>
+        <a href="/administration">Parceiros e acessos</a>
+    </header>
+
+    @if (!string.IsNullOrEmpty(_error)) { <div class="notice notice--error" role="alert">@_error</div> }
+    @if (!string.IsNullOrEmpty(_success)) { <div class="notice notice--success" role="status">@_success</div> }
+
+    <section class="create-user" aria-labelledby="create-heading">
+        <div><h2 id="create-heading">Convidar pessoa</h2><p>O acesso começa após a ativação pelo link enviado por e-mail.</p></div>
+        <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
+            <div class="fields">
+                <label>Nome<input @bind="_newName" maxlength="256" autocomplete="name" required /></label>
+                <label>E-mail<input @bind="_newEmail" type="email" maxlength="256" autocomplete="email" required /></label>
+            </div>
+            <fieldset><legend>Perfis de trabalho</legend>
+                <label class="check"><input type="checkbox" @bind="_newLawyer" /> Jurídico</label>
+                <label class="check"><input type="checkbox" @bind="_newCommercial" /> Comercial</label>
+            </fieldset>
+            <button type="submit" disabled="@_busy">@(_busy ? "Aguarde…" : "Enviar convite")</button>
+        </form>
+    </section>
+
+    <section class="user-list" aria-labelledby="users-heading">
+        <header class="list-heading"><div><h2 id="users-heading">Pessoas cadastradas</h2><p>@_total pessoa(s) no total</p></div><button class="secondary" type="button" @onclick="ReloadAsync" disabled="@_busy">Atualizar</button></header>
+        @if (_loading) { <p role="status">Carregando equipe…</p> }
+        else if (_loadFailed) { <p>Não foi possível carregar a equipe. Use Atualizar para tentar novamente.</p> }
+        else if (_users.Count == 0) { <p>Nenhuma pessoa cadastrada nesta página.</p> }
+        else
+        {
+            <ul class="user-rows">
+                @foreach (var user in _users)
+                {
+                    <li @key="user.Id">
+                        <div class="user-summary">
+                            <div><h3>@user.Name</h3><p>@user.Email</p><p>@StateName(user.State)@if (user.IsAdministrator) { <span> · Administrador</span> }</p></div>
+                            <button class="secondary" type="button" disabled="@_busy" @onclick="() => Select(user)">Gerenciar</button>
+                        </div>
+                        @if (_selected?.Id == user.Id)
+                        {
+                            <div class="user-editor">
+                                <label>Nome<input @bind="_editName" maxlength="256" /></label>
+                                <button class="secondary" type="button" disabled="@_busy" @onclick="SaveNameAsync">Salvar nome</button>
+                                <fieldset><legend>Perfis internos</legend>
+                                    <label class="check"><input type="checkbox" @bind="_lawyer" /> Jurídico</label>
+                                    <label class="check"><input type="checkbox" @bind="_commercial" /> Comercial</label>
+                                </fieldset>
+                                <p>Alterar perfis encerra as sessões ativas desta pessoa.</p>
+                                <div class="actions">
+                                    <button type="button" disabled="@_busy" @onclick="SaveProfilesAsync">Salvar perfis</button>
+                                    @if (user.State is "active" or "blocked")
+                                    {
+                                        <button class="secondary" type="button" disabled="@_busy" @onclick="ChangeStateAsync">@(user.State == "active" ? "Bloquear acesso" : "Desbloquear acesso")</button>
+                                    }
+                                    else if (user.State == "invited")
+                                    {
+                                        <button class="secondary" type="button" disabled="@_busy" @onclick="ResendAsync">Reenviar convite</button>
+                                    }
+                                    <button class="secondary" type="button" disabled="@_busy" @onclick="Close">Fechar</button>
+                                </div>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+            <nav class="pagination" aria-label="Páginas da equipe">
+                <button class="secondary" type="button" disabled="@(_busy || _page <= 1)" @onclick="PreviousAsync">Anterior</button>
+                <span>Página @_page</span>
+                <button class="secondary" type="button" disabled="@(_busy || _page * 50 >= _total)" @onclick="NextAsync">Próxima</button>
+            </nav>
+        }
+    </section>
+</main>

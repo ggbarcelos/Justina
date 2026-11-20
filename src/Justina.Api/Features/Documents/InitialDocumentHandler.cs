@@ -68,7 +68,8 @@ public sealed class InitialDocumentHandler(
             return Results.Forbid();
         }
 
-        var attendanceQuery = dbContext.Attendances.AsNoTracking().Where(item => item.Id == attendanceId);
+        var attendanceQuery = dbContext.Attendances.AsNoTracking().Where(item => item.Id == attendanceId
+            && (actor.Audience != PublicAudience.Partner || !item.IsDeleted));
         if (actor.Audience == PublicAudience.Partner)
         {
             attendanceQuery = attendanceQuery.Where(item => item.PartnerId == actor.PartnerId);
@@ -282,7 +283,7 @@ public sealed class InitialDocumentHandler(
 
         if (!await dbContext.Attendances.AsNoTracking()
                 .AnyAsync(item => item.Id == attendanceId
-                    && (actor.Audience != PublicAudience.Partner || item.PartnerId == actor.PartnerId), cancellationToken)
+                    && (actor.Audience != PublicAudience.Partner || (item.PartnerId == actor.PartnerId && !item.IsDeleted)), cancellationToken)
                 .ConfigureAwait(false))
         {
             return Results.NotFound();
@@ -331,7 +332,7 @@ public sealed class InitialDocumentHandler(
 
         if (actor.Audience == PublicAudience.Partner
             && !await dbContext.Attendances.AsNoTracking()
-                .AnyAsync(item => item.Id == attendanceId && item.PartnerId == actor.PartnerId, cancellationToken)
+                .AnyAsync(item => item.Id == attendanceId && item.PartnerId == actor.PartnerId && !item.IsDeleted, cancellationToken)
                 .ConfigureAwait(false))
         {
             return Results.NotFound();

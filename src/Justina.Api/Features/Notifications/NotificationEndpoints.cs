@@ -10,7 +10,7 @@ using Npgsql;
 
 namespace Justina.Api.Features.Notifications;
 
-public sealed record NotificationPreferenceResponse(string EventType, string Channel, bool IsEnabled, long Version);
+public sealed record NotificationPreferenceResponse(string EventType, string Channel, bool IsEnabled, long? Version);
 public sealed record UpdateNotificationPreferenceRequest(bool IsEnabled, long? ExpectedVersion);
 
 public sealed class NotificationPreferenceHandler(
@@ -24,7 +24,16 @@ public sealed class NotificationPreferenceHandler(
             .Where(x => x.UserId == actor!.UserId && x.Audience == actor.Audience && x.Origin == actor.Origin)
             .OrderBy(x => x.EventType).ThenBy(x => x.Channel)
             .Select(x => new NotificationPreferenceResponse(x.EventType, x.Channel, x.IsEnabled, x.Version))
-            .ToArrayAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
+        if (actor!.Audience == IdentityAudiences.Internal)
+        {
+            foreach (var eventType in new[] { "lead.registered", "meeting.requested", "meeting.forwarded", "meeting.scheduled" })
+            {
+                if (preferences.All(item => item.EventType != eventType || item.Channel != NotificationChannels.Push))
+                    preferences.Add(new NotificationPreferenceResponse(eventType, NotificationChannels.Push, false, null));
+            }
+        }
+        preferences = preferences.OrderBy(item => item.EventType).ThenBy(item => item.Channel).ToList();
         context.Response.Headers.CacheControl = "no-store";
         return Results.Ok(preferences);
     }
