@@ -8,7 +8,7 @@
         <div>
             <p class="lead-page__eyebrow">Comercial · pedidos recebidos</p>
             <h1 id="meeting-alerts-title">Solicitações de reunião</h1>
-            <p>Encaminhe cada pedido ao comercial que participará da reunião. O Justina confere as opções na agenda do participante quando o Outlook está conectado.</p>
+            <p>Administradores encaminham cada pedido ao comercial que participará. O comercial selecionado recebe avisos por push e e-mail e escolhe um dos horários sugeridos.</p>
         </div>
         <a class="lead-button" href="/attendances">Abrir CRM</a>
     </header>
@@ -34,14 +34,14 @@
         <section class="meeting-alerts__empty" role="status">
             <span class="meeting-alerts__empty-mark" aria-hidden="true">✓</span>
             <h2>Caixa em dia</h2>
-            <p>Quando um parceiro solicitar uma reunião, o pedido aparecerá aqui com o nome do lead e da parceria.</p>
+            <p>Pedidos novos aparecem para administradores encaminharem. Depois do encaminhamento, o pedido aparece para o comercial selecionado escolher um horário.</p>
         </section>
     }
     else
     {
         <section class="meeting-alerts__overview" aria-label="Resumo das solicitações">
             <div class="meeting-alerts__count"><strong>@_requests.Count(item => item.MeetingRequestStatus == "requested")</strong><span>aguardando encaminhamento</span></div>
-            <p>Encaminhe os pedidos novos e, depois, escolha uma das opções enviadas. O parceiro verá o horário escolhido no CRM.</p>
+            <p>Encaminhe os pedidos novos ao comercial responsável pela reunião. O comercial selecionado confirma uma das opções e todos recebem o convite.</p>
         </section>
 
         <ol class="meeting-alerts__list" aria-label="Pedidos de reunião em aberto">
@@ -72,7 +72,6 @@
                                 @if (item.MeetingParticipantUserId is not null)
                                 {
                                     <span>Participante da reunião: @(item.MeetingParticipantName ?? "Comercial interno")</span>
-                                    <span>Agenda: @(item.MeetingParticipantCalendarConnected == true ? "Outlook conectado" : "sem Outlook conectado")</span>
                                 }
                             </div>
                             @if (item.Suggestions.Count > 0 && item.MeetingRequestStatus != "forwarded")
@@ -90,10 +89,9 @@
                             }
                             <div class="meeting-alert__actions">
                                 <a class="lead-button lead-button--secondary" href="/attendances/@item.AttendanceId">Ver atendimento</a>
-                                @if (item.MeetingRequestStatus is "requested" or "forwarded")
+                                @if ((item.MeetingRequestStatus is "requested" or "forwarded") && item.CanManageParticipant)
                                 {
                                     var input = GetScheduleInput(item.AttendanceId);
-                                    var participantHasCalendar = ParticipantHasCalendar(item.AttendanceId, _participants, input.ParticipantUserId);
                                     <label class="meeting-alert__participant">
                                         Comercial que participará desta reunião
                                         <select value="@(input.ParticipantUserId?.ToString("D") ?? string.Empty)"
@@ -101,13 +99,11 @@
                                             <option value="">Selecione um comercial interno</option>
                                             @foreach (var participant in _participants)
                                             {
-                                                <option value="@participant.ParticipantUserId.ToString("D")">@participant.Name — @(participant.CalendarConnected ? "Outlook conectado" : "sem Outlook conectado")</option>
+                                                <option value="@participant.ParticipantUserId.ToString("D")">@participant.Name</option>
                                             }
                                         </select>
                                         <small>A escolha vale só para esta reunião e não altera o responsável do lead.</small>
                                     </label>
-                                    <button class="lead-button lead-button--secondary" type="button" @onclick="() => CheckAvailabilityAsync(item)" disabled="@(_busy || IsAvailabilityLoading(item.AttendanceId) || input.ParticipantUserId is null)">@(IsAvailabilityLoading(item.AttendanceId) ? "Conferindo agenda…" : "Conferir opções na agenda")</button>
-
                                     @if (item.MeetingRequestStatus == "requested")
                                     {
                                         <button class="lead-button lead-button--primary" type="button" @onclick="() => ForwardAsync(item)" disabled="@(_busy || input.ParticipantUserId is null)">@(_busyAttendanceId == item.AttendanceId ? "Encaminhando…" : "Encaminhar solicitação")</button>
@@ -117,8 +113,10 @@
                                         <button class="lead-button lead-button--primary" type="button" @onclick="() => SaveParticipantAsync(item)" disabled="@(_busy || input.ParticipantUserId is null)">Salvar participante da reunião</button>
                                     }
 
-                                    @if (item.MeetingRequestStatus == "forwarded")
-                                    {
+                                }
+                                @if (item.MeetingRequestStatus == "forwarded" && item.CanSchedule)
+                                {
+                                    var input = GetScheduleInput(item.AttendanceId);
                                     <form class="meeting-alert__schedule" @onsubmit="() => ScheduleAsync(item)" @onsubmit:preventDefault>
                                         <div class="meeting-alert__schedule-heading">
                                             <strong>Registrar reunião</strong>
@@ -140,24 +138,19 @@
                                                         <span>
                                                             <strong>Opção @suggestion.Position</strong>
                                                             <span class="meeting-alert__option-time">@FormatSuggestionCompact(suggestion)</span>
-                                                            <em>@AvailabilityLabel(item.AttendanceId, suggestion.Id)</em>
+                                                            <em>@(suggestion.ProposedAt <= DateTimeOffset.UtcNow ? "Horário expirado" : "Horário sugerido")</em>
                                                         </span>
                                                     </label>
                                                 }
                                             </div>
                                         </fieldset>
-                                        @if (input.ParticipantUserId is not null && !participantHasCalendar)
-                                        {
-                                            <p class="meeting-alert__calendar-note" role="status">Conecte o Outlook do comercial selecionado para conferir o horário e criar a reunião na agenda dele.</p>
-                                        }
-                                        else if (HasCurrentAvailability(item.AttendanceId))
-                                        {
-                                            <p class="meeting-alert__calendar-note" role="status">Ao confirmar, o Justina cria a reunião no Outlook do comercial e envia o convite ao parceiro, cliente e participante interno.</p>
-                                        }
+                                        <p class="meeting-alert__calendar-note" role="status">Ao confirmar, o Justina envia o convite com o link do Teams para o parceiro, cliente e comercial selecionado.</p>
                                         <button class="lead-button lead-button--primary" type="submit" disabled="@(!CanSchedule(item, input))">@(_busyAttendanceId == item.AttendanceId ? "Criando reunião…" : "Criar reunião e enviar convites")</button>
                                     </form>
+                                }
+                                @if (item.MeetingRequestStatus == "forwarded" && (item.CanSchedule || item.CanManageParticipant))
+                                {
                                     <button class="lead-button lead-button--secondary" type="button" @onclick="() => RequestMoreOptionsAsync(item)" disabled="@_busy">Nenhuma opção serve? Pedir novos horários</button>
-                                    }
                                 }
                             </div>
                         </div>

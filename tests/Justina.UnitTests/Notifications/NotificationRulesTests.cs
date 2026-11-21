@@ -108,6 +108,16 @@ public sealed class NotificationRulesTests
     }
 
     [Fact]
+    public void Forwarded_meeting_push_is_required_for_internal_users_only()
+    {
+        Assert.True(NotificationRules.IsRequiredPush("internal", "meeting.forwarded", NotificationChannels.Push));
+        Assert.True(NotificationRules.IsRequiredPush("internal", "meeting.participant.assigned", NotificationChannels.Push));
+        Assert.False(NotificationRules.IsRequiredPush("internal", "meeting.scheduled", NotificationChannels.Push));
+        Assert.False(NotificationRules.IsRequiredPush("partner", "meeting.forwarded", NotificationChannels.Push));
+        Assert.False(NotificationRules.IsRequiredPush("internal", "meeting.forwarded", NotificationChannels.Teams));
+    }
+
+    [Fact]
     public void AcceptedMeansProviderAcceptedOnlyAndPreferenceVersionsAreOptimistic()
     {
         var now = DateTimeOffset.UtcNow;

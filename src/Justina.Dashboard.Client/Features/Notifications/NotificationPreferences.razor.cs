@@ -109,6 +109,7 @@ public partial class NotificationPreferences : IAsyncDisposable
         "lead.registered" => "Novo lead",
         "meeting.requested" => "Parceiro solicitou uma reunião",
         "meeting.forwarded" => "Pedido encaminhado para agendamento",
+        "meeting.participant.assigned" => "Reunião encaminhada para você",
         "meeting.scheduled" => "Reunião agendada",
         _ => eventType
     };
@@ -155,5 +156,6 @@ public partial class NotificationPreferences : IAsyncDisposable
         public string Channel { get; set; } = "push";
         public bool IsEnabled { get; set; }
         public long? Version { get; set; }
+        public bool IsRequired { get; set; }
     }
 }

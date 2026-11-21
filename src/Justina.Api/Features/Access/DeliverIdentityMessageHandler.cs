@@ -10,7 +10,8 @@ using MimeKit;
 
 namespace Justina.Api.Features.Access;
 
-public sealed record IdentityMailContent(string Recipient, string Subject, string TextBody, string HtmlBody);
+public sealed record IdentityMailContent(string Recipient, string Subject, string TextBody, string HtmlBody,
+    string? CalendarContent = null);
 
 public interface IIdentityMessageSender
 {

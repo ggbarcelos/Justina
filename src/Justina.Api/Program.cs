@@ -12,7 +12,6 @@ using Justina.Api.Features.Leads;
 using Justina.Api.Features.Minutes;
 using Justina.Api.Features.PreContracts;
 using Justina.Api.Features.OfflineSummaries;
-using Justina.Api.Features.CalendarConnections;
 
 var migrationMode = args.Length == 1 && string.Equals(args[0], "--migrate", StringComparison.Ordinal);
 var bootstrapMode = args.Length == 1 && string.Equals(args[0], "--bootstrap-admin", StringComparison.Ordinal);
@@ -44,9 +43,6 @@ if (bootstrapMode || resendBootstrapMode)
 
 builder.Services.AddApiDefaults();
 builder.Services.AddHttpClient();
-builder.Services.AddScoped<OutlookConnectionHandler>();
-builder.Services.AddScoped<IOutlookMeetingAvailabilityProvider>(services =>
-    services.GetRequiredService<OutlookConnectionHandler>());
 builder.Services.AddJustinaAccessSecurity();
 builder.Services.AddResourceAuthorization();
 builder.Services.AddAccessEndpointHandlers();
@@ -69,6 +65,7 @@ if (!migrationMode)
 
 builder.Services.AddHttpClient<IGraphAccessTokenProvider, SchedulingTokenProvider>();
 builder.Services.AddHttpClient<IGraphCalendarAdapter, GraphCalendarAdapter>();
+builder.Services.AddHttpClient<IMeetingLinkProvider, GraphOnlineMeetingAdapter>();
 
 var app = builder.Build();
 
@@ -104,7 +101,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapAccessEndpoints();
-app.MapOutlookConnections();
 app.MapLeadEndpoints();
 app.MapHub<LeadCrmHub>($"{ApiDefaults.ApiV1Prefix}/hubs/lead-crm")
     .RequireAuthorization(policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>

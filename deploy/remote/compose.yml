@@ -35,14 +35,12 @@ services:
       Documents__ClassifierRole: ${DOCUMENT_CLASSIFIER_ROLE:-}
       Scheduling__TenantId: ${SCHEDULING_TENANT_ID:-}
       Scheduling__OrganizerMailbox: ${SCHEDULING_ORGANIZER_MAILBOX:-}
+      Scheduling__OrganizerUserId: ${SCHEDULING_ORGANIZER_USER_ID:-}
       Scheduling__ClientId: ${SCHEDULING_CLIENT_ID:-}
       Scheduling__ClientSecret: ${SCHEDULING_CLIENT_SECRET:-}
       TrustedProxy__DashboardOrigin: https://${JUSTINA_DASHBOARD_HOST:?Configure the dashboard domain}:8443
       TrustedProxy__PartnerOrigin: https://${JUSTINA_PARTNER_HOST:?Configure the partner domain}:9444
       TrustedProxy__KnownProxies__0: ${JUSTINA_PROXY_IP:-172.30.12.2}
-      OutlookConnection__ClientId: ${OUTLOOK_CLIENT_ID:-}
-      OutlookConnection__ClientSecret: ${OUTLOOK_CLIENT_SECRET:-}
-      OutlookConnection__RedirectUri: https://${JUSTINA_DASHBOARD_HOST}:8443/api/v1/me/outlook/callback
       Notifications__Push__Internal__Vapid__Subject: ${INTERNAL_VAPID_SUBJECT:-}
       Notifications__Push__Internal__Vapid__PublicKey: ${INTERNAL_VAPID_PUBLIC_KEY:-}
       Notifications__Push__Internal__Vapid__PrivateKey: ${INTERNAL_VAPID_PRIVATE_KEY:-}

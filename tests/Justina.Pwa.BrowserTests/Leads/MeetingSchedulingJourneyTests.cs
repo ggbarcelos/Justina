@@ -8,7 +8,7 @@ public sealed class MeetingSchedulingJourneyTests
     [Theory]
     [InlineData("/attendances")]
     [InlineData("/alerts/meetings")]
-    public async Task Selecting_a_suggested_time_checks_availability_and_enables_meeting_creation(string pagePath)
+    public async Task Selecting_a_suggested_time_enables_meeting_creation_without_calendar_availability(string pagePath)
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
         var endpoint = Environment.GetEnvironmentVariable("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT");
@@ -32,7 +32,6 @@ public sealed class MeetingSchedulingJourneyTests
         var participantId = Guid.NewGuid();
         var proposalIds = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
         var proposalTimes = Enumerable.Range(1, 3).Select(day => DateTimeOffset.UtcNow.AddDays(day + 1)).ToArray();
-        var availabilityRequests = 0;
         var meetingStatus = "forwarded";
         Guid? scheduledOptionId = null;
 
@@ -65,7 +64,6 @@ public sealed class MeetingSchedulingJourneyTests
                             assignedTo = (Guid?)null,
                             meetingParticipantUserId = participantId,
                             meetingParticipantName = "Comercial de teste",
-                            meetingParticipantCalendarConnected = true,
                             temperature = "warm",
                             leadName = "Lead de teste",
                             partnerName = "Parceiro de teste",
@@ -101,7 +99,8 @@ public sealed class MeetingSchedulingJourneyTests
                             assignedTo = (Guid?)null,
                             meetingParticipantUserId = participantId,
                             meetingParticipantName = "Comercial de teste",
-                            meetingParticipantCalendarConnected = true,
+                            canManageParticipant = false,
+                            canSchedule = true,
                             version = 7,
                             suggestions = proposalIds.Select((id, index) => new
                             {
@@ -116,26 +115,7 @@ public sealed class MeetingSchedulingJourneyTests
             }
             else if (path == "/api/v1/meeting-request-participants" && route.Request.Method == "GET")
             {
-                body = new[] { new { participantUserId = participantId, name = "Comercial de teste", calendarConnected = true } };
-            }
-            else if (path.EndsWith("/meeting-request/availability", StringComparison.Ordinal))
-            {
-                availabilityRequests++;
-                await Task.Delay(500);
-                body = new
-                {
-                    attendanceId,
-                    participantUserId = participantId,
-                    calendarConnected = true,
-                    options = proposalIds.Select((id, index) => new
-                    {
-                        id,
-                        position = index + 1,
-                        proposedAt = proposalTimes[index],
-                        timeZoneId = "America/Sao_Paulo",
-                        status = "available"
-                    }).ToArray()
-                };
+                body = new[] { new { participantUserId = participantId, name = "Comercial de teste" } };
             }
             else if (path == $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule" && route.Request.Method == "PUT")
             {
@@ -175,19 +155,12 @@ public sealed class MeetingSchedulingJourneyTests
         Assert.True(await createButton.IsDisabledAsync());
         Assert.Equal("not-allowed", await createButton.EvaluateAsync<string>("element => getComputedStyle(element).cursor"));
 
-        var availabilityResponse = page.WaitForResponseAsync(response =>
-            response.Url.Contains("/meeting-request/availability", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Radio, new() { Name = "Opção 1", Exact = false }).First.ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Conferindo agenda…", Exact = true }).WaitForAsync();
-        Assert.Equal(200, (await availabilityResponse).Status);
-        await page.GetByText("Livre", new() { Exact = true }).First.WaitForAsync();
-
         Assert.False(await createButton.IsDisabledAsync());
         Assert.Equal("pointer", await createButton.EvaluateAsync<string>("element => getComputedStyle(element).cursor"));
-        Assert.Equal(1, availabilityRequests);
 
         await createButton.ClickAsync();
-        await page.GetByText("Reunião agendada para Lead de teste. Os convites foram enviados aos participantes.", new() { Exact = true }).WaitForAsync();
+        await page.GetByText("Reunião agendada para Lead de teste. Os convites entraram na fila de envio para os participantes.", new() { Exact = true }).WaitForAsync();
         Assert.Equal(proposalIds[0], scheduledOptionId);
     }
 }
