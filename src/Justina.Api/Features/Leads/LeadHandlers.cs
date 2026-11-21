@@ -910,7 +910,8 @@ public sealed class LeadCommandHandler(
         var lead = await dbContext.Leads.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == attendance.LeadId, cancellationToken).ConfigureAwait(false);
         if (lead is null) return Results.NotFound();
-        var participantIdentity = await userManager.FindByIdAsync(participantUserId.ToString()).ConfigureAwait(false);
+        var participantIdentity = await dbContext.Users.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.AdminUserId == participantUserId, cancellationToken).ConfigureAwait(false);
         if (participantIdentity is null) return Results.Conflict(new { code = "meeting_invitee_email_required" });
         var attendees = new[]
         {
