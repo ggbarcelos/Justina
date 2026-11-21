@@ -2,6 +2,31 @@
 
 **Estado**: contrato operacional para a fase de implementação. Os diretórios, imagens e comandos abaixo ainda serão criados em `tasks.md`/implementação; não são apresentados como já executáveis. O objetivo é permitir reproduzir a entrega inicial e seus testes inteiramente com Docker, sem recursos de produção. Consultar [plan.md](plan.md), [data-model.md](data-model.md) e [contracts/](contracts/) para escopo e respostas esperadas.
 
+## Agendamento de reunião com Outlook
+
+Ao escolher uma sugestão de horário do parceiro, a equipe interna escolhe o comercial
+responsável pela reunião. Esse comercial conecta a própria conta Outlook em
+**Minha agenda**. A conexão é individual e exige consentimento delegado
+`Calendars.ReadWrite`; parceiros e clientes externos não conectam agenda à Justina.
+Depois de selecionada uma opção, a API cria uma reunião Teams no calendário Outlook
+do comercial e envia convites para o contato solicitante do parceiro, o cliente e o
+comercial interno. O atendimento só é confirmado após a API verificar o evento,
+participantes e link Teams. Se o evento estiver ocupado, o consentimento de escrita
+precisar ser renovado ou um e-mail estiver ausente/inválido, a interface informa o
+impedimento e não confirma a reunião.
+
+Validação automatizada: os testes de integração usam PostgreSQL descartável, um
+provedor Outlook/Graph determinístico e credenciais simuladas. Eles conferem
+consentimento, criação idempotente, organizador interno, lista de convidados,
+verificação do link Teams, atualização/renovação do token e falhas sem confirmação.
+Esses testes não comprovam entrega de convites em um tenant real. O teste externo
+exige o registro Microsoft do ambiente, URI de retorno publicada e válida, segredo
+do servidor configurado, permissões delegadas `User.Read` e `Calendars.ReadWrite`,
+reconexão consentida do comercial de teste e verificação dos convites recebidos em
+caixas de teste. Não usar destinatários nem contas de produção. Até esse teste real
+ser registrado, a integração deve permanecer descrita como implantada com gate
+externo pendente, sem declarar o cenário SC-002 validado.
+
 ## Pré-requisitos
 
 - Docker Engine/Compose recente, SDK .NET 11.0.100, PostgreSQL e stack Supabase local; navegador desktop e móvel/emulação para validação PWA. Versões de imagem e SDK ficam fixadas por tag e `global.json`.

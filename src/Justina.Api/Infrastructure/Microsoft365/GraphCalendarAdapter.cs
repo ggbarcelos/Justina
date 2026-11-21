@@ -67,7 +67,7 @@ public sealed class GraphCalendarAdapter : IGraphCalendarAdapter
     public const string MarkerPropertyId = "String {A812E06B-2FD2-44BB-98AA-632604A4BDF1} Name JustinaOperationMarker";
 
     private const string EventSelect =
-        "id,subject,start,end,type,seriesMasterId,changeKey,transactionId,isCancelled,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,body,attendees,originalStartTime,recurrence";
+        "id,subject,start,end,type,seriesMasterId,changeKey,transactionId,isCancelled,showAs,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,body,attendees,originalStartTime,recurrence";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -351,23 +351,32 @@ public sealed class GraphCalendarAdapter : IGraphCalendarAdapter
             return GraphEventRescheduleResult.Conflict(current, conflicts);
         }
 
-        var patch = new GraphUpdateEventRequest
+        var needsUpdate = ToUtc(current.Start) != startAt.ToUniversalTime()
+            || ToUtc(current.End) != endAt.ToUniversalTime()
+            || (attendees is not null && !HaveSameAttendees(
+                attendees.Select(ToGraphAttendee), current.Attendees ?? []));
+        var updated = current;
+        if (needsUpdate)
         {
-            Start = ToGraphTime(startAt, timeZone),
-            End = ToGraphTime(endAt, timeZone),
-            Attendees = attendees?.Select(ToGraphAttendee).ToArray()
-        };
-        var uri = BuildUserUri(mailbox, $"events/{Uri.EscapeDataString(ownEventId)}");
-        using (var request = await CreateRequestAsync(HttpMethod.Patch, uri, preferUtc: true, cancellationToken))
-        {
-            request.Content = JsonContent(patch);
-            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                .ConfigureAwait(false);
-            await EnsureSuccessAsync(response, "update event", cancellationToken).ConfigureAwait(false);
+            var patch = new GraphUpdateEventRequest
+            {
+                Start = ToGraphTime(startAt, timeZone),
+                End = ToGraphTime(endAt, timeZone),
+                Attendees = attendees?.Select(ToGraphAttendee).ToArray()
+            };
+            var uri = BuildUserUri(mailbox, $"events/{Uri.EscapeDataString(ownEventId)}");
+            using (var request = await CreateRequestAsync(HttpMethod.Patch, uri, preferUtc: true, cancellationToken))
+            {
+                request.Content = JsonContent(patch);
+                using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                    .ConfigureAwait(false);
+                await EnsureSuccessAsync(response, "update event", cancellationToken).ConfigureAwait(false);
+            }
+
+            updated = await GetEventAsync(mailbox, ownEventId, cancellationToken).ConfigureAwait(false);
+            VerifyRescheduleReadback(current, updated, startAt, endAt, attendees);
         }
 
-        var updated = await GetEventAsync(mailbox, ownEventId, cancellationToken).ConfigureAwait(false);
-        VerifyRescheduleReadback(current, updated, startAt, endAt, attendees);
         var finalCalendarEvents = await ListCalendarViewAsync(mailbox, startAt, endAt, cancellationToken).ConfigureAwait(false);
         var finalConflicts = FindBlockingEvents(finalCalendarEvents, ownEventId, startAt, endAt);
         return finalConflicts.Length > 0
@@ -381,6 +390,7 @@ public sealed class GraphCalendarAdapter : IGraphCalendarAdapter
         DateTimeOffset startAt,
         DateTimeOffset endAt) => calendarEvents
             .Where(item => !item.IsCancelled
+                && !string.Equals(item.ShowAs, "free", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(item.Id, ownEventId, StringComparison.Ordinal)
                 && Overlaps(item, startAt, endAt))
             .ToArray();
@@ -423,7 +433,9 @@ public sealed class GraphCalendarAdapter : IGraphCalendarAdapter
     }
 
     private Uri BuildUserUri(string mailbox, string relativePath) =>
-        new(_graphBaseUri, $"users/{Uri.EscapeDataString(mailbox)}/{relativePath}");
+        string.Equals(mailbox, "me", StringComparison.OrdinalIgnoreCase)
+            ? new(_graphBaseUri, $"me/{relativePath}")
+            : new(_graphBaseUri, $"users/{Uri.EscapeDataString(mailbox)}/{relativePath}");
 
     private Uri? GetNextLink(string? nextLink)
     {
@@ -780,6 +792,9 @@ public sealed class GraphCalendarEvent
 
     [JsonPropertyName("isCancelled")]
     public bool IsCancelled { get; init; }
+
+    [JsonPropertyName("showAs")]
+    public string? ShowAs { get; init; }
 
     [JsonPropertyName("isOnlineMeeting")]
     public bool? IsOnlineMeeting { get; init; }

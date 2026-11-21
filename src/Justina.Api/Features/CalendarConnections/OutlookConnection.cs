@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
+using Justina.Api.Infrastructure.Microsoft365;
 using Justina.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
@@ -36,6 +37,10 @@ public enum OutlookAvailabilityStatus
 public sealed record OutlookAvailabilityOption(Guid OptionId, OutlookAvailabilityStatus Status);
 
 public sealed record OutlookMeetingAvailability(bool CalendarConnected, IReadOnlyList<OutlookAvailabilityOption> Options);
+public sealed record OutlookMeetingAttendee(string EmailAddress, string? Name = null);
+public sealed record OutlookMeetingInviteRequest(Guid AttendanceId, string Subject, DateTimeOffset StartAt,
+    DateTimeOffset EndAt, string TimeZoneId, IReadOnlyList<OutlookMeetingAttendee> Attendees);
+public sealed record OutlookScheduledMeeting(string EventId, string JoinUrl);
 
 public interface IOutlookMeetingAvailabilityProvider
 {
@@ -47,10 +52,25 @@ public interface IOutlookMeetingAvailabilityProvider
         Guid participantUserId,
         IReadOnlyList<OutlookAvailabilityProposal> proposals,
         CancellationToken cancellationToken);
+
+    Task<OutlookScheduledMeeting> CreateTeamsMeetingAsync(
+        Guid participantUserId,
+        OutlookMeetingInviteRequest request,
+        CancellationToken cancellationToken);
 }
 
 public sealed class OutlookCalendarUnavailableException(Exception innerException)
-    : Exception("The participant's Outlook calendar could not be checked.", innerException)
+    : Exception("The participant's Outlook calendar could not be read or updated.", innerException)
+{
+}
+
+public sealed class OutlookCalendarConsentRequiredException()
+    : Exception("The participant must reconnect Outlook and grant calendar write permission.")
+{
+}
+
+public sealed class OutlookCalendarBusyException()
+    : Exception("The participant's Outlook calendar has a conflicting event.")
 {
 }
 
@@ -59,7 +79,8 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
     ILogger<OutlookConnectionHandler>? logger = null) : IOutlookMeetingAvailabilityProvider
 {
     private const string Authority = "common";
-    private const string Scope = "offline_access User.Read Calendars.Read";
+    private const string ReadScope = "offline_access User.Read Calendars.Read";
+    private const string WriteScope = "offline_access User.Read Calendars.ReadWrite";
     private IDataProtector Protector => protection.CreateProtector("Justina.OutlookConnection.v1");
     private string? Setting(string name) => config[$"OutlookConnection:{name}"];
     private bool Configured => Guid.TryParse(Setting("ClientId"), out _)
@@ -102,7 +123,7 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         await db.SaveChangesAsync(ct);
         var url = QueryHelpers.AddQueryString($"https://login.microsoftonline.com/{Authority}/oauth2/v2.0/authorize",
             new Dictionary<string, string?> { ["client_id"] = Setting("ClientId"), ["redirect_uri"] = Setting("RedirectUri"),
-                ["response_type"] = "code", ["response_mode"] = "query", ["scope"] = Scope, ["state"] = row.State,
+                ["response_type"] = "code", ["response_mode"] = "query", ["scope"] = WriteScope, ["state"] = row.State,
                 ["code_challenge"] = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))),
                 ["code_challenge_method"] = "S256", ["prompt"] = "select_account" });
         return Results.Ok(new { url });
@@ -122,9 +143,9 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         db.Entry(row).State = EntityState.Detached;
         try
         {
-            var token = await TokenAsync(new() { ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = verifier }, ct);
+            var token = await TokenAsync(new() { ["grant_type"] = "authorization_code", ["code"] = code, ["code_verifier"] = verifier }, ct, WriteScope);
             var scopes = token.GetProperty("scope").GetString()?.Split(' ') ?? [];
-            if (!scopes.Any(x => x.Equals("Calendars.Read", StringComparison.OrdinalIgnoreCase)))
+            if (!scopes.Any(x => x.Equals("Calendars.ReadWrite", StringComparison.OrdinalIgnoreCase)))
                 return Results.Redirect("/profile/calendar?result=permission");
             using var request = new HttpRequestMessage(HttpMethod.Get, "https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.GetProperty("access_token").GetString());
@@ -157,7 +178,7 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         if (row?.ProtectedRefreshToken is null) return Failure("Vincule sua agenda do Outlook para consultar os horários.", 409);
         try
         {
-            var token = await TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = Protector.Unprotect(row.ProtectedRefreshToken) }, ct);
+            var token = await TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = Protector.Unprotect(row.ProtectedRefreshToken) }, ct, ReadScope);
             if (token.TryGetProperty("refresh_token", out var refresh))
             {
                 row.ProtectedRefreshToken = Protector.Protect(refresh.GetString()!);
@@ -235,7 +256,7 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
             {
                 ["grant_type"] = "refresh_token",
                 ["refresh_token"] = Protector.Unprotect(connection.ProtectedRefreshToken)
-            }, cancellationToken).ConfigureAwait(false);
+            }, cancellationToken, ReadScope).ConfigureAwait(false);
             if (token.TryGetProperty("refresh_token", out var refresh))
             {
                 connection.ProtectedRefreshToken = Protector.Protect(refresh.GetString()!);
@@ -272,6 +293,123 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
             {
                 logger?.LogWarning("Outlook meeting availability failed: {FailureType}", exception.GetType().Name);
             }
+
+            throw new OutlookCalendarUnavailableException(exception);
+        }
+    }
+
+    public async Task<OutlookScheduledMeeting> CreateTeamsMeetingAsync(
+        Guid participantUserId,
+        OutlookMeetingInviteRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (participantUserId == Guid.Empty || request.AttendanceId == Guid.Empty
+            || string.IsNullOrWhiteSpace(request.Subject) || request.EndAt <= request.StartAt
+            || string.IsNullOrWhiteSpace(request.TimeZoneId) || request.Attendees is null
+            || request.Attendees.Count == 0
+            || request.Attendees.Any(attendee => string.IsNullOrWhiteSpace(attendee.EmailAddress))
+            || request.Attendees.Select(attendee => attendee.EmailAddress.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count() != request.Attendees.Count)
+        {
+            throw new ArgumentException("A valid meeting request and at least one unique attendee are required.", nameof(request));
+        }
+
+        if (!Configured)
+            throw new OutlookCalendarUnavailableException(new InvalidOperationException("Outlook calendar configuration is missing."));
+
+        var connection = await db.Set<OutlookConnection>()
+            .SingleOrDefaultAsync(item => item.UserId == participantUserId, cancellationToken)
+            .ConfigureAwait(false);
+        if (connection?.ProtectedRefreshToken is null)
+            throw new OutlookCalendarConsentRequiredException();
+
+        try
+        {
+            var token = await TokenAsync(new()
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = Protector.Unprotect(connection.ProtectedRefreshToken)
+            }, cancellationToken, WriteScope).ConfigureAwait(false);
+
+            if (token.TryGetProperty("refresh_token", out var refresh))
+            {
+                connection.ProtectedRefreshToken = Protector.Protect(refresh.GetString()!);
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            var scopes = token.TryGetProperty("scope", out var scopeValue)
+                ? scopeValue.GetString()?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? []
+                : [];
+            if (!scopes.Any(scope => scope.Equals("Calendars.ReadWrite", StringComparison.OrdinalIgnoreCase)))
+                throw new OutlookCalendarConsentRequiredException();
+
+            var accessToken = token.GetProperty("access_token").GetString();
+            if (string.IsNullOrWhiteSpace(accessToken))
+                throw new JsonException("Microsoft token response did not include an access token.");
+
+            var graph = new GraphCalendarAdapter(clients.CreateClient(), new DelegatedGraphTokenProvider(accessToken));
+            var attendees = request.Attendees.Select(attendee => new GraphCalendarAttendeeDraft(
+                attendee.EmailAddress.Trim(), attendee.Name?.Trim())).ToArray();
+            var marker = $"meeting-request:{request.AttendanceId:N}";
+            var matchingEvents = await graph.FindEventsByMarkerAsync("me", marker, cancellationToken).ConfigureAwait(false);
+            if (matchingEvents.Count > 1)
+                throw new GraphCalendarConsistencyException("Multiple Outlook events have the same Justina meeting marker.");
+
+            GraphCalendarEvent scheduledEvent;
+            if (matchingEvents.Count == 1)
+            {
+                var reconciled = await graph.RescheduleEventAsync("me", matchingEvents[0].Id,
+                    request.StartAt, request.EndAt, request.TimeZoneId, attendees, cancellationToken).ConfigureAwait(false);
+                if (reconciled.HasConflict)
+                    throw new OutlookCalendarBusyException();
+                scheduledEvent = reconciled.Event;
+            }
+            else
+            {
+                var events = await graph.ListCalendarViewAsync("me", request.StartAt, request.EndAt, cancellationToken)
+                    .ConfigureAwait(false);
+                if (events.Any(item => IsBlocking(item, request.StartAt, request.EndAt)))
+                    throw new OutlookCalendarBusyException();
+
+                var created = await graph.CreateTeamsEventAsync("me", new GraphCalendarEventDraft(
+                    request.Subject,
+                    request.StartAt,
+                    request.EndAt,
+                    request.TimeZoneId,
+                    attendees,
+                    "Reunião agendada pelo Justina."),
+                    request.AttendanceId.ToString("N"), marker, cancellationToken).ConfigureAwait(false);
+                scheduledEvent = await graph.GetEventAsync("me", created.Id, cancellationToken).ConfigureAwait(false);
+            }
+
+            VerifyScheduledEvent(scheduledEvent, request);
+            return new OutlookScheduledMeeting(scheduledEvent.Id, scheduledEvent.OnlineMeeting!.JoinUrl!);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OutlookProviderException exception) when (exception.Operation == "token"
+            && exception.Code is "invalid_grant" or "consent_required" or "interaction_required" or "invalid_scope")
+        {
+            logger?.LogWarning("Outlook meeting consent is missing: {Operation}, HTTP {Status}, code {Code}",
+                exception.Operation, (int?)exception.StatusCode, exception.Code);
+            throw new OutlookCalendarConsentRequiredException();
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+        {
+            logger?.LogWarning("Outlook meeting authorization failed: HTTP {Status}", (int?)exception.StatusCode);
+            throw new OutlookCalendarConsentRequiredException();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException
+            or CryptographicException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            if (exception is OutlookProviderException provider)
+                logger?.LogWarning("Outlook meeting creation failed: {Operation}, HTTP {Status}, code {Code}",
+                    provider.Operation, (int?)provider.StatusCode, provider.Code);
+            else
+                logger?.LogWarning("Outlook meeting creation failed: {FailureType}", exception.GetType().Name);
 
             throw new OutlookCalendarUnavailableException(exception);
         }
@@ -330,10 +468,10 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
-    private async Task<JsonElement> TokenAsync(Dictionary<string, string> body, CancellationToken ct)
+    private async Task<JsonElement> TokenAsync(Dictionary<string, string> body, CancellationToken ct, string scope)
     {
         body["client_id"] = Setting("ClientId")!; body["client_secret"] = Setting("ClientSecret")!;
-        body["redirect_uri"] = Setting("RedirectUri")!; body["scope"] = Scope;
+        body["redirect_uri"] = Setting("RedirectUri")!; body["scope"] = scope;
         using var content = new FormUrlEncodedContent(body);
         using var response = await clients.CreateClient().PostAsync($"https://login.microsoftonline.com/{Authority}/oauth2/v2.0/token", content, ct);
         await EnsureProviderSuccessAsync(response, "token", ct);
@@ -364,6 +502,49 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         public string Operation { get; } = operation;
         public string Code { get; } = code;
     }
+
+    private static bool IsBlocking(GraphCalendarEvent item, DateTimeOffset startAt, DateTimeOffset endAt)
+    {
+        if (item.IsCancelled || string.Equals(item.ShowAs, "free", StringComparison.OrdinalIgnoreCase)) return false;
+        var start = ParseGraphEventTime(item.Start);
+        var end = ParseGraphEventTime(item.End);
+        return start.HasValue && end.HasValue && start.Value < endAt.ToUniversalTime() && startAt.ToUniversalTime() < end.Value;
+    }
+
+    private static void VerifyScheduledEvent(GraphCalendarEvent item, OutlookMeetingInviteRequest request)
+    {
+        var start = ParseGraphEventTime(item.Start);
+        var end = ParseGraphEventTime(item.End);
+        var actualAttendees = item.Attendees?.Select(attendee => attendee.EmailAddress?.Address?.Trim())
+            .Where(address => !string.IsNullOrWhiteSpace(address)).Select(address => address!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var expectedAttendees = request.Attendees.Select(attendee => attendee.EmailAddress.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(item.Id)
+            || start != request.StartAt.ToUniversalTime()
+            || end != request.EndAt.ToUniversalTime()
+            || !actualAttendees.SetEquals(expectedAttendees)
+            || item.IsOnlineMeeting != true
+            || !string.Equals(item.OnlineMeetingProvider, "teamsForBusiness", StringComparison.Ordinal)
+            || !Uri.TryCreate(item.OnlineMeeting?.JoinUrl, UriKind.Absolute, out var joinUrl)
+            || joinUrl.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new GraphCalendarConsistencyException("The created Outlook event did not verify its interval, invitees, or Teams join link.");
+        }
+    }
+
+    private static DateTimeOffset? ParseGraphEventTime(GraphDateTimeTimeZone? value) =>
+        DateTimeOffset.TryParse(value?.DateTime, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+            ? parsed.ToUniversalTime()
+            : null;
+
+    private sealed class DelegatedGraphTokenProvider(string accessToken) : IGraphAccessTokenProvider
+    {
+        public Task<string> GetAccessTokenAsync(CancellationToken cancellationToken = default) => Task.FromResult(accessToken);
+    }
+
     private sealed record BusyInterval(DateTimeOffset Start, DateTimeOffset End);
 }
 

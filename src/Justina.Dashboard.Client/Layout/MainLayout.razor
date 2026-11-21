@@ -58,7 +58,7 @@ else
                         </summary>
                         <div class="account-menu__panel">
                             <div class="account-menu__user"><strong>@(_session.User.Name ?? _session.User.Email)</strong><small>@_session.User.Email</small></div>
-                            <a href="/profile/calendar" @onclick="CloseAccountMenu">Minha agenda <small>Conectar Outlook e consultar horários</small></a>
+                            <a href="/profile/calendar" @onclick="CloseAccountMenu">Minha agenda <small>Conectar Outlook e criar convites</small></a>
                             <a href="/notifications/preferences" @onclick="CloseAccountMenu">Notificações <small>Escolher como receber avisos</small></a>
                             <button type="button" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">@(_isLoggingOut ? "Saindo…" : "Sair da conta")</button>
                         </div>

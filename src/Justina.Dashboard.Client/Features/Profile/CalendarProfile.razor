@@ -7,7 +7,7 @@
     <header class="calendar-heading">
         <p class="eyebrow">MINHA CONTA <span aria-hidden="true">/</span> AGENDA</p>
         <h1 id="calendar-title">@(_status?.Connected == true ? "Minha agenda" : "Conecte sua agenda")</h1>
-        <p>@(_status?.Connected == true ? "Consulte sua disponibilidade e acompanhe os horários da sua agenda Microsoft." : "Uma conexão Microsoft atende Outlook.com pessoal e Microsoft 365. Você escolhe a conta ao entrar.")</p>
+        <p>@(_status?.Connected == true ? "Consulte sua disponibilidade e receba no calendário as reuniões que você organizar." : "Uma conexão Microsoft atende Outlook.com pessoal e Microsoft 365. Você escolhe a conta ao entrar.")</p>
     </header>
     @if (_loading)
     {
@@ -27,12 +27,12 @@
             {
                 <section class="linked-account-bar" aria-label="Conta Microsoft vinculada">
                     <div class="linked-account-identity"><div class="microsoft-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div><div><strong>Microsoft</strong><p>@_status.Account</p></div></div>
-                    <span class="status-pill @(_slots is not null ? "status-pill--connected" : "")"><span aria-hidden="true">●</span> @(_reconnectRequired ? "Autorizar leitura" : _slots is not null ? "Sincronizada" : "Conta vinculada")</span>
+                    <span class="status-pill @(_slots is not null ? "status-pill--connected" : "")"><span aria-hidden="true">●</span> @(_reconnectRequired ? "Autorizar agenda" : _slots is not null ? "Sincronizada" : "Conta vinculada")</span>
                     <div class="linked-account-actions">
-                        <button type="button" class="button @(_reconnectRequired ? "button--primary" : "button--secondary")" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : _reconnectRequired ? "Autorizar leitura da agenda" : "Reconectar conta Microsoft")</button>
+                        <button type="button" class="button @(_reconnectRequired ? "button--primary" : "button--secondary")" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : _reconnectRequired ? "Autorizar agenda e convites" : "Reconectar conta Microsoft")</button>
                         <button type="button" class="button button--text" disabled="@_busy" @onclick="DisconnectAsync">Desvincular agenda</button>
                     </div>
-                    <p class="linked-account-note">@(_reconnectRequired ? "A Microsoft precisa de uma nova autorização para consultar sua agenda. Nenhum horário foi considerado livre." : "Somente consulta de disponibilidade. Seus compromissos não são alterados.")</p>
+                    <p class="linked-account-note">@(_reconnectRequired ? "A Microsoft precisa de uma nova autorização para consultar horários e criar reuniões no seu calendário." : "A Justina consulta horários ocupados e cria somente as reuniões que você agenda.")</p>
                 </section>
             }
             else
@@ -43,20 +43,20 @@
                         <div class="card-heading">
                             <div class="microsoft-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
                             <div class="provider-name"><p class="card-kicker">SUA AGENDA</p><h2 id="microsoft-title">Microsoft</h2><p>Outlook.com pessoal ou Microsoft 365</p></div>
-                            <span class="status-pill @(_slots is not null ? "status-pill--connected" : "")"><span aria-hidden="true">●</span> @(_reconnectRequired ? "Autorizar leitura" : _slots is not null ? "Sincronizada" : _status.Connected ? "Conta vinculada" : "Não conectada")</span>
+                            <span class="status-pill @(_slots is not null ? "status-pill--connected" : "")"><span aria-hidden="true">●</span> @(_reconnectRequired ? "Autorizar agenda" : _slots is not null ? "Sincronizada" : _status.Connected ? "Conta vinculada" : "Não conectada")</span>
                         </div>
                         @if (!_status.Configured)
                         {
                             <div class="setup-notice">
                                 <strong>Este conector ainda não está disponível</strong>
-                                <p>Quando estiver disponível, entre na sua conta Microsoft e autorize a leitura da agenda. A autorização é sua; o administrador do Dashboard não precisa aprovar cada usuário.</p>
+                                <p>Quando estiver disponível, entre na sua conta Microsoft e autorize a consulta de disponibilidade e a criação de reuniões na agenda. A autorização é sua; o administrador do Dashboard não precisa aprovar cada usuário.</p>
                                 <p class="button-help">Este ambiente ainda precisa do cadastro único do aplicativo Justina para abrir o login Microsoft. Esse cadastro habilita o conector, mas não dá acesso a nenhuma agenda.</p>
                             </div>
                         }
                         else
                         {
                             <p class="card-copy">Use o mesmo botão para Outlook.com pessoal ou Microsoft 365 de trabalho. A Microsoft abrirá o login e mostrará a permissão antes de conectar; você escolhe a conta nessa etapa.</p>
-                            <ol class="connection-steps"><li>Entre na conta que contém sua agenda.</li><li>Autorize a leitura e volte para a Justina.</li></ol>
+                            <ol class="connection-steps"><li>Entre na conta que contém sua agenda.</li><li>Autorize a consulta de horários e a criação de reuniões; depois volte para a Justina.</li></ol>
                             <button type="button" class="button button--primary" disabled="@_busy" @onclick="ConnectAsync">@(_busy ? "Abrindo Microsoft…" : "Conectar conta Microsoft") <span aria-hidden="true">↗</span></button>
                             <p class="button-help">Sua senha fica com a Microsoft. O Dashboard não precisa aprovar sua conexão; políticas da organização Microsoft 365 ainda podem exigir aprovação da TI.</p>
                         }
@@ -65,8 +65,8 @@
                 <aside class="privacy-card" aria-label="Como sua agenda é usada">
                     <p class="card-kicker">SUA PRIVACIDADE</p><h2>Você mantém o controle</h2>
                     <ul>
-                        <li><span aria-hidden="true">✓</span><div><strong>Acesso de leitura</strong><p>A Microsoft autoriza a leitura dos eventos. A Justina consulta apenas início, fim e estado de ocupação da sua agenda principal.</p></div></li>
-                        <li><span aria-hidden="true">✓</span><div><strong>Sem alterações</strong><p>Seus compromissos não são criados, editados ou excluídos por esta conexão.</p></div></li>
+                        <li><span aria-hidden="true">✓</span><div><strong>Disponibilidade e reuniões</strong><p>A Justina consulta somente início, fim e ocupação. Quando você organiza uma reunião, cria o evento do Teams na sua agenda e envia convites por e-mail aos participantes.</p></div></li>
+                        <li><span aria-hidden="true">✓</span><div><strong>Seus outros compromissos</strong><p>A conexão não altera compromissos que não foram criados pelo Justina.</p></div></li>
                         <li><span aria-hidden="true">✓</span><div><strong>Você pode desvincular</strong><p>Remova a conexão quando quiser nesta página.</p></div></li>
                     </ul>
                 </aside>
@@ -75,7 +75,7 @@
             @if (_status.Connected)
             {
                 <article class="availability-card" aria-labelledby="availability-title">
-                    <div class="availability-heading"><div><h2 id="availability-title">Seu calendário</h2><p>Escolha um dia para ver a disponibilidade. Consulta de leitura, sem alterar compromissos.</p></div><span class="timezone">Horário local<br />@TimeZoneInfo.Local.DisplayName</span></div>
+                    <div class="availability-heading"><div><h2 id="availability-title">Seu calendário</h2><p>Escolha um dia para ver a disponibilidade. A Justina não mostra detalhes dos seus eventos.</p></div><span class="timezone">Horário local<br />@TimeZoneInfo.Local.DisplayName</span></div>
                     <div class="calendar-workspace">
                         <section class="month-panel" aria-label="Calendário mensal">
                             <div class="month-navigation">
@@ -119,7 +119,7 @@
                         </section>
                     </div>
                 </article>
-                <details class="calendar-privacy"><summary>Como a Justina usa sua agenda</summary><p>A conexão autoriza leitura de eventos na Microsoft. A Justina solicita somente início, fim e estado de ocupação da agenda principal; não solicita títulos, descrições ou participantes. Você pode desvincular a conta a qualquer momento.</p></details>
+                <details class="calendar-privacy"><summary>Como a Justina usa sua agenda</summary><p>A conexão permite consultar início, fim e ocupação e criar as reuniões que você organiza. A Justina não solicita títulos, descrições ou participantes dos seus outros eventos. Você pode desvincular a conta a qualquer momento.</p></details>
             }
         }
     }

@@ -78,21 +78,22 @@ internal class JustinaWebApplicationFactory : WebApplicationFactory<Program>
             storageBucketName!);
     }
 
-    public HttpClient CreateInternalClient() => CreateAudienceClient(PublicAudience.Internal);
+    public HttpClient CreateInternalClient(WebApplicationFactory<Program>? host = null) =>
+        CreateAudienceClient(PublicAudience.Internal, host);
 
-    public HttpClient CreateAudienceClient(PublicAudience audience)
+    public HttpClient CreateAudienceClient(PublicAudience audience, WebApplicationFactory<Program>? host = null)
     {
-        var host = audience == PublicAudience.Internal ? "dashboard.justina.test" : "partner.justina.test";
-        var client = CreateClient(new WebApplicationFactoryClientOptions
+        var hostName = audience == PublicAudience.Internal ? "dashboard.justina.test" : "partner.justina.test";
+        var client = (host ?? this).CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
-            BaseAddress = new Uri($"https://{host}")
+            BaseAddress = new Uri($"https://{hostName}")
         });
         client.DefaultRequestHeaders.Add(ClientVersionFilter.HeaderName, "1.0.0");
         client.DefaultRequestHeaders.Add("X-Forwarded-For", "127.0.0.1");
         client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
-        client.DefaultRequestHeaders.Add("X-Forwarded-Host", host);
-        client.DefaultRequestHeaders.Add("Origin", $"https://{host}");
+        client.DefaultRequestHeaders.Add("X-Forwarded-Host", hostName);
+        client.DefaultRequestHeaders.Add("Origin", $"https://{hostName}");
         return client;
     }
 

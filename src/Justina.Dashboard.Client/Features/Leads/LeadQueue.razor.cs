@@ -184,13 +184,6 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
             return;
         }
 
-        if (!IsMeetingUrlValid(input.MeetingUrl))
-        {
-            _actionMessage = "O link da reunião deve começar com https://. Deixe o campo vazio se ainda não tiver o link.";
-            _actionIsError = true;
-            return;
-        }
-
         if (!_meetingRequestsByAttendanceId.TryGetValue(item.Id, out var meetingRequest)
             || meetingRequest.Suggestions.FirstOrDefault(option => option.Id == selectedOptionId) is not { } selectedOption)
         {
@@ -212,9 +205,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         try
         {
             var result = await _api.ScheduleMeetingRequestAsync(item.Id,
-                new MeetingRequestScheduleRequest(selectedOptionId,
-                    string.IsNullOrWhiteSpace(input.MeetingUrl) ? null : input.MeetingUrl.Trim(), item.Version,
-                    input.ConfirmedExternally),
+                new MeetingRequestScheduleRequest(selectedOptionId, item.Version),
                 CancellationToken.None);
             if (!result.IsSuccess)
             {
@@ -223,7 +214,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
                 return;
             }
 
-            _actionMessage = $"Uma opção enviada pelo parceiro foi confirmada para {item.LeadName}.";
+            _actionMessage = $"Reunião agendada para {item.LeadName}. Os convites foram enviados aos participantes.";
             _scheduleAttendanceId = null;
             await LoadQueueAsync(_queue?.Page ?? 1);
         }
@@ -251,7 +242,6 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         input.ParticipantUserId = Guid.TryParse(args.Value?.ToString(), out var participantUserId)
             ? participantUserId
             : null;
-        input.ConfirmedExternally = false;
         _availabilityByAttendance.Remove(item.Id);
         _actionMessage = null;
         if (input.ParticipantUserId is Guid selectedParticipant
@@ -294,7 +284,6 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
             }
 
             _availabilityByAttendance[request.AttendanceId] = result.Value;
-            GetScheduleInput(request.AttendanceId).ConfirmedExternally = false;
             _actionIsError = false;
             _actionMessage = "Opções comparadas com a agenda do participante. O Justina não recebeu detalhes dos eventos.";
         }
@@ -327,7 +316,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         {
             "available" => "Livre",
             "busy" => "Ocupado",
-            _ => "Confirmação manual"
+            _ => "Conecte o Outlook do comercial"
         };
     }
 
@@ -363,7 +352,6 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
     private bool CanSchedule(AttendanceQueueItem item, MeetingScheduleInput input)
     {
         if (_moving || input.SelectedOptionId is not Guid optionId
-            || !IsMeetingUrlValid(input.MeetingUrl)
             || !TryGetCurrentAvailability(item.Id, out var availability)) return false;
         if (!_meetingRequestsByAttendanceId.TryGetValue(item.Id, out var request)
             || request.MeetingParticipantUserId is not Guid assignedParticipantId
@@ -373,23 +361,8 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
             || request.Suggestions.FirstOrDefault(option => option.Id == optionId) is not { } selectedOption
             || selectedOption.ProposedAt <= DateTimeOffset.UtcNow) return false;
         var status = availability.Options.FirstOrDefault(option => option.Id == optionId)?.Status;
-        return availability.CalendarConnected
-            ? status == "available"
-            : status == "unverified" && input.ConfirmedExternally;
+        return availability.CalendarConnected && status == "available";
     }
-
-    private static bool IsMeetingUrlValid(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return true;
-        return value.Length <= 2048
-            && Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri)
-            && uri.Scheme == Uri.UriSchemeHttps;
-    }
-
-    private static string MeetingUrlHint(string value) =>
-        string.IsNullOrWhiteSpace(value) || IsMeetingUrlValid(value)
-            ? ""
-            : "Informe um link HTTPS (https://) com até 2048 caracteres, ou deixe vazio.";
 
     private bool ParticipantHasCalendar(Guid attendanceId, Guid? participantUserId)
     {
@@ -399,9 +372,6 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         return participantUserId is Guid id
             && _meetingParticipants.FirstOrDefault(item => item.ParticipantUserId == id)?.CalendarConnected == true;
     }
-
-    private void SetExternalConfirmation(Guid attendanceId, ChangeEventArgs args) =>
-        GetScheduleInput(attendanceId).ConfirmedExternally = args.Value is bool confirmed && confirmed;
 
     private static string FormatSuggestion(MeetingRequestOptionSummary suggestion)
     {
@@ -423,15 +393,10 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
 
     private void SetSelectedOption(Guid attendanceId, Guid optionId) => GetScheduleInput(attendanceId).SelectedOptionId = optionId;
 
-    private void SetMeetingUrl(Guid attendanceId, ChangeEventArgs args) =>
-        GetScheduleInput(attendanceId).MeetingUrl = args.Value?.ToString() ?? string.Empty;
-
     private sealed class MeetingScheduleInput
     {
         public Guid? ParticipantUserId { get; set; }
         public Guid? SelectedOptionId { get; set; }
-        public string MeetingUrl { get; set; } = string.Empty;
-        public bool ConfirmedExternally { get; set; }
     }
 
     private async Task LoadQueueAsync(int page)

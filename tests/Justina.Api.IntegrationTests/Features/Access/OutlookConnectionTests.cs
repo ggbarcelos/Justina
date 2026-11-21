@@ -91,9 +91,8 @@ public sealed class OutlookConnectionTests
             Assert.Equal("/common/oauth2/v2.0/authorize", authorizationUri.AbsolutePath);
             var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(authorizationUri.Query);
             Assert.Equal("select_account", query["prompt"]);
-            Assert.Contains("Calendars.Read", query["scope"].ToString());
+            Assert.Contains("Calendars.ReadWrite", query["scope"].ToString());
             Assert.DoesNotContain("Calendars.ReadBasic", query["scope"].ToString());
-            Assert.DoesNotContain("ReadWrite", query["scope"].ToString());
 
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
@@ -208,6 +207,132 @@ public sealed class OutlookConnectionTests
             Assert.Equal(1, intervals.GetArrayLength());
             Assert.Equal(new DateTimeOffset(2026, 11, 5, 10, 0, 0, TimeSpan.Zero), intervals[0].GetProperty("Start").GetDateTimeOffset());
             Assert.Equal("rotated", protector.Unprotect((await db.Set<OutlookConnection>().SingleAsync(x => x.UserId == userId, ct)).ProtectedRefreshToken!));
+        }
+        finally { await factory.DeleteUserAsync(user.Id, ct); }
+    }
+
+    [Fact]
+    public async Task CreateTeamsMeetingAsync_adds_all_participants_to_the_internal_users_calendar()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase, "An isolated PostgreSQL test database is required.");
+        await factory.MigrateAsync(ct);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        try
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var userId = (await db.Users.SingleAsync(item => item.Id == user.Id, ct)).AdminUserId;
+            var protection = new EphemeralDataProtectionProvider();
+            var protector = protection.CreateProtector("Justina.OutlookConnection.v1");
+            db.Add(new OutlookConnection
+            {
+                UserId = userId,
+                Account = user.Email,
+                ProtectedRefreshToken = protector.Protect("test-refresh")
+            });
+            await db.SaveChangesAsync(ct);
+
+            var attendanceId = Guid.NewGuid();
+            var startAt = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+            var endAt = startAt.AddHours(1);
+            var invite = new OutlookMeetingInviteRequest(attendanceId, "Reunião Justina — Cliente",
+                startAt, endAt, "UTC", [
+                    new OutlookMeetingAttendee("partner@example.test", "Partner"),
+                    new OutlookMeetingAttendee("client@example.test", "Client"),
+                    new OutlookMeetingAttendee(user.Email!, "Commercial")
+                ]);
+            string? createBody = null;
+            var calendarReads = 0;
+            using var client = new HttpClient(new CalendarProviderStub(async request =>
+            {
+                if (request.RequestUri!.Host == "login.microsoftonline.com")
+                {
+                    var form = await request.Content!.ReadAsStringAsync(ct);
+                    Assert.Contains("Calendars.ReadWrite", form);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("""
+                        {"access_token":"test-access","refresh_token":"rotated","scope":"offline_access User.Read Calendars.ReadWrite"}
+                        """, System.Text.Encoding.UTF8, "application/json")
+                    };
+                }
+
+                Assert.StartsWith("/v1.0/me/", request.RequestUri.AbsolutePath);
+                if (request.Method == HttpMethod.Get && request.RequestUri.AbsolutePath == "/v1.0/me/events")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{\"value\":[]}", System.Text.Encoding.UTF8, "application/json")
+                    };
+                }
+                if (request.Method == HttpMethod.Get && request.RequestUri.AbsolutePath == "/v1.0/me/calendarView")
+                {
+                    calendarReads++;
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{\"value\":[]}", System.Text.Encoding.UTF8, "application/json")
+                    };
+                }
+                if (request.Method == HttpMethod.Post && request.RequestUri.AbsolutePath == "/v1.0/me/events")
+                {
+                    createBody = await request.Content!.ReadAsStringAsync(ct);
+                    return new HttpResponseMessage(HttpStatusCode.Created)
+                    {
+                        Content = new StringContent("{\"id\":\"created-id\"}", System.Text.Encoding.UTF8, "application/json")
+                    };
+                }
+                if (request.Method == HttpMethod.Get && request.RequestUri.AbsolutePath == "/v1.0/me/events/created-id")
+                {
+                    var graphAttendees = invite.Attendees.Select(attendee => new
+                    {
+                        type = "required",
+                        emailAddress = new { address = attendee.EmailAddress, name = attendee.Name }
+                    });
+                    var responseBody = JsonSerializer.Serialize(new
+                    {
+                        id = "created-id",
+                        subject = invite.Subject,
+                        start = new { dateTime = startAt.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'"), timeZone = "UTC" },
+                        end = new { dateTime = endAt.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'"), timeZone = "UTC" },
+                        showAs = "busy",
+                        isCancelled = false,
+                        isOnlineMeeting = true,
+                        onlineMeetingProvider = "teamsForBusiness",
+                        onlineMeeting = new { joinUrl = "https://teams.microsoft.com/l/meetup-join/created" },
+                        attendees = graphAttendees
+                    });
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(responseBody, System.Text.Encoding.UTF8, "application/json")
+                    };
+                }
+
+                throw new InvalidOperationException($"Unexpected Graph request {request.Method} {request.RequestUri}.");
+            }));
+
+            var handler = new OutlookConnectionHandler(db, CalendarConfiguration(), protection,
+                new CalendarClientFactory(client), TimeProvider.System);
+            var scheduled = await handler.CreateTeamsMeetingAsync(userId, invite, ct);
+
+            Assert.Equal("created-id", scheduled.EventId);
+            Assert.Equal("https://teams.microsoft.com/l/meetup-join/created", scheduled.JoinUrl);
+            Assert.Equal(1, calendarReads);
+            Assert.NotNull(createBody);
+            using var createdEvent = JsonDocument.Parse(createBody);
+            var eventJson = createdEvent.RootElement;
+            Assert.True(eventJson.GetProperty("isOnlineMeeting").GetBoolean());
+            Assert.Equal("teamsForBusiness", eventJson.GetProperty("onlineMeetingProvider").GetString());
+            Assert.Equal(attendanceId.ToString("N"), eventJson.GetProperty("transactionId").GetString());
+            var invitedEmails = eventJson.GetProperty("attendees").EnumerateArray()
+                .Select(item => item.GetProperty("emailAddress").GetProperty("address").GetString())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(3, invitedEmails.Count);
+            Assert.Contains("partner@example.test", invitedEmails);
+            Assert.Contains("client@example.test", invitedEmails);
+            Assert.Contains(user.Email!, invitedEmails);
+            Assert.Equal("rotated", protector.Unprotect((await db.Set<OutlookConnection>().SingleAsync(item => item.UserId == userId, ct)).ProtectedRefreshToken!));
         }
         finally { await factory.DeleteUserAsync(user.Id, ct); }
     }

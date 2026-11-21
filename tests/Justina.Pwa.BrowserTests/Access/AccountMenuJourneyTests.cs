@@ -26,8 +26,8 @@ public sealed class AccountMenuJourneyTests
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
         var account = page.GetByLabel("Abrir menu da conta");
         await account.ClickAsync();
-        await page.GetByRole(AriaRole.Link, new() { Name = "Minha agenda Conectar Outlook e consultar horários" }).WaitForAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Minha agenda Conectar Outlook e criar convites" }).WaitForAsync();
         await page.Keyboard.PressAsync("Escape");
-        Assert.False(await page.GetByRole(AriaRole.Link, new() { Name = "Minha agenda Conectar Outlook e consultar horários" }).IsVisibleAsync());
+        Assert.False(await page.GetByRole(AriaRole.Link, new() { Name = "Minha agenda Conectar Outlook e criar convites" }).IsVisibleAsync());
     }
 }

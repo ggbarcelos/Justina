@@ -247,9 +247,6 @@ internal sealed record LeadApiResponse<T>(HttpStatusCode StatusCode, T? Value, I
 
             if (StatusCode == HttpStatusCode.BadRequest && ValidationErrors.Count > 0)
             {
-                if (ValidationErrors.Any(error => error.Contains("HTTPS", StringComparison.OrdinalIgnoreCase)))
-                    return "O link da reunião deve começar com https://. Deixe o campo vazio se ainda não tiver o link.";
-
                 if (ValidationErrors.Any(error => error.Contains("selectedOptionId", StringComparison.OrdinalIgnoreCase)))
                     return "Essa opção não está mais disponível. Atualize o pedido e escolha outro horário.";
 
@@ -260,9 +257,11 @@ internal sealed record LeadApiResponse<T>(HttpStatusCode StatusCode, T? Value, I
             {
                 "meeting_participant_required" => "Escolha o comercial que participará desta reunião.",
                 "meeting_participant_ineligible" => "O participante não é mais um comercial ativo. Escolha outro participante.",
-                "external_confirmation_required" => "Confirme que o horário foi combinado externamente antes de registrar a reunião.",
+                "meeting_calendar_required" => "Conecte o Outlook do comercial selecionado para criar a reunião na agenda dele.",
+                "outlook_consent_required" => "Reconecte o Outlook do comercial e autorize a criação de eventos para enviar os convites.",
+                "meeting_invitee_email_required" => "O parceiro, cliente e participante interno precisam ter um e-mail válido cadastrado.",
                 "meeting_option_unavailable" => "Esse horário está ocupado na agenda do participante. Escolha outra opção ou peça novos horários.",
-                "outlook_calendar_unavailable" => "Não foi possível conferir a agenda do participante. A reunião não foi registrada; tente novamente.",
+                "outlook_calendar_unavailable" => "Não foi possível confirmar o evento no Outlook. Atualize os dados antes de tentar novamente.",
                 _ => StatusCode switch
                 {
                     HttpStatusCode.Unauthorized => "Sua sessão interna expirou. Entre novamente para continuar.",
@@ -293,7 +292,7 @@ internal sealed record MeetingRequestAvailabilityOptionSummary(Guid Id, int Posi
 internal sealed record MeetingRequestAvailabilitySummary(Guid AttendanceId, Guid ParticipantUserId, bool CalendarConnected, IReadOnlyList<MeetingRequestAvailabilityOptionSummary> Options);
 internal sealed record MeetingRequestForwardRequest(Guid ParticipantUserId, long ExpectedVersion);
 internal sealed record MeetingRequestVersionRequest(long ExpectedVersion);
-internal sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, string? MeetingUrl, long ExpectedVersion, bool ConfirmedExternally);
+internal sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, long ExpectedVersion);
 internal sealed record LeadEditResponse(Guid AttendanceId, long Version);
 internal sealed record PagedLeadResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 internal sealed record LeadPartnerOption(Guid Id, string Kind, string Name, string State);

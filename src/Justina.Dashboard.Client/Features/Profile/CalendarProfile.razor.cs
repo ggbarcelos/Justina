@@ -96,7 +96,7 @@ public partial class CalendarProfile : IAsyncDisposable
                 var problem = await response.Content.ReadFromJsonAsync<CalendarProblem>(cancellation.Token);
                 _reconnectRequired = problem?.ReconnectRequired == true;
                 _error = _reconnectRequired
-                    ? "A Microsoft precisa de uma nova autorização de leitura. Clique em Autorizar leitura da agenda para continuar. Nenhum horário foi considerado livre."
+                    ? "A Microsoft precisa de uma nova autorização da agenda. Clique em Autorizar agenda e convites para continuar. Nenhum horário foi considerado livre."
                     : "Não foi possível consultar a agenda. Nenhum horário foi considerado livre. Tente novamente.";
                 return;
             }

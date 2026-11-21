@@ -191,20 +191,13 @@
                                                 </fieldset>
                                                 @if (input.ParticipantUserId is not null && !ParticipantHasCalendar(item.Id, input.ParticipantUserId))
                                                 {
-                                                    <label class="lead-crm-card__manual-confirmation">
-                                                        <input type="checkbox" checked="@input.ConfirmedExternally" @onchange="args => SetExternalConfirmation(item.Id, args)" disabled="@_moving" />
-                                                        <span>Confirmei este horário com o participante e o cliente por fora do Justina.</span>
-                                                    </label>
+                                                    <p class="lead-crm-card__schedule-note" role="status">Conecte o Outlook do comercial selecionado para conferir o horário e criar a reunião na agenda dele.</p>
                                                 }
-                                                <label>
-                                                    Link da reunião <span>(opcional · HTTPS)</span>
-                                                    <input type="url" value="@input.MeetingUrl" @oninput="args => SetMeetingUrl(item.Id, args)" placeholder="https://…" disabled="@_moving" />
-                                                    @if (!string.IsNullOrEmpty(MeetingUrlHint(input.MeetingUrl)))
-                                                    {
-                                                        <small class="lead-crm-card__field-error" role="alert">@MeetingUrlHint(input.MeetingUrl)</small>
-                                                    }
-                                                </label>
-                                                <button class="lead-crm-card__action" type="submit" disabled="@(!CanSchedule(item, input))">@(_moving ? "Salvando…" : "Confirmar horário")</button>
+                                                else if (HasCurrentAvailability(item.Id))
+                                                {
+                                                    <p class="lead-crm-card__schedule-note" role="status">Ao confirmar, o Justina cria a reunião no Outlook do comercial e envia o convite ao parceiro, cliente e participante interno.</p>
+                                                }
+                                                <button class="lead-crm-card__action" type="submit" disabled="@(!CanSchedule(item, input))">@(_moving ? "Criando reunião…" : "Criar reunião e enviar convites")</button>
                                                 <button class="lead-text-button" type="button" @onclick="CloseScheduleForm" disabled="@_moving">Cancelar</button>
                                             </form>
                                         }
