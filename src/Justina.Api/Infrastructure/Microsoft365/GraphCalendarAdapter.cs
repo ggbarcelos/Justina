@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -56,6 +57,24 @@ public interface IGraphCalendarAdapter
         string timeZone,
         IReadOnlyCollection<GraphCalendarAttendeeDraft>? attendees = null,
         CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A rejected Microsoft Graph request with only the provider's normalized diagnostic
+/// fields. The response body is deliberately excluded because it can contain user data.
+/// </summary>
+public sealed class GraphCalendarApiException(
+    string operation,
+    HttpStatusCode statusCode,
+    string? graphErrorCode)
+    : HttpRequestException(
+        $"Microsoft Graph {operation} failed with HTTP {(int)statusCode}"
+        + (graphErrorCode is null ? "." : $" ({graphErrorCode})."),
+        null,
+        statusCode)
+{
+    public string Operation { get; } = operation;
+    public string? GraphErrorCode { get; } = graphErrorCode;
 }
 
 /// <summary>
@@ -473,11 +492,7 @@ public sealed class GraphCalendarAdapter : IGraphCalendarAdapter
         if (!response.IsSuccessStatusCode)
         {
             var graphCode = await TryReadGraphErrorCodeAsync(response, cancellationToken).ConfigureAwait(false);
-            var detail = graphCode is null ? string.Empty : $" ({graphCode})";
-            throw new HttpRequestException(
-                $"Microsoft Graph {operation} failed with HTTP {(int)response.StatusCode}{detail}.",
-                null,
-                response.StatusCode);
+            throw new GraphCalendarApiException(operation, response.StatusCode, graphCode);
         }
     }
 
@@ -493,7 +508,11 @@ public sealed class GraphCalendarAdapter : IGraphCalendarAdapter
                 && error.TryGetProperty("code", out var code)
                 && code.ValueKind == JsonValueKind.String)
             {
-                return code.GetString();
+                var value = code.GetString();
+                return value is { Length: > 0 and <= 100 }
+                    && value.All(character => char.IsAsciiLetterOrDigit(character) || character == '_')
+                    ? value
+                    : null;
             }
         }
         catch (JsonException)

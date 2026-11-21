@@ -147,7 +147,7 @@
                                                 </select>
                                                 <small>A escolha vale só para esta reunião e não altera o responsável do lead.</small>
                                             </label>
-                                            <button class="lead-text-button" type="button" @onclick="() => CheckAvailabilityAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Conferir opções na agenda</button>
+                                            <button class="lead-text-button" type="button" @onclick="() => CheckAvailabilityAsync(item)" disabled="@(_moving || IsAvailabilityLoading(item.Id) || participantInput.ParticipantUserId is null)">@(IsAvailabilityLoading(item.Id) ? "Conferindo agenda…" : "Conferir opções na agenda")</button>
                                             @if (item.MeetingRequestStatus == "requested")
                                             {
                                                 <button class="lead-crm-card__action" type="button" @onclick="() => ForwardAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Encaminhar solicitação</button>
@@ -179,7 +179,7 @@
                                                                        aria-label="Opção @suggestion.Position · @FormatSuggestion(suggestion)"
                                                                        checked="@(input.SelectedOptionId == suggestion.Id)"
                                                                        disabled="@IsOptionUnavailable(item.Id, suggestion.Id)"
-                                                                       @onchange="() => SetSelectedOption(item.Id, suggestion.Id)" />
+                                                                       @onchange="() => SelectOptionAsync(item, suggestion.Id)" />
                                                                 <span>
                                                                     <strong>Opção @suggestion.Position</strong>
                                                                     <span class="lead-crm-card__option-time">@FormatSuggestionCompact(suggestion)</span>

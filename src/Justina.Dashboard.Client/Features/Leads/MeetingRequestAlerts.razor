@@ -106,7 +106,7 @@
                                         </select>
                                         <small>A escolha vale só para esta reunião e não altera o responsável do lead.</small>
                                     </label>
-                                    <button class="lead-button lead-button--secondary" type="button" @onclick="() => CheckAvailabilityAsync(item)" disabled="@(_busy || input.ParticipantUserId is null)">Conferir opções na agenda</button>
+                                    <button class="lead-button lead-button--secondary" type="button" @onclick="() => CheckAvailabilityAsync(item)" disabled="@(_busy || IsAvailabilityLoading(item.AttendanceId) || input.ParticipantUserId is null)">@(IsAvailabilityLoading(item.AttendanceId) ? "Conferindo agenda…" : "Conferir opções na agenda")</button>
 
                                     @if (item.MeetingRequestStatus == "requested")
                                     {
@@ -136,7 +136,7 @@
                                                                aria-label="Opção @suggestion.Position · @FormatSuggestion(suggestion)"
                                                                checked="@(input.SelectedOptionId == suggestion.Id)"
                                                                disabled="@IsOptionUnavailable(item, suggestion.Id)"
-                                                               @onchange="() => SetSelectedOption(item.AttendanceId, suggestion.Id)" />
+                                                               @onchange="() => SelectOptionAsync(item, suggestion.Id)" />
                                                         <span>
                                                             <strong>Opção @suggestion.Position</strong>
                                                             <span class="meeting-alert__option-time">@FormatSuggestionCompact(suggestion)</span>

@@ -36,6 +36,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
     private IReadOnlyDictionary<Guid, MeetingRequestSummary> _meetingRequestsByAttendanceId = new Dictionary<Guid, MeetingRequestSummary>();
     private readonly Dictionary<Guid, MeetingRequestAvailabilitySummary> _availabilityByAttendance = [];
     private readonly Dictionary<Guid, long> _availabilityRequestVersions = [];
+    private readonly HashSet<Guid> _availabilityLoading = [];
     private long _availabilityRequestVersion;
     private HubConnection? _hubConnection;
     private readonly CancellationTokenSource _hubLifetime = new();
@@ -242,7 +243,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         input.ParticipantUserId = Guid.TryParse(args.Value?.ToString(), out var participantUserId)
             ? participantUserId
             : null;
-        _availabilityByAttendance.Remove(item.Id);
+        InvalidateAvailability(item.Id);
         _actionMessage = null;
         if (input.ParticipantUserId is Guid selectedParticipant
             && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var request))
@@ -270,6 +271,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         var requestVersion = ++_availabilityRequestVersion;
         _availabilityRequestVersions[request.AttendanceId] = requestVersion;
         _availabilityByAttendance.Remove(request.AttendanceId);
+        _availabilityLoading.Add(request.AttendanceId);
         _actionMessage = null;
         try
         {
@@ -295,7 +297,22 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
             _actionMessage = "Não foi possível consultar a agenda. Nenhum horário foi considerado livre.";
             _actionIsError = true;
         }
+        finally
+        {
+            if (IsCurrentAvailabilityRequest(request.AttendanceId, requestVersion))
+                _availabilityLoading.Remove(request.AttendanceId);
+        }
     }
+
+    private void InvalidateAvailability(Guid attendanceId)
+    {
+        var requestVersion = ++_availabilityRequestVersion;
+        _availabilityRequestVersions[attendanceId] = requestVersion;
+        _availabilityByAttendance.Remove(attendanceId);
+        _availabilityLoading.Remove(attendanceId);
+    }
+
+    private bool IsAvailabilityLoading(Guid attendanceId) => _availabilityLoading.Contains(attendanceId);
 
     private bool IsCurrentAvailabilityRequest(Guid attendanceId, long requestVersion) =>
         _availabilityRequestVersions.TryGetValue(attendanceId, out var currentVersion)
@@ -309,6 +326,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
     private string AvailabilityLabel(Guid attendanceId, Guid optionId)
     {
         if (IsOptionPast(attendanceId, optionId)) return "Horário expirado";
+        if (IsAvailabilityLoading(attendanceId)) return "Conferindo agenda…";
         if (!TryGetCurrentAvailability(attendanceId, out var availability)) return "Agenda ainda não conferida";
         var option = availability.Options.FirstOrDefault(item => item.Id == optionId);
         if (option is null) return "Agenda ainda não conferida";
@@ -391,7 +409,18 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         return zones.Length == 1 ? $"Fuso horário: {zones[0]}" : "O fuso horário completo aparece ao focar cada opção.";
     }
 
-    private void SetSelectedOption(Guid attendanceId, Guid optionId) => GetScheduleInput(attendanceId).SelectedOptionId = optionId;
+    private async Task SelectOptionAsync(AttendanceQueueItem item, Guid optionId)
+    {
+        var input = GetScheduleInput(item.Id);
+        input.SelectedOptionId = optionId;
+        if (input.ParticipantUserId is Guid participantUserId
+            && !IsAvailabilityLoading(item.Id)
+            && !TryGetCurrentAvailability(item.Id, out _)
+            && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var request))
+        {
+            await RefreshAvailabilityAsync(request, participantUserId);
+        }
+    }
 
     private sealed class MeetingScheduleInput
     {
@@ -404,6 +433,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         _availabilityRequestVersion++;
         _availabilityRequestVersions.Clear();
         _availabilityByAttendance.Clear();
+        _availabilityLoading.Clear();
         _isLoading = true;
         _loadError = null;
         try
