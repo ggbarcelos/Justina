@@ -109,7 +109,7 @@ public sealed class GraphCalendarAdapterTests
     }
 
     [Fact]
-    public async Task FindEventsByMarkerAsync_follows_all_pages_and_filters_exact_marker()
+    public async Task FindEventsByMarkerAsync_filters_by_exact_marker_and_follows_all_pages()
     {
         var page = 0;
         var handler = new RecordingHandler((request, _) =>
@@ -117,15 +117,20 @@ public sealed class GraphCalendarAdapterTests
             page++;
             if (page == 1)
             {
-                Assert.Contains("singleValueExtendedProperties", Uri.UnescapeDataString(request.Uri.Query), StringComparison.Ordinal);
+                var query = Uri.UnescapeDataString(request.Uri.Query);
+                Assert.Contains(
+                    $"$filter=singleValueExtendedProperties/Any(ep: ep/id eq '{GraphCalendarAdapter.MarkerPropertyId}' and ep/value eq 'marker-1')",
+                    query,
+                    StringComparison.Ordinal);
+                Assert.DoesNotContain("$expand=", query, StringComparison.Ordinal);
             }
             return page switch
             {
                 1 => Json(HttpStatusCode.OK, """
-                    {"value":[{"id":"match-one","singleValueExtendedProperties":[{"id":"String {A812E06B-2FD2-44BB-98AA-632604A4BDF1} Name JustinaOperationMarker","value":"marker-1"}]}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users/organizer%40example.com/events?$skiptoken=page-two"}
+                    {"value":[{"id":"match-one"}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users/organizer%40example.com/events?$skiptoken=page-two"}
                     """),
                 2 => Json(HttpStatusCode.OK, """
-                    {"value":[{"id":"match-two","singleValueExtendedProperties":[{"id":"String {A812E06B-2FD2-44BB-98AA-632604A4BDF1} Name JustinaOperationMarker","value":"marker-1"}]},{"id":"other","singleValueExtendedProperties":[{"id":"String {A812E06B-2FD2-44BB-98AA-632604A4BDF1} Name JustinaOperationMarker","value":"marker-2"}]}]}
+                    {"value":[{"id":"match-two"}]}
                     """),
                 _ => throw new InvalidOperationException("Unexpected Graph request.")
             };

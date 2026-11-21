@@ -281,10 +281,8 @@ public sealed class GraphCalendarAdapter : IGraphCalendarAdapter
         var escapedPropertyId = EscapeODataLiteral(MarkerPropertyId);
         var escapedMarker = EscapeODataLiteral(marker);
         var filter = $"singleValueExtendedProperties/Any(ep: ep/id eq '{escapedPropertyId}' and ep/value eq '{escapedMarker}')";
-        var expand = $"singleValueExtendedProperties($filter=id eq '{escapedPropertyId}')";
         var query = Query(
             ("$filter", filter),
-            ("$expand", expand),
             ("$select", EventSelect),
             ("$top", "100"));
         var nextUri = BuildUserUri(mailbox, $"events?{query}");
@@ -305,7 +303,9 @@ public sealed class GraphCalendarAdapter : IGraphCalendarAdapter
                 throw new JsonException("Microsoft Graph marker page did not contain a value collection.");
             }
 
-            events.AddRange(page.Value.Where(item => item.GetMarker() == marker));
+            // The exact extended-property filter is applied by Graph. Filtered collection
+            // responses omit that property, so expanding it in the same request is unnecessary.
+            events.AddRange(page.Value);
             nextUri = GetNextLink(page.NextLink);
         }
 
