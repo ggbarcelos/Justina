@@ -73,7 +73,10 @@ if [[ "$mode" != rollback ]]; then
     "${compose[@]}" run --rm --no-deps --pull never -T migrate </dev/null
 fi
 
-"${compose[@]}" up -d --pull never --force-recreate --wait --wait-timeout 90 "${running_services[@]}"
+# Register the application containers in Docker DNS before starting nginx.
+# Otherwise nginx may cache an initial DNS failure while they are recreated.
+"${compose[@]}" up -d --pull never --force-recreate --wait --wait-timeout 90 api worker dashboard partner
+"${compose[@]}" up -d --no-deps --pull never --force-recreate --wait --wait-timeout 90 proxy
 
 probe_origin() {
     local host=$1 port=$2
@@ -87,7 +90,7 @@ ports=(8443 9444)
 portal_index=0
 while IFS= read -r host; do
     ready=false
-    for attempt in {1..15}; do
+    for attempt in {1..45}; do
         if probe_origin "$host" "${ports[$portal_index]}"; then
             ready=true
             break
