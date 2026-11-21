@@ -187,14 +187,29 @@ public sealed class NotificationEndpointsTests
             Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
             var initialPreferences = await initial.Content.ReadFromJsonAsync<NotificationPreferenceResponse[]>(cancellationToken) ?? [];
             Assert.Equal(
-                new[] { "lead.registered", "meeting.forwarded", "meeting.requested", "meeting.scheduled" },
+                new[] { "lead.registered", "meeting.forwarded", "meeting.participant.assigned", "meeting.requested", "meeting.scheduled" },
                 initialPreferences.Select(item => item.EventType));
-            Assert.All(initialPreferences, item =>
+            Assert.All(initialPreferences.Where(item => !item.IsRequired), item =>
             {
                 Assert.Equal("push", item.Channel);
                 Assert.False(item.IsEnabled);
                 Assert.Null(item.Version);
             });
+            var mandatoryMeetingPush = Assert.Single(initialPreferences, item => item.EventType == "meeting.forwarded");
+            Assert.True(mandatoryMeetingPush.IsEnabled);
+            Assert.True(mandatoryMeetingPush.IsRequired);
+            Assert.True(Assert.Single(initialPreferences, item => item.EventType == "meeting.participant.assigned").IsRequired);
+
+            using (var mandatoryPreferenceUpdate = new HttpRequestMessage(HttpMethod.Put,
+                "/api/v1/notifications/preferences/meeting.forwarded/push")
+            {
+                Content = JsonContent.Create(new UpdateNotificationPreferenceRequest(false, null))
+            })
+            {
+                mandatoryPreferenceUpdate.Headers.Add("X-CSRF-Token", preferenceToken(await client.GetFromJsonAsync<CsrfTokenResponse>("/api/v1/auth/csrf", cancellationToken)));
+                using var rejected = await client.SendAsync(mandatoryPreferenceUpdate, cancellationToken);
+                Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+            }
 
             var concurrentCsrf = preferenceToken(await client.GetFromJsonAsync<CsrfTokenResponse>("/api/v1/auth/csrf", cancellationToken));
             var concurrentRequests = Enumerable.Range(0, 2).Select(_ =>

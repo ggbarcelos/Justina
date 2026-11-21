@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Channels;
-using Justina.Api.Features.CalendarConnections;
+using Justina.Api.Features.Leads;
 using Justina.Api.IntegrationTests.Infrastructure;
 using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.IntegrationTests.Features.Access;
@@ -23,8 +23,8 @@ public sealed class LeadCrmSignalRTests
     public async Task Authenticated_internal_hub_receives_generic_refresh_after_lead_creation()
     {
         var ct = TestContext.Current.CancellationToken;
-        var outlook = new ConnectedOutlookMeetingProvider();
-        using var factory = new LeadCrmSignalRApiFactory(outlook);
+        var meetingLinkProvider = new DeterministicMeetingLinkProvider();
+        using var factory = new LeadCrmSignalRApiFactory(meetingLinkProvider);
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var admin = await factory.CreateUserAsync(emailConfirmed: true, ct);
@@ -130,7 +130,7 @@ public sealed class LeadCrmSignalRTests
     }
 }
 
-internal sealed class LeadCrmSignalRApiFactory(IOutlookMeetingAvailabilityProvider outlook)
+internal sealed class LeadCrmSignalRApiFactory(IMeetingLinkProvider meetingLinkProvider)
     : JustinaWebApplicationFactory
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -138,8 +138,8 @@ internal sealed class LeadCrmSignalRApiFactory(IOutlookMeetingAvailabilityProvid
         base.ConfigureWebHost(builder);
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IOutlookMeetingAvailabilityProvider>();
-            services.AddSingleton(outlook);
+            services.RemoveAll<IMeetingLinkProvider>();
+            services.AddSingleton(meetingLinkProvider);
         });
     }
 }

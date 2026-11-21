@@ -89,7 +89,7 @@ internal static class AttendanceChecklistEndpoints
 
     private static async Task<IResult> ClassifyAsync(
         Guid attendanceId, Guid documentId, Classification input, HttpContext context,
-        [FromServices] JustinaDbContext db, UserManager<AppIdentityUser> users,
+        [FromServices] JustinaDbContext db, [FromServices] UserManager<AppIdentityUser> users,
         IConfiguration configuration, TimeProvider clock, CancellationToken ct)
     {
         var actor = Actor(context).User;

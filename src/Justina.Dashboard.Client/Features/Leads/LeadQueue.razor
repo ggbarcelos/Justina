@@ -128,41 +128,49 @@
                                         {
                                             <p class="lead-crm-card__participant-status">
                                                 Participante desta reunião: <strong>@(item.MeetingParticipantName ?? "Comercial interno")</strong>
-                                                <span>Agenda: @(item.MeetingParticipantCalendarConnected == true ? "Outlook conectado" : "sem Outlook conectado")</span>
                                             </p>
                                         }
                                         @if ((item.MeetingRequestStatus is "requested" or "forwarded")
                                             && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var requestCard))
                                         {
                                             var participantInput = GetScheduleInput(item.Id);
-                                            <label class="lead-crm-card__meeting-participant">
-                                                Comercial que participará desta reunião
-                                                <select value="@(participantInput.ParticipantUserId?.ToString("D") ?? string.Empty)"
-                                                        @onchange="args => ParticipantChangedAsync(item, args)" disabled="@_moving">
-                                                    <option value="">Selecione um comercial interno</option>
-                                                    @foreach (var participant in _meetingParticipants)
-                                                    {
-                                                        <option value="@participant.ParticipantUserId.ToString("D")">@participant.Name — @(participant.CalendarConnected ? "Outlook conectado" : "sem Outlook conectado")</option>
-                                                    }
-                                                </select>
-                                                <small>A escolha vale só para esta reunião e não altera o responsável do lead.</small>
-                                            </label>
-                                            <button class="lead-text-button" type="button" @onclick="() => CheckAvailabilityAsync(item)" disabled="@(_moving || IsAvailabilityLoading(item.Id) || participantInput.ParticipantUserId is null)">@(IsAvailabilityLoading(item.Id) ? "Conferindo agenda…" : "Conferir opções na agenda")</button>
-                                            @if (item.MeetingRequestStatus == "requested")
+                                            @if (requestCard.CanManageParticipant)
                                             {
-                                                <button class="lead-crm-card__action" type="button" @onclick="() => ForwardAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Encaminhar solicitação</button>
-                                            }
-                                            else if (requestCard.MeetingParticipantUserId != participantInput.ParticipantUserId || requestCard.MeetingParticipantUserId is null)
-                                            {
-                                                <button class="lead-crm-card__action" type="button" @onclick="() => SaveParticipantAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Salvar participante da reunião</button>
+                                                <label class="lead-crm-card__meeting-participant">
+                                                    Comercial que participará desta reunião
+                                                    <select value="@(participantInput.ParticipantUserId?.ToString("D") ?? string.Empty)"
+                                                            @onchange="args => ParticipantChangedAsync(item, args)" disabled="@_moving">
+                                                        <option value="">Selecione um comercial interno</option>
+                                                        @foreach (var participant in _meetingParticipants)
+                                                        {
+                                                            <option value="@participant.ParticipantUserId.ToString("D")">@participant.Name</option>
+                                                        }
+                                                    </select>
+                                                    <small>A escolha vale só para esta reunião e não altera o responsável do lead.</small>
+                                                </label>
+                                                @if (item.MeetingRequestStatus == "requested")
+                                                {
+                                                    <button class="lead-crm-card__action" type="button" @onclick="() => ForwardAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Encaminhar solicitação</button>
+                                                }
+                                                else if (requestCard.MeetingParticipantUserId != participantInput.ParticipantUserId || requestCard.MeetingParticipantUserId is null)
+                                                {
+                                                    <button class="lead-crm-card__action" type="button" @onclick="() => SaveParticipantAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Salvar participante da reunião</button>
+                                                }
                                             }
                                         }
-                                        @if (item.MeetingRequestStatus == "forwarded")
+                                        @if (item.MeetingRequestStatus == "forwarded"
+                                            && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var forwardedRequest)
+                                            && (forwardedRequest.CanSchedule || forwardedRequest.CanManageParticipant))
                                         {
-                                            <button class="lead-crm-card__action" type="button" @onclick="() => OpenScheduleForm(item.Id)" disabled="@_moving">Escolher horário sugerido</button>
+                                            @if (forwardedRequest.CanSchedule)
+                                            {
+                                                <button class="lead-crm-card__action" type="button" @onclick="() => OpenScheduleForm(item.Id)" disabled="@_moving">Escolher horário sugerido</button>
+                                            }
                                             <button class="lead-text-button" type="button" @onclick="() => RequestMoreOptionsAsync(item)" disabled="@_moving">Nenhuma opção serve? Pedir novos horários</button>
                                         }
-                                        @if (_scheduleAttendanceId == item.Id && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var scheduleRequest))
+                                        @if (_scheduleAttendanceId == item.Id
+                                            && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var scheduleRequest)
+                                            && scheduleRequest.CanSchedule)
                                         {
                                             var input = GetScheduleInput(item.Id);
                                             <form class="lead-crm-card__schedule" @onsubmit="() => ScheduleAsync(item)" @onsubmit:preventDefault>
@@ -183,20 +191,13 @@
                                                                 <span>
                                                                     <strong>Opção @suggestion.Position</strong>
                                                                     <span class="lead-crm-card__option-time">@FormatSuggestionCompact(suggestion)</span>
-                                                                    <em>@AvailabilityLabel(item.Id, suggestion.Id)</em>
+                                                                    <em>@(suggestion.ProposedAt <= DateTimeOffset.UtcNow ? "Horário expirado" : "Horário sugerido")</em>
                                                                 </span>
                                                             </label>
                                                         }
                                                     </div>
                                                 </fieldset>
-                                                @if (input.ParticipantUserId is not null && !ParticipantHasCalendar(item.Id, input.ParticipantUserId))
-                                                {
-                                                    <p class="lead-crm-card__schedule-note" role="status">Conecte o Outlook do comercial selecionado para conferir o horário e criar a reunião na agenda dele.</p>
-                                                }
-                                                else if (HasCurrentAvailability(item.Id))
-                                                {
-                                                    <p class="lead-crm-card__schedule-note" role="status">Ao confirmar, o Justina cria a reunião no Outlook do comercial e envia o convite ao parceiro, cliente e participante interno.</p>
-                                                }
+                                                <p class="lead-crm-card__schedule-note" role="status">Ao confirmar, o Justina envia o convite com o link do Teams para o parceiro, cliente e comercial selecionado.</p>
                                                 <button class="lead-crm-card__action" type="submit" disabled="@(!CanSchedule(item, input))">@(_moving ? "Criando reunião…" : "Criar reunião e enviar convites")</button>
                                                 <button class="lead-text-button" type="button" @onclick="CloseScheduleForm" disabled="@_moving">Cancelar</button>
                                             </form>

@@ -16,7 +16,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261119151206_AttendanceChecklists";
+    public override string LastMigrationId => "20261121190130_T135MeetingEmailInvitations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -690,34 +690,6 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
-        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
-            {
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("Account")
-                    .HasColumnType("text");
-
-                b.Property<DateTimeOffset>("ExpiresAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("ProtectedRefreshToken")
-                    .HasColumnType("text");
-
-                b.Property<string>("ProtectedVerifier")
-                    .HasColumnType("text");
-
-                b.Property<Guid>("SessionId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("State")
-                    .HasColumnType("text");
-
-                b.HasKey("UserId");
-
-                b.ToTable("outlook_connections", "justina");
-            });
-
         modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklist", b =>
             {
                 b.Property<Guid>("AttendanceId")
@@ -1352,6 +1324,79 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_leads_party_identification", "(party_kind = 'unknown' AND tax_identifier IS NULL AND legal_name IS NULL) OR (party_kind = 'individual' AND tax_identifier ~ '^[0-9]{11}$' AND legal_name IS NULL) OR (party_kind = 'company' AND tax_identifier IS NOT NULL AND length(btrim(legal_name)) > 0)");
 
                         t.HasCheckConstraint("ck_leads_party_kind", "party_kind IN ('unknown', 'individual', 'company')");
+                    });
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Leads.MeetingEmailDeliveryEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("AcceptedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("accepted_at");
+
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempt_count");
+
+                b.Property<Guid>("AttendanceEventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("attendance_event_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("ExpiredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expired_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<DateTimeOffset?>("LastAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_attempt_at");
+
+                b.Property<string>("NormalizedRecipient")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("normalized_recipient");
+
+                b.Property<string>("ProtectedEnvelope")
+                    .HasColumnType("text")
+                    .HasColumnName("protected_envelope");
+
+                b.Property<string>("RecipientEmail")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("character varying(320)")
+                    .HasColumnName("recipient_email");
+
+                b.Property<long>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_meeting_email_deliveries");
+
+                b.HasIndex("AttendanceEventId", "NormalizedRecipient")
+                    .IsUnique()
+                    .HasDatabaseName("ux_meeting_email_deliveries_event_recipient");
+
+                b.HasIndex("AcceptedAt", "ExpiredAt", "ExpiresAt", "LastAttemptAt")
+                    .HasDatabaseName("ix_meeting_email_deliveries_pending");
+
+                b.ToTable("meeting_email_deliveries", "justina", t =>
+                    {
+                        t.HasCheckConstraint("ck_meeting_email_deliveries_attempts", "attempt_count >= 0 AND version > 0");
+
+                        t.HasCheckConstraint("ck_meeting_email_deliveries_expiry", "expires_at > created_at");
                     });
             });
 
@@ -4108,15 +4153,6 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_template_versions_definitions_template_id");
             });
 
-        modelBuilder.Entity("Justina.Api.Features.CalendarConnections.OutlookConnection", b =>
-            {
-                b.HasOne("Justina.Api.Features.Access.AdminUserEntity", null)
-                    .WithOne()
-                    .HasForeignKey("Justina.Api.Features.CalendarConnections.OutlookConnection", "UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-            });
-
         modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklist", b =>
             {
                 b.HasOne("Justina.Api.Features.Leads.AttendanceEntity", "Attendance")
@@ -4266,6 +4302,16 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_leads_partners_partner_id");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.Leads.MeetingEmailDeliveryEntity", b =>
+            {
+                b.HasOne("Justina.Api.Infrastructure.Persistence.AttendanceEvent", null)
+                    .WithMany()
+                    .HasForeignKey("AttendanceEventId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_meeting_email_deliveries_attendance_events_event_id");
             });
 
         modelBuilder.Entity("Justina.Api.Features.Leads.MeetingRequestOptionEntity", b =>

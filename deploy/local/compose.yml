@@ -44,9 +44,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
       ASPNETCORE_URLS: http://+:8080
-      OutlookConnection__ClientId: ${OUTLOOK_CLIENT_ID:-}
-      OutlookConnection__ClientSecret: ${OUTLOOK_CLIENT_SECRET:-}
-      OutlookConnection__RedirectUri: https://${TEST_DASHBOARD_HOST:-dashboard.localhost}:${PROXY_HTTPS_PORT}/api/v1/me/outlook/callback
+      Scheduling__TenantId: ${SCHEDULING_TENANT_ID:-}
+      Scheduling__OrganizerMailbox: ${SCHEDULING_ORGANIZER_MAILBOX:-}
+      Scheduling__OrganizerUserId: ${SCHEDULING_ORGANIZER_USER_ID:-}
+      Scheduling__ClientId: ${SCHEDULING_CLIENT_ID:-}
+      Scheduling__ClientSecret: ${SCHEDULING_CLIENT_SECRET:-}
       TrustedProxy__DashboardOrigin: https://${TEST_DASHBOARD_HOST:-dashboard.localhost}:${PROXY_HTTPS_PORT}
       TrustedProxy__PartnerOrigin: https://${TEST_PARTNER_HOST:-partner.localhost}:${PROXY_HTTPS_PORT}
       TrustedProxy__KnownProxies__0: ${TRUSTED_PROXY_IP:?Add the proxy IP from the environment template}

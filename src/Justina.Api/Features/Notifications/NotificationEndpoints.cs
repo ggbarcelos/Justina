@@ -10,7 +10,8 @@ using Npgsql;
 
 namespace Justina.Api.Features.Notifications;
 
-public sealed record NotificationPreferenceResponse(string EventType, string Channel, bool IsEnabled, long? Version);
+public sealed record NotificationPreferenceResponse(string EventType, string Channel, bool IsEnabled, long? Version,
+    bool IsRequired = false);
 public sealed record UpdateNotificationPreferenceRequest(bool IsEnabled, long? ExpectedVersion);
 
 public sealed class NotificationPreferenceHandler(
@@ -20,17 +21,26 @@ public sealed class NotificationPreferenceHandler(
     public async Task<IResult> ListAsync(HttpContext context, CancellationToken cancellationToken)
     {
         if (!TryGetActor(context, out var actor, out var failure)) return failure!;
-        var preferences = await db.NotificationPreferences.AsNoTracking()
+        var storedPreferences = await db.NotificationPreferences.AsNoTracking()
             .Where(x => x.UserId == actor!.UserId && x.Audience == actor.Audience && x.Origin == actor.Origin)
             .OrderBy(x => x.EventType).ThenBy(x => x.Channel)
-            .Select(x => new NotificationPreferenceResponse(x.EventType, x.Channel, x.IsEnabled, x.Version))
+            .Select(x => new { x.EventType, x.Channel, x.IsEnabled, x.Version })
             .ToListAsync(cancellationToken);
+        var preferences = storedPreferences.Select(item =>
+        {
+            var required = NotificationRules.IsRequiredPush(actor!.Audience, item.EventType, item.Channel);
+            return new NotificationPreferenceResponse(item.EventType, item.Channel,
+                required || item.IsEnabled, item.Version, required);
+        }).ToList();
         if (actor!.Audience == IdentityAudiences.Internal)
         {
-            foreach (var eventType in new[] { "lead.registered", "meeting.requested", "meeting.forwarded", "meeting.scheduled" })
+            foreach (var eventType in new[] { "lead.registered", "meeting.requested", "meeting.forwarded", "meeting.participant.assigned", "meeting.scheduled" })
             {
                 if (preferences.All(item => item.EventType != eventType || item.Channel != NotificationChannels.Push))
-                    preferences.Add(new NotificationPreferenceResponse(eventType, NotificationChannels.Push, false, null));
+                {
+                    var required = NotificationRules.IsRequiredPush(actor.Audience, eventType, NotificationChannels.Push);
+                    preferences.Add(new NotificationPreferenceResponse(eventType, NotificationChannels.Push, required, null, required));
+                }
             }
         }
         preferences = preferences.OrderBy(item => item.EventType).ThenBy(item => item.Channel).ToList();
@@ -49,6 +59,9 @@ public sealed class NotificationPreferenceHandler(
             || channel is not (NotificationChannels.Push or NotificationChannels.Teams)
             || (channel == NotificationChannels.Teams && actor!.Audience != IdentityAudiences.Internal))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["preference"] = ["The preference is invalid."] });
+
+        if (NotificationRules.IsRequiredPush(actor!.Audience, eventType, channel))
+            return Results.Conflict(new { code = "notification_preference_required" });
 
         var preference = await db.NotificationPreferences.SingleOrDefaultAsync(x => x.UserId == actor!.UserId
             && x.Audience == actor.Audience && x.Origin == actor.Origin && x.EventType == eventType && x.Channel == channel, cancellationToken);

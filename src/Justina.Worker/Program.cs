@@ -25,6 +25,7 @@ builder.Services.AddResourceAuthorization();
 builder.Services.AddScoped<IAssignmentAuthorizationPolicy, IdentityAssignmentAuthorizationPolicy>();
 builder.Services.AddScoped<Justina.Api.Infrastructure.Security.IResourceAccessPolicy, LeadAttendanceResourceAccessPolicy>();
 builder.Services.AddIdentityMailDelivery(builder.Configuration, builder.Environment);
+builder.Services.AddScoped<MeetingEmailOutboxHandler>();
 builder.Services.AddDocumentFeature(builder.Configuration);
 builder.Services.AddMinutesFeature();
 builder.Services.AddPreContractsFeature();

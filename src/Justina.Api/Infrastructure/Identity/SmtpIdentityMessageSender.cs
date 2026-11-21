@@ -50,11 +50,24 @@ public sealed class SmtpIdentityMessageSender(
         mail.From.Add(from);
         mail.To.Add(MailboxAddress.Parse(message.Recipient));
         mail.Subject = message.Subject;
-        mail.Body = new BodyBuilder
+        var alternatives = new Multipart("alternative")
         {
-            TextBody = message.TextBody,
-            HtmlBody = message.HtmlBody
-        }.ToMessageBody();
+            new TextPart("plain") { Text = message.TextBody },
+            new TextPart("html") { Text = message.HtmlBody }
+        };
+        if (!string.IsNullOrWhiteSpace(message.CalendarContent))
+        {
+            var calendar = new TextPart("calendar")
+            {
+                Text = message.CalendarContent,
+                ContentTransferEncoding = ContentEncoding.Base64
+            };
+            calendar.ContentType.Parameters.Add("method", "REQUEST");
+            calendar.ContentType.Charset = "utf-8";
+            calendar.ContentType.Name = "invite.ics";
+            alternatives.Add(calendar);
+        }
+        mail.Body = alternatives;
 
         using var client = new MailKit.Net.Smtp.SmtpClient
         {

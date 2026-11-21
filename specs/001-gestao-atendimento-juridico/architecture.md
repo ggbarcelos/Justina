@@ -19,7 +19,7 @@ Browser dashboard (Blazor WASM)      Browser parceiros (Blazor WASM)
                          domínio + EF Core + adaptadores
             /        |         |         \
        PostgreSQL  Storage   Graph/Teams    IA
-       Supabase    Supabase   Outlook       servidor
+       Supabase    Supabase   agenda gen.    servidor
 ```
 
 O cliente só conhece DTOs e endpoints. Componentes Blazor não contêm invariantes, `DbContext`, SQL, chave de Storage ou segredo de terceiros. Endpoint autentica, valida sintaxe/DTO e delega; handler valida autorização de recurso, executa regra de domínio/aplicação, persiste e solicita efeitos externos. Erros retornam `ProblemDetails` sem detalhes internos. Um mediador não é necessário: cada endpoint conhece seu único handler e não há pipeline de despacho compartilhado que justifique biblioteca adicional.
@@ -29,9 +29,9 @@ O cliente só conhece DTOs e endpoints. Componentes Blazor não contêm invarian
 | Fase/fatia | Entrada e handler direto | Dados próprios e efeitos |
 | --- | --- | --- |
 | Inicial — Access | `Access/CreatePartner`, `UpdatePartner`, `AddPartnerContact`, `ConfigureContactAccess`, `ListInternalUsers`, `ProvisionInternalUser`, `ActivateInternalAccount`, `RequestPartnerAccessCode`, `VerifyPartnerAccessCode`, `InternalLogin`, `Logout`, `RevokeSession`, administração e modelos | AdminCore mantém parceiros/contatos/perfis e regras genéricas; Identity/EF, códigos por e-mail, senha interna, SMTP, cookies e bootstrap ficam no hospedeiro; consulta administrativa combina página de usuários internos com papéis Identity em snapshot relacional consistente; mutações de perfil e bloqueio exigem revisão e revalidam administração no servidor; código só autentica contato previamente criado e autorizado; cliente final nunca autentica; concessões conservam nível escolhido, ajustes, revisão e autoria |
-| Inicial — Leads | `Leads/Register`, `EditPartnerLead`, `DeletePartnerLead`, `RequestMeeting`, `ListMeetingRequests`, `ForwardMeetingRequest`, `RequestMoreMeetingOptions`, `SelectMeetingRequestOption`, `Assign`, `UpdateCommercialFollowUp`, `List`, `Get`; handler por verbo/caso | Lead e atendimento com parceiro obrigatório e autoria distinta do vínculo; tipo PF/PJ, CPF/CNPJ válido e razão social PJ obrigatórios; origem de captação; cadastro do parceiro exige temperatura `cold/warm/hot`, persistida no atendimento e projetada no Kanban; usuários internos autorizados podem alterá-la; ação comercial e data permanecem disponíveis no detalhe interno, mas não compõem os cartões/resposta de fila; documento completo interno e mascarado para parceiro; edição/exclusão lógica pelo parceiro apenas antes do pedido e mediante revisão esperada; pedido de reunião guarda opções de horário, identidade do contato parceiro derivada da sessão e snapshot separado do cliente final; a caixa comercial exibe ambos os participantes e as opções; seleção de uma opção oferecida, encaminhamento e agendamento são auditados e protegidos por revisão concorrente; a confirmação exige a agenda conectada do comercial escolhido, cria/verifica evento Teams e envia convite ao contato parceiro, cliente e participantes internos; parceiro/cliente não conectam agenda; se nenhuma opção servir, o comercial devolve o pedido para `needs_options` e o parceiro reenvia o lote; CRM interno agrupa leads por `none/requested/forwarded/needs_options/scheduled`; pedidos legados abertos sem opções passam pelo mesmo `needs_options`, sem reescrever reuniões legadas agendadas; comercial elegível pode consultar o CRM, sem ampliar acesso a documentos jurídicos. Push genérico é enfileirado segundo inscrição/preferência na transação; após commit, o publisher envia apenas o aviso sem payload `crmChanged` ao grupo interno e ao grupo isolado do parceiro vinculado. A negociação interna revalida sessão e acesso ao CRM; a parceira revalida sessão, vínculo e leitura de leads. Em ambos os casos, o cliente recarrega os dados pela API autorizada |
+| Inicial — Leads | `Leads/Register`, `EditPartnerLead`, `DeletePartnerLead`, `RequestMeeting`, `ListMeetingRequests`, `ForwardMeetingRequest`, `RequestMoreMeetingOptions`, `SelectMeetingRequestOption`, `Assign`, `UpdateCommercialFollowUp`, `List`, `Get`; handler por verbo/caso | Lead e atendimento com parceiro obrigatório e autoria distinta do vínculo; tipo PF/PJ, CPF/CNPJ válido e razão social PJ obrigatórios; origem de captação; cadastro do parceiro exige temperatura `cold/warm/hot`, persistida no atendimento e projetada no Kanban; usuários internos autorizados podem alterá-la; ação comercial e data permanecem disponíveis no detalhe interno, mas não compõem os cartões/resposta de fila; documento completo interno e mascarado para parceiro; edição/exclusão lógica pelo parceiro apenas antes do pedido e mediante revisão esperada; pedido de reunião guarda opções de horário, identidade do contato parceiro derivada da sessão e snapshot separado do cliente final; a caixa comercial exibe ambos os participantes e as opções; encaminhamento e escolha de opção são auditados e protegidos por revisão concorrente; encaminhar grava e-mail e push obrigatório para inscrições ativas do comercial escolhido; confirmação cria link Teams standalone por Graph `onlineMeeting` e enfileira convites iCalendar por SMTP para contato do parceiro, cliente e comercial, sem consultar ou alterar calendário; se nenhuma opção servir, o comercial devolve o pedido para `needs_options` e o parceiro reenvia o lote; CRM interno agrupa leads por `none/requested/forwarded/needs_options/scheduled`; pedidos legados abertos sem opções passam pelo mesmo `needs_options`, sem reescrever reuniões legadas agendadas; comercial elegível pode consultar o CRM, sem ampliar acesso a documentos jurídicos. Push genérico é enfileirado segundo inscrição/preferência na transação, salvo push obrigatório de encaminhamento; após commit, o publisher envia apenas o aviso sem payload `crmChanged` ao grupo interno e ao grupo isolado do parceiro vinculado. A negociação interna revalida sessão e acesso ao CRM; a parceira revalida sessão, vínculo e leitura de leads. Em ambos os casos, o cliente recarrega os dados pela API autorizada |
 | Inicial — fronteira do cliente final | Sem rota ou página na Justina | Contatos, horário combinado e resposta obtidos externamente são registrados por usuários autorizados; participação no Teams e assinatura na Clicksign não concedem login |
-| Inicial — Scheduling | `Scheduling/Options`, `RequestMeeting`, `GetOperation`, `RequestReschedule`, worker de execução/reconciliação | OrganizerSchedule, reservas atual/proposta e operação durável; Graph getSchedule/calendarView/event; intenção não equivale a confirmação; ator, vínculo e autorização são revalidados |
+| Inicial — Scheduling genérico | `Scheduling/Options`, `RequestMeeting`, `GetOperation`, `RequestReschedule`, worker de execução/reconciliação | API de calendário independente das sugestões do parceiro; OrganizerSchedule, reservas atual/proposta e operação durável; Graph getSchedule/calendarView/event; intenção não equivale a confirmação; ator, vínculo e autorização são revalidados |
 | Inicial — Meetings/Minutes | `Meetings/RecordOccurrence`, `RecordContentAuthorization`, `RevokeContentAuthorization`, `AttachContent`; `Minutes/Generate`, `SaveManual`, `Confirm` | Autorização versionada por ator/papel verificado, reunião, fonte e finalidade; transcrição somente se realmente produzida e acessível por Graph; IA apenas com autorização vigente e permissão da ação; versões e trilha de auditoria |
 | Inicial — PreContracts | `PreContracts/Generate` no worker e `Resume` na API | Intenção única por versão confirmada da ata; permissão própria da ação de IA, seleção de modelo ativo/aprovado, escolha humana quando ambígua e retomada sem duplicar minuta; estado final: `generated` |
 | Inicial — Documents | `Documents/GenerateChecklist`, `AdjustChecklist`, `SendChecklist`, `Upload`, `Classify`, `List`, `Download` | Lista `draft` interna; envio publica revisão `sent` e intenção de aviso na mesma transação; itens/metadados EF, PDF em Storage privado, sem suficiência automática |
@@ -79,7 +79,7 @@ Modelos de contrato e parecer são propriedade da fatia `Access`. A listagem adm
 
 PostgreSQL é a fonte de verdade. Atendimento tem `PartnerId NOT NULL` e `CreatedByUserId`; o parceiro é identificado desde o cadastro, nunca inferido depois de receber documentos. Para usuário de parceiro, o ID informado deve corresponder ao vínculo autorizado da sessão; usuário interno escolhe somente parceiro permitido. Ausência de vínculo é 400 e nenhum atendimento parcial é criado. A revisão concorrente do atendimento protege atribuição e edição comercial. Temperatura é enumeração explícita, inicialmente `unclassified`; próxima ação é estruturada e usa data/hora UTC, sem texto livre de observação. Apenas administrador ou comercial atribuído pode editar; eventos de próxima ação ficam visíveis apenas à audiência interna. Cada consulta, comando e download combina sessão atual, público, usuário ativo, ação, parceiro e recurso; 404 protege existência de recurso alheio e 403 nega ação conhecida. Não há identidade nem concessão de cliente final. Concessões são versionadas para revalidar resumos na próxima conexão.
 
-O comercial que participa de uma reunião solicitada pelo parceiro é persistido em `Attendance.MeetingParticipantUserId`, separado de `Attendance.AssignedToUserId`. A escolha de participante não reassocia o lead. Somente comerciais internos ativos são elegíveis; o fluxo confere cada opção em intervalo UTC semiaberto de 60 minutos pela conexão Outlook individual, retorna apenas disponibilidade e revalida a opção antes da escrita. A confirmação exige conexão Outlook do comercial com consentimento delegado `Calendars.ReadWrite`; se a agenda não estiver conectada ou o token não tiver a permissão de escrita, a operação não confirma o atendimento. A equipe envia como participantes o contato solicitante do parceiro, o cliente e o comercial interno escolhido; os externos não precisam ter conta Microsoft ou conectar agenda à Justina. E-mail ausente/inválido ou conflito de disponibilidade impede a confirmação, e uma falha transitória do Graph não é tratada como horário livre.
+O comercial que participa de uma reunião solicitada pelo parceiro é persistido em `Attendance.MeetingParticipantUserId`, separado de `Attendance.AssignedToUserId`; essa escolha não reassocia o lead. Somente comerciais internos ativos são elegíveis. Ao encaminhar, o handler persiste e-mail com as opções e enfileira push obrigatório para inscrições ativas do comercial. Na confirmação, valida opção futura e e-mails, cria/reutiliza um Teams `onlineMeeting` standalone por identificador estável e grava uma intenção iCalendar criptografada por destinatário na mesma transação da confirmação. O worker envia os convites MIME por SMTP com retry persistido. O convite inclui contato parceiro, cliente e comercial; nenhum usuário conecta agenda e nenhuma disponibilidade é consultada. Falha Graph não confirma o pedido; aceitação SMTP é registrada como aceita pelo transporte, sem afirmar leitura ou entrega final.
 
 O acesso da API ao Storage usa secret key de servidor e bucket privado por ambiente. Como essa chave ignora RLS, a API reautoriza cada recurso; não emitir URL assinada de documento sensível. Bucket e políticas são provisionados fora da PWA por scripts versionados/infra de implantação; política default deny. O fluxo de upload valida tipo PDF, tamanho configurado, autorização e vínculo; grava objeto com chave opaca e depois metadados. Falha parcial deixa item em reconciliação e limpeza de órfãos, sem declarar documento recebido. Download reautoriza antes de buscar bytes e retorna `no-store`. Migrações EF alteram só o schema do Justina, nunca tabelas `storage` geridas pelo Supabase; migração remota usa credencial e conexão direta separadas da API.
 
@@ -125,7 +125,9 @@ O job `bootstrap-admin`, executado explicitamente após migração, cria apenas 
 
 A validade contida no envelope de e-mail e a validade persistida são comparadas em UTC na resolução de microssegundos de `timestamptz`. O JSON preserva ticks de 100 ns; compará-los integralmente após a leitura do banco rejeitaria mensagens legítimas. Diferenças de um microssegundo ou mais continuam inválidas, e a expiração efetiva continua sendo revalidada pelo worker.
 
-## Coordenação de agenda
+## API genérica de agenda, separada das sugestões do parceiro
+
+Esta seção descreve somente a API genérica de agenda em [scheduling.md](contracts/scheduling.md). As reuniões sugeridas pelo parceiro não consultam disponibilidade nem usam esse fluxo.
 
 `OrganizerSchedule` é único por tenant e mailbox estável do organizador, não por parceiro. O handler de admissão bloqueia essa linha com `SELECT FOR UPDATE`, lê sobreposições `[start,end)` e grava reserva, operação e outbox na mesma transação curta. Todo caminho de escrita/liberação passa por essa coordenação, inclusive reconciliação; SQL específico fica na persistência da fatia e tem teste PostgreSQL. Não há extensão adicional, repositório genérico ou transação aberta durante chamada externa.
 
@@ -140,20 +142,27 @@ Worker reivindica operação por lease/geração persistida e reautoriza antes d
 Cookie e material PushManager administrados pelo navegador não são o resumo opcional de FR-047. O código da PWA não persiste cópias desses segredos nem inclui conteúdo jurídico no payload. Endpoint push é entrada não confiável: HTTPS, host aprovado e IP público validado no transporte, sem redirects ou resolução DNS não verificada. Logout/troca de conta revogam vínculo e inscrição; um aviso já em trânsito permanece genérico. [Contrato de notificações](contracts/notifications.md).
 
 
-## Conexão individual do Outlook para agenda e convites
+## Reuniões sugeridas pelo parceiro: link Teams e convites por e-mail
 
-A fatia `CalendarConnections` fornece consentimento delegado por usuário interno,
-com PKCE, challenge de uso único vinculado à sessão e tokens protegidos pelo
-Data Protection do host. A leitura retorna somente intervalos ocupados da agenda
-principal. Para confirmar um pedido de reunião, o mesmo token delega permissão de
-escrita para criar/reconciliar um evento Teams na agenda do comercial escolhido;
-o evento inclui o contato parceiro, o cliente e o participante interno como
-destinatários. O servidor só confirma o atendimento depois de verificar evento,
-intervalo, lista de participantes e link do Teams. Marcador e `transactionId`
-estáveis por atendimento permitem reconciliar uma criação cuja resposta foi
-incerta sem duplicar convites. O parceiro e o cliente não conectam calendário.
-Endpoints chamam `OutlookConnectionHandler`; persistência EF pertence ao host.
-O caso de uso consome o provedor tipado de disponibilidade e criação de evento,
-sem encaminhar `IResult` entre fatias ou revelar detalhes dos eventos ao Dashboard.
-A interface de perfil usa `/profile/calendar`. Configuração e limites:
-[conexão Outlook](outlook-connection.md).
+A fatia `Leads` permite que administradores encaminhem a solicitação ao comercial interno
+ativo que participará; a fila do comercial mostra somente os pedidos encaminhados a ele,
+e somente esse participante pode confirmar uma opção. A reatribuição permanece com o
+administrador; o comercial encaminhado ou o administrador pode pedir novas opções.
+O encaminhamento grava aviso por e-mail e Web Push nas inscrições ativas. A fatia usa
+`GraphOnlineMeetingAdapter` para criar/recuperar um `onlineMeeting`
+standalone com ID externo estável. O pedido Graph contém somente início, fim, assunto
+e ID externo; a lista de participantes externos é enviada no iCalendar por e-mail,
+sem exigir identidades Entra para parceiro/cliente. `Scheduling:OrganizerUserId`
+identifica o object ID Microsoft Entra do organizador e `Scheduling:OrganizerMailbox`
+identifica o organizador iCalendar e deve corresponder ao remetente SMTP; o app usa
+`OnlineMeetings.ReadWrite.All` e uma application access policy concedida ao
+organizador. A API `createOrGet` não cria evento no calendário. Nenhum calendário é
+lido ou escrito por esse fluxo. [API Graph](https://learn.microsoft.com/en-us/graph/api/onlinemeeting-createorget?view=graph-rest-1.0)
+· [Política de acesso](https://learn.microsoft.com/en-us/graph/cloud-communication-online-meeting-application-access-policy).
+`MeetingEmailDeliveryEntity` armazena envelope protegido de e-mail e iCalendar, e o
+worker reivindica, reenvia e expira mensagens sem expor conteúdo nos logs. A migração
+remove tokens antigos de `outlook_connections` e cria a fila persistente de convites.
+[Contrato de notificações](contracts/notifications.md) descreve as inscrições push;
+[quickstart](quickstart.md) descreve Graph e SMTP. A API genérica de reservas em
+[scheduling.md](contracts/scheduling.md) permanece separada e não é usada pelas
+sugestões do parceiro.

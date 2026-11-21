@@ -6,7 +6,7 @@ namespace Justina.Pwa.BrowserTests.Access;
 public sealed class AccountMenuJourneyTests
 {
     [Fact]
-    public async Task Avatar_opens_account_menu_and_escape_closes_it()
+    public async Task Avatar_opens_account_menu_without_calendar_connection_and_escape_closes_it()
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
         var executable = Environment.GetEnvironmentVariable("JUSTINA_TEST_BROWSER_EXECUTABLE");
@@ -23,11 +23,11 @@ public sealed class AccountMenuJourneyTests
                 : new { configured = true, connected = false, account = (string?)null };
             await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
-        await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
+        await page.GotoAsync(new Uri(new Uri(url!), "/alerts/meetings").AbsoluteUri);
         var account = page.GetByLabel("Abrir menu da conta");
         await account.ClickAsync();
-        await page.GetByRole(AriaRole.Link, new() { Name = "Minha agenda Conectar Outlook e criar convites" }).WaitForAsync();
-        await page.Keyboard.PressAsync("Escape");
         Assert.False(await page.GetByRole(AriaRole.Link, new() { Name = "Minha agenda Conectar Outlook e criar convites" }).IsVisibleAsync());
+        await page.Keyboard.PressAsync("Escape");
+        Assert.False(await page.Locator(".account-menu__panel").IsVisibleAsync());
     }
 }

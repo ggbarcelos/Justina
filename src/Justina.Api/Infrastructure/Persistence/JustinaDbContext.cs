@@ -48,6 +48,7 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
     public DbSet<LeadEntity> Leads => Set<LeadEntity>();
     public DbSet<AttendanceEntity> Attendances => Set<AttendanceEntity>();
     public DbSet<MeetingRequestOptionEntity> MeetingRequestOptions => Set<MeetingRequestOptionEntity>();
+    public DbSet<MeetingEmailDeliveryEntity> MeetingEmailDeliveries => Set<MeetingEmailDeliveryEntity>();
     public DbSet<AssignmentPolicyEntity> AssignmentPolicies => Set<AssignmentPolicyEntity>();
     public DbSet<AssignmentEventEntity> AssignmentEvents => Set<AssignmentEventEntity>();
     public DbSet<AttendanceChecklist> AttendanceChecklists => Set<AttendanceChecklist>();
@@ -77,11 +78,6 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(SchemaName);
-        var outlook = modelBuilder.Entity<Justina.Api.Features.CalendarConnections.OutlookConnection>();
-        outlook.ToTable("outlook_connections", SchemaName);
-        outlook.HasKey(x => x.UserId);
-        outlook.Property(x => x.UserId).ValueGeneratedNever();
-        outlook.HasOne<AdminUserEntity>().WithOne().HasForeignKey<Justina.Api.Features.CalendarConnections.OutlookConnection>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         base.OnModelCreating(modelBuilder);
         IdentityConfiguration.ConfigureModel(modelBuilder, SchemaName);
         modelBuilder.ApplyConfiguration(new AttendanceEventConfiguration());
@@ -89,6 +85,7 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
         modelBuilder.ApplyConfiguration(new LeadEntityConfiguration());
         modelBuilder.ApplyConfiguration(new AttendanceEntityConfiguration());
         modelBuilder.ApplyConfiguration(new MeetingRequestOptionEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new MeetingEmailDeliveryEntityConfiguration());
         modelBuilder.ApplyConfiguration(new AssignmentPolicyEntityConfiguration());
         modelBuilder.ApplyConfiguration(new AssignmentEventEntityConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentEntityConfiguration());

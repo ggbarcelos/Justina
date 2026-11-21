@@ -72,15 +72,6 @@ public static class LeadEndpoints
                 await handler.ListMeetingRequestParticipantsAsync(context, cancellationToken))
             .RequireAuthorization();
 
-        group.MapGet("/attendances/{attendanceId:guid}/meeting-request/availability", async (
-                Guid attendanceId,
-                [FromQuery] Guid participantUserId,
-                HttpContext context,
-                [FromServices] LeadCommandHandler handler,
-                CancellationToken cancellationToken) =>
-                await handler.GetMeetingRequestAvailabilityAsync(context, attendanceId, participantUserId, cancellationToken))
-            .RequireAuthorization();
-
         group.MapPut("/attendances/{attendanceId:guid}/meeting-request/forward", async (
                 Guid attendanceId,
                 HttpContext context,

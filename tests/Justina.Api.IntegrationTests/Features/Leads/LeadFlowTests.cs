@@ -1583,6 +1583,10 @@ internal static class LeadFlowTestSupport
             .Where(item => item.Id == attendanceId)
             .Select(item => (Guid?)item.LeadId)
             .SingleOrDefaultAsync(cancellationToken);
+        var attendanceEventIds = dbContext.AttendanceEvents.Where(item => item.AttendanceId == attendanceId)
+            .Select(item => item.Id);
+        await dbContext.MeetingEmailDeliveries.Where(item => attendanceEventIds.Contains(item.AttendanceEventId))
+            .ExecuteDeleteAsync(cancellationToken);
         var meetings = dbContext.Meetings.Where(m => m.AttendanceId == attendanceId).Select(m => m.Id);
         var revisions = dbContext.MeetingRevisions.Where(r => meetings.Contains(r.MeetingId)).Select(r => r.Id);
         await dbContext.MeetingReservations.Where(r => meetings.Contains(r.MeetingId)).ExecuteDeleteAsync(cancellationToken);

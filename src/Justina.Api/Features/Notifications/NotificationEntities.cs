@@ -45,6 +45,11 @@ public static class NotificationRules
     public static bool IsSupportedEvent(string? eventType) => eventType is { Length: > 0 and <= 100 }
         && eventType.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or ':' or '-');
 
+    public static bool IsRequiredPush(string? audience, string? eventType, string? channel) =>
+        audience == IdentityAudiences.Internal
+        && channel == NotificationChannels.Push
+        && eventType is "meeting.forwarded" or "meeting.participant.assigned";
+
     public static DateTimeOffset NextAttemptAt(DateTimeOffset now, int attempt, TimeSpan? retryAfter, double jitterFraction)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(attempt);

@@ -68,13 +68,6 @@ internal sealed class InternalLeadApiClient(HttpClient http)
     public Task<LeadApiResponse<IReadOnlyList<MeetingRequestParticipantSummary>>> GetMeetingRequestParticipantsAsync(CancellationToken cancellationToken) =>
         SendAsync<IReadOnlyList<MeetingRequestParticipantSummary>>($"{Api}/meeting-request-participants", cancellationToken);
 
-    public Task<LeadApiResponse<MeetingRequestAvailabilitySummary>> GetMeetingRequestAvailabilityAsync(
-        Guid attendanceId,
-        Guid participantUserId,
-        CancellationToken cancellationToken) =>
-        SendAsync<MeetingRequestAvailabilitySummary>(
-            $"{Api}/attendances/{attendanceId:D}/meeting-request/availability?participantUserId={participantUserId:D}", cancellationToken);
-
     public Task<LeadApiResponse<LeadEditResponse>> ForwardMeetingRequestAsync(
         Guid attendanceId,
         Guid participantUserId,
@@ -257,11 +250,15 @@ internal sealed record LeadApiResponse<T>(HttpStatusCode StatusCode, T? Value, I
             {
                 "meeting_participant_required" => "Escolha o comercial que participará desta reunião.",
                 "meeting_participant_ineligible" => "O participante não é mais um comercial ativo. Escolha outro participante.",
-                "meeting_calendar_required" => "Conecte o Outlook do comercial selecionado para criar a reunião na agenda dele.",
-                "outlook_consent_required" => "Reconecte o Outlook do comercial e autorize a criação de eventos para enviar os convites.",
                 "meeting_invitee_email_required" => "O parceiro, cliente e participante interno precisam ter um e-mail válido cadastrado.",
-                "meeting_option_unavailable" => "Esse horário está ocupado na agenda do participante. Escolha outra opção ou peça novos horários.",
-                "outlook_calendar_unavailable" => "Não foi possível confirmar o evento no Outlook. Atualize os dados antes de tentar novamente.",
+                "meeting_participant_email_required" => "Cadastre um e-mail válido para o comercial escolhido antes de encaminhar a reunião.",
+                "meeting_link_unavailable" => "Não foi possível criar o link da reunião no Teams. Verifique a configuração e tente novamente.",
+                "meeting_link_configuration_missing" => "Configure o identificador do organizador do Teams e o e-mail da caixa de envio no servidor.",
+                "meeting_graph_forbidden" => "O Microsoft 365 recusou a criação do link. Verifique a permissão Graph OnlineMeetings.ReadWrite.All, o consentimento administrativo e a política de acesso ao organizador.",
+                "meeting_graph_organizer_not_found" => "O organizador configurado não foi encontrado no Microsoft 365. Confira Scheduling:OrganizerUserId.",
+                "meeting_graph_unauthorized" => "A credencial do Microsoft Graph expirou ou está inválida. Verifique a configuração da aplicação no servidor.",
+                "meeting_graph_throttled" => "O Microsoft 365 limitou temporariamente a criação de reuniões. Tente novamente em instantes.",
+                "meeting_graph_unavailable" => "O Microsoft Graph não respondeu corretamente. Tente novamente; se persistir, consulte os logs do servidor pelo identificador da requisição.",
                 _ => StatusCode switch
                 {
                     HttpStatusCode.Unauthorized => "Sua sessão interna expirou. Entre novamente para continuar.",
@@ -285,11 +282,9 @@ internal sealed record CommercialFollowUpResponse(Guid AttendanceId, string Temp
 internal sealed record MeetingRequestSummary(Guid AttendanceId, string LeadName, string LeadEmail, string PartnerName,
     string? RequesterContactName, string? RequesterContactEmail, string MeetingRequestStatus, DateTimeOffset MeetingRequestedAt,
     Guid? AssignedTo, Guid? MeetingParticipantUserId, string? MeetingParticipantName,
-    bool MeetingParticipantCalendarConnected, long Version, IReadOnlyList<MeetingRequestOptionSummary> Suggestions);
+    long Version, IReadOnlyList<MeetingRequestOptionSummary> Suggestions, bool CanManageParticipant = false, bool CanSchedule = false);
 internal sealed record MeetingRequestOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, bool IsSelected);
-internal sealed record MeetingRequestParticipantSummary(Guid ParticipantUserId, string Name, bool CalendarConnected);
-internal sealed record MeetingRequestAvailabilityOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, string Status);
-internal sealed record MeetingRequestAvailabilitySummary(Guid AttendanceId, Guid ParticipantUserId, bool CalendarConnected, IReadOnlyList<MeetingRequestAvailabilityOptionSummary> Options);
+internal sealed record MeetingRequestParticipantSummary(Guid ParticipantUserId, string Name);
 internal sealed record MeetingRequestForwardRequest(Guid ParticipantUserId, long ExpectedVersion);
 internal sealed record MeetingRequestVersionRequest(long ExpectedVersion);
 internal sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, long ExpectedVersion);
@@ -298,7 +293,7 @@ internal sealed record PagedLeadResponse<T>(IReadOnlyList<T> Items, int Page, in
 internal sealed record LeadPartnerOption(Guid Id, string Kind, string Name, string State);
 internal sealed record AttendanceQueueResponse(IReadOnlyList<AttendanceQueueItem> Items, int Page, int PageSize, int TotalCount);
 internal sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, int PendingCount, Guid? AssignedTo,
-    Guid? MeetingParticipantUserId, string? MeetingParticipantName, bool? MeetingParticipantCalendarConnected,
+    Guid? MeetingParticipantUserId, string? MeetingParticipantName,
     string Temperature, string LeadName, string PartnerName, string MeetingRequestStatus,
     DateTimeOffset? MeetingRequestedAt, DateTimeOffset? MeetingScheduledAt, string? MeetingUrl,
     DateTimeOffset CreatedAt, long Version);

@@ -2,35 +2,34 @@
 
 **Estado**: contrato operacional para a fase de implementação. Os diretórios, imagens e comandos abaixo ainda serão criados em `tasks.md`/implementação; não são apresentados como já executáveis. O objetivo é permitir reproduzir a entrega inicial e seus testes inteiramente com Docker, sem recursos de produção. Consultar [plan.md](plan.md), [data-model.md](data-model.md) e [contracts/](contracts/) para escopo e respostas esperadas.
 
-## Agendamento de reunião com Outlook
+## Reuniões sugeridas pelo parceiro
 
-Ao escolher uma sugestão de horário do parceiro, a equipe interna escolhe o comercial
-responsável pela reunião. Esse comercial conecta a própria conta Outlook em
-**Minha agenda**. A conexão é individual e exige consentimento delegado
-`Calendars.ReadWrite`; parceiros e clientes externos não conectam agenda à Justina.
-Depois de selecionada uma opção, a API cria uma reunião Teams no calendário Outlook
-do comercial e envia convites para o contato solicitante do parceiro, o cliente e o
-comercial interno. O atendimento só é confirmado após a API verificar o evento,
-participantes e link Teams. Se o evento estiver ocupado, o consentimento de escrita
-precisar ser renovado ou um e-mail estiver ausente/inválido, a interface informa o
-impedimento e não confirma a reunião.
+Um administrador encaminha o pedido ao comercial interno participante. O Justina
+envia a ele um e-mail com as opções e enfileira push para suas inscrições ativas.
+Somente o comercial encaminhado vê esse pedido na própria fila e escolhe uma opção
+futura no painel. A API cria uma reunião
+Teams standalone, sem consultar ou escrever em uma agenda, e o worker envia um
+convite iCalendar por SMTP ao contato do parceiro, ao cliente e ao comercial. Cada
+convite contém o horário escolhido, fuso e link Teams. `Scheduling:OrganizerMailbox`
+deve corresponder ao remetente SMTP (`Mail:From`) para manter a identidade do
+organizador no iCalendar.
 
-Validação automatizada: os testes de integração usam PostgreSQL descartável, um
-provedor Outlook/Graph determinístico e credenciais simuladas. Eles conferem
-consentimento, criação idempotente, organizador interno, lista de convidados,
-verificação do link Teams, atualização/renovação do token e falhas sem confirmação.
-Esses testes não comprovam entrega de convites em um tenant real. O teste externo
-exige o registro Microsoft do ambiente, URI de retorno publicada e válida, segredo
-do servidor configurado, permissões delegadas `User.Read` e `Calendars.ReadWrite`,
-reconexão consentida do comercial de teste e verificação dos convites recebidos em
-caixas de teste. Não usar destinatários nem contas de produção. Até esse teste real
-ser registrado, a integração deve permanecer descrita como implantada com gate
-externo pendente, sem declarar o cenário SC-002 validado.
+Validação automatizada: os testes usam PostgreSQL descartável, um provedor Graph
+determinístico, caixa SMTP de teste e credenciais simuladas. Eles conferem o ID do
+organizador Microsoft Entra, criação do link sem calendário, escolha concorrente,
+e-mail de encaminhamento, push para inscrição ativa e o conteúdo iCalendar dos três
+convites. O teste externo em tenant de homologação requer `OnlineMeetings.ReadWrite.All`
+com consentimento administrativo, política de acesso à aplicação para o organizador
+e `Scheduling:OrganizerUserId` configurado com seu object ID. A API Graph cria a
+reunião sem colocá-la no calendário do organizador; o e-mail iCalendar é o convite.
+Não enviar participantes externos no pedido Graph: os e-mails ficam no iCalendar.
+Não usar destinatários nem contas de produção. Sem esse gate real, não declarar o
+envio para caixas externas como verificado.
 
 ## Pré-requisitos
 
 - Docker Engine/Compose recente, SDK .NET 11.0.100, PostgreSQL e stack Supabase local; navegador desktop e móvel/emulação para validação PWA. Versões de imagem e SDK ficam fixadas por tag e `global.json`.
-- Integrações Microsoft 365 e IA em sandbox com credenciais de teste para cenários end-to-end que as exercitam; cenários determinísticos de falha usam adaptadores locais. O tenant de teste deve ter organizador com calendário/Teams, consentimento para permissões Graph de calendário e, para o cenário de ata automática, política e permissão próprias para transcrição. Nunca usar conta, bucket, banco ou chave de produção. SMTP de teste é capturado no Mailpit; chaves VAPID de teste são próprias de cada origem. Gates externos não usam identidades, destinatários, chaves ou dados de produção.
+- Integrações Microsoft 365 e IA em sandbox com credenciais de teste para cenários end-to-end que as exercitam; cenários determinísticos de falha usam adaptadores locais. O tenant de teste precisa de organizador Teams, `OnlineMeetings.ReadWrite.All`, consentimento administrativo e política de acesso da aplicação para esse organizador; para ata automática, use política e permissão próprias de transcrição. Nunca usar conta, bucket, banco ou chave de produção. SMTP de teste é capturado no Mailpit; chaves VAPID de teste são próprias de cada origem. Gates externos não usam identidades, destinatários, chaves ou dados de produção.
 - `localhost` é permitido para teste de service worker; host remoto precisa HTTPS válido. Não colocar segredos em `appsettings` públicos, `wwwroot`, build args, manifesto ou repositório.
 
 ## Stack local prevista
@@ -58,7 +57,7 @@ Na área interna, um administrador pode abrir **Equipe interna** (`/administrati
 | --- | --- | --- |
 | Acesso e portabilidade | Criar parceiro/usuário, reduzir escopo, tentar link direto; criar nova versão de modelo aprovado, desativar o modelo e consultar documento anterior; configurar separadamente ações de IA e tentar chamada direta sem permissão; enviar comandos JSON e upload com token CSRF válido/ausente/inválido; rodar AdminCore e a mesma UI administrativa no host de referência com catálogo, persistência e tema próprios | 403/404 sem conteúdo indevido e sem chamada à IA; 400 antes de mutação sem CSRF válido; versão aprovada não é reescrita, modelo desativado não é selecionado e documentos anteriores mantêm versão exata; núcleo não depende de Justina/Supabase/tema; UI aplica tokens e componentes do outro host sem cópia ou alteração do núcleo; SC-005 |
 | Lead e distribuição | Parceiro registra lead; equipe interna cadastra em nome de parceiro; tentar omitir parceiro ou usar outro vínculo; atribuir manualmente e ativar rodízio com/sem comercial ativo | 400 por ausência de parceiro sem atendimento parcial; 403/404 fora de escopo; vínculo obrigatório e autoria preservados, fila/aviso coerentes; SC-001 |
-| Agenda | Duas instâncias solicitam simultaneamente mesmo organizador/intervalo para atendimentos distintos e chaves diferentes; testar retries, crash, reconciliação, reagendamento sobre o próprio evento e outro evento sobreposto; no tenant, conferir todas as caixas de teste por até 5 min após confirmação | Só uma reserva admitida, outra 409; nenhum segundo POST Graph; 202 é pendente; timeout conserva reserva; evento/link verificados antes de confirmar; mudança externa tem pendência/reconciliação, sem promessa de atomicidade com Outlook; SC-002/003 |
+| Convites de reunião | Encaminhar pedido a comercial com inscrição push ativa e e-mail; escolher sugestão futura; verificar SMTP e conteúdo `.ics` para parceiro, cliente e comercial | Push enfileirado, e-mail de encaminhamento enfileirado, reunião Teams criada sem escrita de calendário e três convites com mesmo horário/fuso/link; falha Graph não confirma; opção passada não gera convites; SC-002/003 |
 | Ata e pré-contrato | No tenant de teste, produzir transcrição com permissão/política válidas; repetir sem transcrição, sem permissão da ação de IA, sem autorização de uso, com autorização revogada e sem política de papéis/artefatos derivados aprovada; revogar autorização/permissão após enfileirar e antes da execução do worker; conferir dados incertos e confirmar ata elegível sem comando separado de primeira geração; repetir confirmação, concorrer workers, testar modelo ausente/desativado, dado insuficiente, escolha ambígua e retomada; revogar permissão do pré-contrato após enfileirar e antes da IA | Link Teams sozinho não gera ata; autorização exige ator/papel, reunião, fonte, finalidade, evidência e estado auditáveis; sem artefato/autorização vigente/política aprovada/permissão de IA não há envio de conteúdo à IA, inclusive de intenção pendente, e ata manual permanece possível; confirmação e intenção são atômicas; sem avanço não há geração; bloqueio preserva ata confirmada; escolha/retomada conserva operação e só uma minuta; permissão e modelo são revalidados; pré-contrato `generated`, nunca aprovado; SC-004 |
 | Arquivos e envio de lista | Gerar rascunho de lista aprovada, ajustar com revisão esperada, consultar como parceiro antes do envio, efetivar envio e repetir; simular revisão desatualizada e falha de notificação; enviar PDF para item publicado e consultar por parceiro autorizado e outro parceiro | Rascunho interno sem aviso e sem visibilidade ao parceiro; envio publica revisão e intenção única atomicamente; repetição não duplica aviso; conflito 409 não publica outra revisão; falha do aviso mantém lista enviada e identificável; objeto privado no Storage local e vínculo no PostgreSQL, sem acesso entre parceiros; recebido não significa suficiente; SC-005/006 |
 | Retenção provisória | Avançar relógio sem política de retenção | Reunião/ata/PDF permanecem disponíveis a autorizados; SC-010 |

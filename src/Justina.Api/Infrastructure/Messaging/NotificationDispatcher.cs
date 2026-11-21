@@ -44,6 +44,22 @@ public sealed class NotificationDispatcher(
         return count;
     }
 
+    public async Task<int> EnqueueRequiredPushAsync(Guid eventId, Guid recipientUserId, Guid createdByUserId,
+        string audience, string origin, string eventType, CancellationToken cancellationToken = default)
+    {
+        if (!NotificationRules.IsRequiredPush(audience, eventType, NotificationChannels.Push))
+            throw new ArgumentException("The event is not configured for required push delivery.", nameof(eventType));
+        var now = clock.GetUtcNow();
+        var ids = await db.PushSubscriptions.AsNoTracking().Where(x => x.UserId == recipientUserId
+            && x.Audience == audience && x.Origin == origin && x.State == PushSubscriptionStates.Active
+            && (x.ExpirationTime == null || x.ExpirationTime > now)).Select(x => x.Id).ToArrayAsync(cancellationToken);
+        var count = 0;
+        foreach (var id in ids)
+            count += await AddIfMissing(eventId, recipientUserId, id, createdByUserId, audience, origin,
+                NotificationChannels.Push, now, cancellationToken);
+        return count;
+    }
+
     private async Task<int> AddIfMissing(Guid eventId, Guid recipientId, Guid? subscriptionId, Guid creatorId,
         string audience, string origin, string channel, DateTimeOffset now, CancellationToken ct)
     {
@@ -152,9 +168,10 @@ public sealed class NotificationDeliveryProcessor(
         if (item is null || item.Status is not (NotificationStates.Pending or NotificationStates.Unknown)) return;
         var action = await db.AttendanceEvents.AsNoTracking().Where(x => x.Id == item.EventId)
             .Select(x => x.Action).SingleOrDefaultAsync(ct);
-        if (action is null || !await db.NotificationPreferences.AnyAsync(x => x.UserId == item.RecipientUserId
+        var requiredPush = NotificationRules.IsRequiredPush(item.Audience, action, item.Channel);
+        if (action is null || (!requiredPush && !await db.NotificationPreferences.AnyAsync(x => x.UserId == item.RecipientUserId
                 && x.Audience == item.Audience && x.Origin == item.Origin && x.EventType == action
-                && x.Channel == item.Channel && x.IsEnabled, ct))
+                && x.Channel == item.Channel && x.IsEnabled, ct)))
         { await CompleteWithoutSendAsync(item, now, "notification.preference.disabled", ct); return; }
         if (!await IsAuthorizedAsync(item, now, ct))
         { await CompleteWithoutSendAsync(item, now, "notification.authorization.revoked", ct); return; }
@@ -164,9 +181,9 @@ public sealed class NotificationDeliveryProcessor(
         db.DeliveryAttempts.Add(attempt);
         await db.SaveChangesAsync(ct);
         var authorizedImmediatelyBeforeSend = await IsAuthorizedAsync(item, clock.GetUtcNow(), ct).ConfigureAwait(false)
-            && await db.NotificationPreferences.AnyAsync(x => x.UserId == item.RecipientUserId
+            && (requiredPush || await db.NotificationPreferences.AnyAsync(x => x.UserId == item.RecipientUserId
                 && x.Audience == item.Audience && x.Origin == item.Origin && x.EventType == action
-                && x.Channel == item.Channel && x.IsEnabled, ct);
+                && x.Channel == item.Channel && x.IsEnabled, ct));
         if (!await OwnsClaimAsync(item, attempt, clock.GetUtcNow(), ct)) return;
         if (!authorizedImmediatelyBeforeSend)
         {

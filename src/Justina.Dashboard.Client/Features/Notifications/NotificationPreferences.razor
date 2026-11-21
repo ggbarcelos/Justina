@@ -7,7 +7,7 @@
     <header class="notification-preferences__header">
         <p class="notification-preferences__eyebrow">Conta interna</p>
         <h1 id="notification-preferences-title">Notificações</h1>
-        <p>Ative notificações neste navegador e escolha quais avisos push deseja receber. Esta opção é separada dos resumos offline.</p>
+        <p>Ative notificações neste navegador para receber avisos. Alguns avisos de trabalho são obrigatórios e não podem ser desativados.</p>
     </header>
 
     @if (_loading)
@@ -55,9 +55,13 @@
                     {
                         <li @key="preference.EventType">
                             <label>
-                                <input type="checkbox" checked="@preference.IsEnabled" disabled="@_busy"
+                                <input type="checkbox" checked="@preference.IsEnabled" disabled="@(_busy || preference.IsRequired)"
                                        @onchange="args => UpdatePreferenceAsync(preference, args.Value is true)" />
                                 <span>@EventLabel(preference.EventType)</span>
+                                @if (preference.IsRequired)
+                                {
+                                    <small>Obrigatório</small>
+                                }
                             </label>
                         </li>
                     }

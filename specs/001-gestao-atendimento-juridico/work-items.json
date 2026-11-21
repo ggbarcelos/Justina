@@ -3302,9 +3302,16 @@
       "dependencies": [],
       "scopeHash": "8e1719509b649d7386cfd923c79ff654cfff6f201da64f8f11b7d754ae6139bf",
       "syncStatus": "pending",
-      "syncPendingReason": "GitHub MCP returned 401 Bad credentials for issue and Project reads. Verify whether the stable key already exists, then create/update the issue and Project item and read them back; no alternate write path is authorized.",
+  "syncPendingReason": "T135 scope was revised locally on 2026-11-21 after the user removed individual-calendar connection and availability checks from partner-suggested meetings. GitHub MCP returned 401 Bad credentials for issue and Project reads. Update the existing issue and Project item, then read them back when the configured MCP is available; no alternate write path is authorized.",
       "parentIssueNumber": 5,
-      "implementationStatus": "In Progress: implementation applied; API Release build passed with 0 errors and 0 warnings. Two Dashboard Release build attempts and one Debug attempt produced no output and were interrupted after about 100, 75, and 60 seconds; the client remains unverified and tests were not run. Partner audience receives no internal meeting participant identity or Outlook connection state. Dashboard availability results are bound to attendance and participant, refreshed with version tokens, and invalidated on reload or failed refresh. The lead CRM owner remains unchanged."
+  "scopeHistory": [
+    {
+      "date": "2026-11-21",
+      "previousScope": "Implementar escolha do comercial interno participante em cada solicitação recebida do parceiro, sem alterar o responsável CRM; listar somente comerciais internos ativos e elegíveis, persistir o participante separado de AssignedToUserId, comparar cada opção em intervalo UTC de 60 minutos com sua agenda Outlook individual, revalidar a opção antes de aceitar, recusar conflito/falha inconclusiva e permitir confirmação manual explícita após acordo externo somente quando não houver conexão Outlook. Atualizar os fluxos internos de reunião, auditoria, DTOs, migração e snapshot EF.",
+      "reason": "O usuário definiu que reuniões sugeridas pelo parceiro não devem conectar, ler nem escrever agendas individuais. O comercial escolhido recebe e-mail e push e, ao confirmar uma opção, os participantes recebem convite iCalendar com link Teams standalone."
+    }
+  ],
+  "implementationStatus": "In Progress: revised flow implemented. API, Worker, integration-test and unit-test Release builds pass (0 errors; NU1900 vulnerability-feed warnings remain). All 196 unit tests pass; Graph online-meeting adapter tests pass 3/3; invitation composer tests pass 2/2; anonymous meeting routes pass 7/7 after fixing an API endpoint service-binding startup failure. The Dashboard build still emits no output and has been interrupted after four bounded attempts, so its Razor/client compilation remains unverified. PostgreSQL-backed meeting workflow tests were not run: JUSTINA_TEST_POSTGRES is unset and the local Docker/Colima daemon reports containerd blob I/O errors. SMTP delivery, real Graph tenant policy, physical push delivery and VPS runtime remain unverified. Administrators forward requests; each commercial sees only requests assigned to them and only that participant can confirm. No individual calendar is connected/read/written; confirmation creates a standalone Teams link and queues separate iCalendar invitations for the requester, client and commercial. T135 remains In Progress until the client and isolated end-to-end gates pass."
     }
   },
   "reconciliation": {
