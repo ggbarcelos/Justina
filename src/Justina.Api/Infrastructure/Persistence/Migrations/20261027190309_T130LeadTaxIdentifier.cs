@@ -26,11 +26,14 @@ public partial class _20261027190309_T130LeadTaxIdentifier : Migration
             maxLength: 14,
             nullable: true);
 
-        migrationBuilder.AddCheckConstraint(
-            name: "ck_leads_party_identification",
-            schema: "justina",
-            table: "leads",
-            sql: "(party_kind = 'unknown' AND tax_identifier IS NULL AND legal_name IS NULL) OR (party_kind = 'individual' AND tax_identifier ~ '^[0-9]{11}$' AND legal_name IS NULL) OR (party_kind = 'company' AND tax_identifier IS NOT NULL AND length(btrim(legal_name)) > 0)");
+        // Existing leads may have been classified before tax identifiers were collected.
+        // Preserve them while enforcing the rule for all new or changed rows.
+        migrationBuilder.Sql("""
+            ALTER TABLE justina.leads ADD CONSTRAINT ck_leads_party_identification
+            CHECK ((party_kind = 'unknown' AND tax_identifier IS NULL AND legal_name IS NULL)
+                OR (party_kind = 'individual' AND tax_identifier ~ '^[0-9]{11}$' AND legal_name IS NULL)
+                OR (party_kind = 'company' AND tax_identifier IS NOT NULL AND length(btrim(legal_name)) > 0)) NOT VALID;
+            """);
     }
 
     /// <inheritdoc />
