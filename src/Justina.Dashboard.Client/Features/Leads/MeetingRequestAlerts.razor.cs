@@ -15,6 +15,7 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
     private readonly Dictionary<Guid, MeetingScheduleInput> _scheduleInputs = [];
     private readonly Dictionary<Guid, MeetingRequestAvailabilitySummary> _availabilityByAttendance = [];
     private readonly Dictionary<Guid, long> _availabilityRequestVersions = [];
+    private readonly HashSet<Guid> _availabilityLoading = [];
     private long _availabilityRequestVersion;
     private bool _isLoading = true;
     private bool _busy;
@@ -37,6 +38,7 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
         _availabilityRequestVersion++;
         _availabilityRequestVersions.Clear();
         _availabilityByAttendance.Clear();
+        _availabilityLoading.Clear();
         _isLoading = true;
         _error = null;
         try
@@ -176,7 +178,7 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
         input.ParticipantUserId = Guid.TryParse(args.Value?.ToString(), out var participantUserId)
             ? participantUserId
             : null;
-        _availabilityByAttendance.Remove(item.AttendanceId);
+        InvalidateAvailability(item.AttendanceId);
         _error = null;
         if (input.ParticipantUserId is Guid selectedParticipant)
             await RefreshAvailabilityAsync(item, selectedParticipant);
@@ -198,6 +200,7 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
         var requestVersion = ++_availabilityRequestVersion;
         _availabilityRequestVersions[item.AttendanceId] = requestVersion;
         _availabilityByAttendance.Remove(item.AttendanceId);
+        _availabilityLoading.Add(item.AttendanceId);
         _error = null;
         try
         {
@@ -219,7 +222,22 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
             _availabilityByAttendance.Remove(item.AttendanceId);
             _error = "Não foi possível consultar a agenda do participante. Nenhum horário foi considerado livre.";
         }
+        finally
+        {
+            if (IsCurrentAvailabilityRequest(item.AttendanceId, requestVersion))
+                _availabilityLoading.Remove(item.AttendanceId);
+        }
     }
+
+    private void InvalidateAvailability(Guid attendanceId)
+    {
+        var requestVersion = ++_availabilityRequestVersion;
+        _availabilityRequestVersions[attendanceId] = requestVersion;
+        _availabilityByAttendance.Remove(attendanceId);
+        _availabilityLoading.Remove(attendanceId);
+    }
+
+    private bool IsAvailabilityLoading(Guid attendanceId) => _availabilityLoading.Contains(attendanceId);
 
     private bool IsCurrentAvailabilityRequest(Guid attendanceId, long requestVersion) =>
         _availabilityRequestVersions.TryGetValue(attendanceId, out var currentVersion)
@@ -240,6 +258,7 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
     {
         if (_requests.FirstOrDefault(item => item.AttendanceId == attendanceId) is { } request
             && IsOptionPast(request, optionId)) return "Horário expirado";
+        if (IsAvailabilityLoading(attendanceId)) return "Conferindo agenda…";
         if (!TryGetCurrentAvailability(attendanceId, out var availability)) return "Agenda ainda não conferida";
         var option = availability.Options.FirstOrDefault(item => item.Id == optionId);
         if (option is null) return "Agenda ainda não conferida";
@@ -328,7 +347,17 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
         _ => "Pedido de reunião"
     };
 
-    private void SetSelectedOption(Guid attendanceId, Guid optionId) => GetScheduleInput(attendanceId).SelectedOptionId = optionId;
+    private async Task SelectOptionAsync(MeetingRequestSummary item, Guid optionId)
+    {
+        var input = GetScheduleInput(item.AttendanceId);
+        input.SelectedOptionId = optionId;
+        if (input.ParticipantUserId is Guid participantUserId
+            && !IsAvailabilityLoading(item.AttendanceId)
+            && !TryGetCurrentAvailability(item.AttendanceId, out _))
+        {
+            await RefreshAvailabilityAsync(item, participantUserId);
+        }
+    }
 
     private sealed class MeetingScheduleInput
     {

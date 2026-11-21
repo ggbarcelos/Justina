@@ -2,6 +2,11 @@
     align-items: center;
 }
 
+.meeting-alerts .lead-button:disabled {
+    cursor: not-allowed;
+    opacity: .62;
+}
+
 .meeting-alerts__header .lead-button {
     flex: 0 0 auto;
 }
