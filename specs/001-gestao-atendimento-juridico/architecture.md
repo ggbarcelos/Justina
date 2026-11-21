@@ -2,6 +2,8 @@
 
 **Fonte funcional**: [spec.md](spec.md) · **Plano**: [plan.md](plan.md) · **Constituição**: [../../.specify/memory/constitution.md](../../.specify/memory/constitution.md) · **Convenção global**: `/Users/banana/.codex/memories/vertical-slice-conventions.md`.
 
+Na migração T130, o PostgreSQL instala a restrição de identificação de lead com `NOT VALID`: registros anteriores aos campos de CPF/CNPJ e razão social são preservados, enquanto inserções e alterações passam pela restrição. Um lead legado incompatível precisa ter sua identificação regularizada antes de ser alterado; após regularizar todos, o operador pode validar a restrição. A migração não inventa identificadores nem altera a classificação histórica.
+
 ## Alcance e fronteiras
 
 US1–US5 e US9 compõem a entrega inicial. US6 (análise e parecer), US7 (contratação) e US8 (execução) têm limites previstos, sem endpoint operacional prematuro. A arquitetura agrupa casos de uso por fatias, atravessando UI/API/aplicação/persistência, mas preserva cada runtime e nível de confiança. O acesso é exclusivo da equipe interna e de parceiros comerciais; cliente final não possui conta nem jornada própria. `Attendance.PartnerId` é obrigatório desde a criação; `CreatedByUserId` identifica quem registrou, inclusive ao agir em nome do parceiro.
