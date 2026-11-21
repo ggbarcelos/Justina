@@ -3,8 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Channels;
 using Justina.Api.Features.CalendarConnections;
+using Justina.Api.IntegrationTests.Infrastructure;
 using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.IntegrationTests.Features.Access;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
@@ -21,18 +23,13 @@ public sealed class LeadCrmSignalRTests
     public async Task Authenticated_internal_hub_receives_generic_refresh_after_lead_creation()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var factory = new AuthApiFactory();
         var outlook = new ConnectedOutlookMeetingProvider();
-        using var schedulingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IOutlookMeetingAvailabilityProvider>();
-            services.AddSingleton<IOutlookMeetingAvailabilityProvider>(outlook);
-        }));
-        await LeadFlowTestSupport.RequireDatabaseAsync(schedulingFactory, ct);
-        await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(schedulingFactory, ct);
-        var admin = await schedulingFactory.CreateUserAsync(emailConfirmed: true, ct);
-        await LeadFlowTestSupport.AssignRoleAsync(schedulingFactory, admin.Id, "commercial", ct);
-        using var client = schedulingFactory.CreateInternalClient();
+        using var factory = new LeadCrmSignalRApiFactory(outlook);
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
+        await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
+        var admin = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        await LeadFlowTestSupport.AssignRoleAsync(factory, admin.Id, "commercial", ct);
+        using var client = factory.CreateInternalClient();
         Guid? attendanceId = null;
         try
         {
@@ -47,7 +44,7 @@ public sealed class LeadCrmSignalRTests
             await using var connection = new HubConnectionBuilder().WithUrl(dashboardUri, options =>
             {
                 options.Transports = HttpTransportType.LongPolling;
-                options.HttpMessageHandlerFactory = _ => schedulingFactory.Server.CreateHandler();
+                options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
                 options.Headers["Cookie"] = cookie;
                 options.Headers["X-Forwarded-For"] = "127.0.0.1";
                 options.Headers["X-Forwarded-Proto"] = "https";
@@ -66,7 +63,7 @@ public sealed class LeadCrmSignalRTests
                 new Uri("https://partner.justina.test/api/v1/hubs/lead-crm"), options =>
                 {
                     options.Transports = HttpTransportType.LongPolling;
-                    options.HttpMessageHandlerFactory = _ => schedulingFactory.Server.CreateHandler();
+                    options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
                     options.Headers["Cookie"] = partner.Client.DefaultRequestHeaders.GetValues("Cookie").Single();
                     options.Headers["X-Forwarded-For"] = "127.0.0.1";
                     options.Headers["X-Forwarded-Proto"] = "https";
@@ -127,8 +124,22 @@ public sealed class LeadCrmSignalRTests
         }
         finally
         {
-            if (attendanceId is { } id) await LeadFlowTestSupport.DeleteLeadRecordsAsync(schedulingFactory, id, ct);
-            await schedulingFactory.DeleteUserAsync(admin.Id, ct);
+            if (attendanceId is { } id) await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, ct);
+            await factory.DeleteUserAsync(admin.Id, ct);
         }
+    }
+}
+
+internal sealed class LeadCrmSignalRApiFactory(IOutlookMeetingAvailabilityProvider outlook)
+    : JustinaWebApplicationFactory
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IOutlookMeetingAvailabilityProvider>();
+            services.AddSingleton(outlook);
+        });
     }
 }
