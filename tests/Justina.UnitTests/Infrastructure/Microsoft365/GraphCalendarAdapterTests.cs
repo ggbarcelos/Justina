@@ -279,6 +279,36 @@ public sealed class GraphCalendarAdapterTests
                 "organizer@example.com", StartAt, EndAt, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Graph_api_failures_expose_only_normalized_diagnostics()
+    {
+        var response = Json(HttpStatusCode.BadRequest, """
+            {"error":{"code":"ErrorInvalidRequest","message":"private attendee details"}}
+            """);
+        var handler = new RecordingHandler((_, _) => response);
+        var draft = new GraphCalendarEventDraft(
+            "Intake",
+            StartAt,
+            EndAt,
+            "UTC",
+            [new GraphCalendarAttendeeDraft("private@example.com", "Private attendee")],
+            "Initial notes");
+
+        var exception = await Assert.ThrowsAsync<GraphCalendarApiException>(() =>
+            CreateAdapter(handler).CreateTeamsEventAsync(
+                "organizer@example.com",
+                draft,
+                "stable-transaction",
+                "meeting-marker",
+                TestContext.Current.CancellationToken));
+
+        Assert.Equal("create event", exception.Operation);
+        Assert.Equal((HttpStatusCode?)HttpStatusCode.BadRequest, exception.StatusCode);
+        Assert.Equal("ErrorInvalidRequest", exception.GraphErrorCode);
+        Assert.DoesNotContain("private attendee", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("private@example.com", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static GraphCalendarAdapter CreateAdapter(RecordingHandler handler) =>
         new(new HttpClient(handler), new StubTokenProvider());
 

@@ -397,6 +397,12 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
                 exception.Operation, (int?)exception.StatusCode, exception.Code);
             throw new OutlookCalendarConsentRequiredException();
         }
+        catch (GraphCalendarApiException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+        {
+            logger?.LogWarning("Outlook meeting authorization failed: {Operation}, HTTP {Status}, code {Code}",
+                exception.Operation, (int?)exception.StatusCode, exception.GraphErrorCode);
+            throw new OutlookCalendarConsentRequiredException();
+        }
         catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
         {
             logger?.LogWarning("Outlook meeting authorization failed: HTTP {Status}", (int?)exception.StatusCode);
@@ -405,9 +411,15 @@ public sealed class OutlookConnectionHandler(JustinaDbContext db, IConfiguration
         catch (Exception exception) when (exception is HttpRequestException or JsonException
             or CryptographicException or FormatException or InvalidOperationException or ArgumentException)
         {
-            if (exception is OutlookProviderException provider)
+            if (exception is GraphCalendarApiException graph)
+                logger?.LogWarning("Outlook meeting creation failed: {Operation}, HTTP {Status}, code {Code}",
+                    graph.Operation, (int?)graph.StatusCode, graph.GraphErrorCode);
+            else if (exception is OutlookProviderException provider)
                 logger?.LogWarning("Outlook meeting creation failed: {Operation}, HTTP {Status}, code {Code}",
                     provider.Operation, (int?)provider.StatusCode, provider.Code);
+            else if (exception is HttpRequestException http)
+                logger?.LogWarning("Outlook meeting creation failed: {FailureType}, HTTP {Status}",
+                    exception.GetType().Name, (int?)http.StatusCode);
             else
                 logger?.LogWarning("Outlook meeting creation failed: {FailureType}", exception.GetType().Name);
 
