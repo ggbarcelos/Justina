@@ -28,11 +28,11 @@ public sealed class LeadCrmSignalRTests
             services.RemoveAll<IOutlookMeetingAvailabilityProvider>();
             services.AddSingleton<IOutlookMeetingAvailabilityProvider>(outlook);
         }));
-        await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
-        await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
-        var admin = await factory.CreateUserAsync(emailConfirmed: true, ct);
-        await LeadFlowTestSupport.AssignRoleAsync(factory, admin.Id, "commercial", ct);
-        using var client = factory.CreateInternalClient(schedulingFactory);
+        await LeadFlowTestSupport.RequireDatabaseAsync(schedulingFactory, ct);
+        await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(schedulingFactory, ct);
+        var admin = await schedulingFactory.CreateUserAsync(emailConfirmed: true, ct);
+        await LeadFlowTestSupport.AssignRoleAsync(schedulingFactory, admin.Id, "commercial", ct);
+        using var client = schedulingFactory.CreateInternalClient();
         Guid? attendanceId = null;
         try
         {
@@ -127,8 +127,8 @@ public sealed class LeadCrmSignalRTests
         }
         finally
         {
-            if (attendanceId is { } id) await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, ct);
-            await factory.DeleteUserAsync(admin.Id, ct);
+            if (attendanceId is { } id) await LeadFlowTestSupport.DeleteLeadRecordsAsync(schedulingFactory, id, ct);
+            await schedulingFactory.DeleteUserAsync(admin.Id, ct);
         }
     }
 }
