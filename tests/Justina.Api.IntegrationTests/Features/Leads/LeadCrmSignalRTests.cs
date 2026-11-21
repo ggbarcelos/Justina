@@ -2,12 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Channels;
+using Justina.Api.Features.CalendarConnections;
 using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.IntegrationTests.Features.Access;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.TestHost;
 
 namespace Justina.Api.IntegrationTests.Features.Leads;
 
@@ -19,11 +22,17 @@ public sealed class LeadCrmSignalRTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new AuthApiFactory();
+        var outlook = new ConnectedOutlookMeetingProvider();
+        using var schedulingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IOutlookMeetingAvailabilityProvider>();
+            services.AddSingleton<IOutlookMeetingAvailabilityProvider>(outlook);
+        }));
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var admin = await factory.CreateUserAsync(emailConfirmed: true, ct);
         await LeadFlowTestSupport.AssignRoleAsync(factory, admin.Id, "commercial", ct);
-        using var client = factory.CreateInternalClient();
+        using var client = factory.CreateInternalClient(schedulingFactory);
         Guid? attendanceId = null;
         try
         {
@@ -38,7 +47,7 @@ public sealed class LeadCrmSignalRTests
             await using var connection = new HubConnectionBuilder().WithUrl(dashboardUri, options =>
             {
                 options.Transports = HttpTransportType.LongPolling;
-                options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
+                options.HttpMessageHandlerFactory = _ => schedulingFactory.Server.CreateHandler();
                 options.Headers["Cookie"] = cookie;
                 options.Headers["X-Forwarded-For"] = "127.0.0.1";
                 options.Headers["X-Forwarded-Proto"] = "https";
@@ -57,7 +66,7 @@ public sealed class LeadCrmSignalRTests
                 new Uri("https://partner.justina.test/api/v1/hubs/lead-crm"), options =>
                 {
                     options.Transports = HttpTransportType.LongPolling;
-                    options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
+                    options.HttpMessageHandlerFactory = _ => schedulingFactory.Server.CreateHandler();
                     options.Headers["Cookie"] = partner.Client.DefaultRequestHeaders.GetValues("Cookie").Single();
                     options.Headers["X-Forwarded-For"] = "127.0.0.1";
                     options.Headers["X-Forwarded-Proto"] = "https";
@@ -105,7 +114,7 @@ public sealed class LeadCrmSignalRTests
             }
             using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", loginCsrf,
-                new { expectedVersion = 3, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
+                new { expectedVersion = 3, selectedOptionId = meetingOptionId }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
             await ExpectRefreshAsync();
             using var partnerTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

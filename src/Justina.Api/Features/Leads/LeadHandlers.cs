@@ -8,6 +8,7 @@ using Justina.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Net.Mail;
 
 namespace Justina.Api.Features.Leads;
 
@@ -104,7 +105,7 @@ public sealed record MeetingRequestVersionRequest(long ExpectedVersion);
 public sealed record MeetingRequestForwardRequest(Guid ParticipantUserId, long ExpectedVersion);
 public sealed record MeetingTimeSuggestionRequest(DateTimeOffset At);
 public sealed record MeetingRequestCreateRequest(IReadOnlyList<MeetingTimeSuggestionRequest>? Suggestions, string? TimeZoneId, long ExpectedVersion);
-public sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, string? MeetingUrl, long ExpectedVersion, bool ConfirmedExternally);
+public sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, long ExpectedVersion);
 public sealed record MeetingRequestOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, bool IsSelected);
 public sealed record MeetingRequestParticipantSummary(Guid ParticipantUserId, string Name, bool CalendarConnected);
 public sealed record MeetingRequestAvailabilityOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, string Status);
@@ -870,10 +871,8 @@ public sealed class LeadCommandHandler(
     {
         if (!TryGetInternalActor(context, out var actor)) return Results.Unauthorized();
         if (!await CanManageMeetingRequestsAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false)) return Results.Forbid();
-        if (request is null || request.ExpectedVersion < 1 || request.SelectedOptionId == Guid.Empty
-            || (request.MeetingUrl is { Length: > 2048 })
-            || (!string.IsNullOrWhiteSpace(request.MeetingUrl) && (!Uri.TryCreate(request.MeetingUrl, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps)))
-            return InvalidField("meeting", "Escolha uma das opções enviadas e informe um link HTTPS opcional.");
+        if (request is null || request.ExpectedVersion < 1 || request.SelectedOptionId == Guid.Empty)
+            return InvalidField("meeting", "Escolha uma das opções enviadas pelo parceiro.");
         var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId && !item.IsDeleted, cancellationToken).ConfigureAwait(false);
         if (attendance is null) return Results.NotFound();
         if (attendance.Revision != request.ExpectedVersion || attendance.MeetingRequestStatus != MeetingRequestStates.Forwarded)
@@ -903,20 +902,60 @@ public sealed class LeadCommandHandler(
                 extensions: new Dictionary<string, object?> { ["code"] = "outlook_calendar_unavailable" });
         }
 
-        if (!availability.CalendarConnected && !request.ConfirmedExternally)
-            return Results.Conflict(new { code = "external_confirmation_required" });
-        if (availability.CalendarConnected
-            && availability.Options.Single().Status != OutlookAvailabilityStatus.Available)
+        if (!availability.CalendarConnected)
+            return Results.Conflict(new { code = "meeting_calendar_required" });
+        if (availability.Options.Single().Status != OutlookAvailabilityStatus.Available)
             return Results.Conflict(new { code = "meeting_option_unavailable" });
+
+        var lead = await dbContext.Leads.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == attendance.LeadId, cancellationToken).ConfigureAwait(false);
+        if (lead is null) return Results.NotFound();
+        var participantIdentity = await userManager.FindByIdAsync(participantUserId.ToString()).ConfigureAwait(false);
+        if (participantIdentity is null) return Results.Conflict(new { code = "meeting_invitee_email_required" });
+        var attendees = new[]
+        {
+            (Email: attendance.MeetingRequesterEmail, Name: attendance.MeetingRequesterName),
+            (Email: lead.Email, Name: lead.Name),
+            (Email: participantIdentity.Email, Name: participantIdentity.UserName)
+        };
+        if (attendees.Any(item => !IsValidMeetingEmail(item.Email)))
+            return Results.Conflict(new { code = "meeting_invitee_email_required" });
+        var uniqueAttendees = attendees
+            .Select(item => new OutlookMeetingAttendee(item.Email!.Trim(), item.Name))
+            .DistinctBy(item => item.EmailAddress, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        OutlookScheduledMeeting scheduledMeeting;
+        try
+        {
+            scheduledMeeting = await outlookAvailabilityProvider.CreateTeamsMeetingAsync(participantUserId,
+                new OutlookMeetingInviteRequest(attendance.Id, $"Reunião Justina — {lead.Name}",
+                    selectedOption.ProposedAt, selectedOption.ProposedAt.Add(MeetingRequestDuration),
+                    selectedOption.TimeZoneId, uniqueAttendees), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OutlookCalendarConsentRequiredException)
+        {
+            return Results.Conflict(new { code = "outlook_consent_required" });
+        }
+        catch (OutlookCalendarBusyException)
+        {
+            return Results.Conflict(new { code = "meeting_option_unavailable" });
+        }
+        catch (OutlookCalendarUnavailableException)
+        {
+            return Results.Problem(title: "Não foi possível criar o convite na agenda deste comercial. A reunião não foi confirmada.",
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                extensions: new Dictionary<string, object?> { ["code"] = "outlook_calendar_unavailable" });
+        }
 
         now = timeProvider.GetUtcNow();
         if (selectedOption.ProposedAt <= now)
             return Results.Conflict(new { code = "meeting_option_passed" });
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         selectedOption.MarkSelected(now);
-        attendance.ScheduleMeeting(selectedOption.ProposedAt, selectedOption.TimeZoneId, request.MeetingUrl, now);
+        attendance.ScheduleMeeting(selectedOption.ProposedAt, selectedOption.TimeZoneId, scheduledMeeting.JoinUrl, now);
         var meetingScheduledEvent = new AttendanceEvent(attendance.Id, actor.AdminUserId,
-            availability.CalendarConnected ? "meeting.scheduled" : "meeting.scheduled.manual", "attendance",
+            "meeting.scheduled", "attendance",
             attendance.Id, attendance.Revision, now, MeetingRequestStates.Forwarded, MeetingRequestStates.Scheduled);
         dbContext.AttendanceEvents.Add(meetingScheduledEvent);
         try
@@ -939,6 +978,11 @@ public sealed class LeadCommandHandler(
         await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
         return Results.Ok(new LeadEditResponse(attendance.Id, attendance.Revision));
     }
+
+    private static bool IsValidMeetingEmail(string? email) =>
+        !string.IsNullOrWhiteSpace(email)
+        && MailAddress.TryCreate(email.Trim(), out var address)
+        && string.Equals(address.Address, email.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private async Task<RequestActor?> TryGetPartnerLeadActorAsync(HttpContext context, CancellationToken cancellationToken)
     {

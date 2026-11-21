@@ -148,24 +148,13 @@
                                         </fieldset>
                                         @if (input.ParticipantUserId is not null && !participantHasCalendar)
                                         {
-                                            <label class="meeting-alert__manual-confirmation">
-                                                <input type="checkbox" checked="@input.ConfirmedExternally" @onchange="args => SetExternalConfirmation(item.AttendanceId, args)" disabled="@_busy" />
-                                                <span>Confirmei este horário com o participante e o cliente por fora do Justina.</span>
-                                            </label>
+                                            <p class="meeting-alert__calendar-note" role="status">Conecte o Outlook do comercial selecionado para conferir o horário e criar a reunião na agenda dele.</p>
                                         }
                                         else if (HasCurrentAvailability(item.AttendanceId))
                                         {
-                                            <p class="meeting-alert__calendar-note" role="status">A disponibilidade será conferida novamente ao salvar.</p>
+                                            <p class="meeting-alert__calendar-note" role="status">Ao confirmar, o Justina cria a reunião no Outlook do comercial e envia o convite ao parceiro, cliente e participante interno.</p>
                                         }
-                                        <label>
-                                            Link da reunião <span>(opcional · HTTPS)</span>
-                                            <input type="url" value="@input.MeetingUrl" @oninput="args => SetMeetingUrl(item.AttendanceId, args)" placeholder="https://…" disabled="@_busy" />
-                                            @if (!string.IsNullOrEmpty(MeetingUrlHint(input.MeetingUrl)))
-                                            {
-                                                <small class="meeting-alert__field-error" role="alert">@MeetingUrlHint(input.MeetingUrl)</small>
-                                            }
-                                        </label>
-                                        <button class="lead-button lead-button--primary" type="submit" disabled="@(!CanSchedule(item, input))">@(_busyAttendanceId == item.AttendanceId ? "Salvando…" : "Confirmar horário")</button>
+                                        <button class="lead-button lead-button--primary" type="submit" disabled="@(!CanSchedule(item, input))">@(_busyAttendanceId == item.AttendanceId ? "Criando reunião…" : "Criar reunião e enviar convites")</button>
                                     </form>
                                     <button class="lead-button lead-button--secondary" type="button" @onclick="() => RequestMoreOptionsAsync(item)" disabled="@_busy">Nenhuma opção serve? Pedir novos horários</button>
                                     }

@@ -5,16 +5,20 @@
 No Dashboard, abrir **Minha agenda** ou `/profile/calendar` e clicar em
 **Conectar conta Microsoft**. Há um único conector Microsoft para Outlook.com
 pessoal gratuito e Microsoft 365 de trabalho ou escola; a pessoa escolhe a conta ao
-entrar na tela Microsoft e autoriza a leitura da agenda. A Justina não
-solicita nem armazena a senha Microsoft. Não é necessário abrir o Microsoft Entra,
-cadastrar aplicativos ou alterar configurações no perfil de cada integrante.
+entrar na tela Microsoft e autoriza a consulta de horários e a criação de reuniões
+na própria agenda. A Justina não solicita nem armazena a senha Microsoft. Não é
+necessário abrir o Microsoft Entra nem cadastrar aplicativos no perfil de cada
+integrante.
 
 Na tela de autorização, a aplicação deve aparecer com o nome **Justina**. Esse nome
 vem do cadastro central do aplicativo Microsoft e não pode ser definido por cada
-usuário do Dashboard. A conexão lê horários para mostrá-los como livres ou ocupados;
-não cria, altera ou exclui compromissos. A pessoa pode desvincular a própria agenda
-no Dashboard. Uma política da organização Microsoft 365 pode exigir aprovação da
-equipe de TI para consentimento.
+usuário do Dashboard. A conexão consulta somente início, fim e ocupação dos eventos.
+Quando esse comercial é escolhido para uma reunião, a Justina cria o evento Teams
+na agenda conectada e envia convites por e-mail ao parceiro solicitante, ao cliente
+e aos participantes internos. A conexão não altera outros compromissos. A pessoa
+pode desvincular a própria agenda no Dashboard. Parceiro e cliente não precisam
+conectar calendário à Justina. Uma política da organização Microsoft 365 pode exigir
+aprovação da equipe de TI para consentimento.
 
 Quando a integração central ainda não estiver ativada, o Dashboard informa que a
 autorização é individual e que o login Microsoft ainda não está disponível no
@@ -44,9 +48,9 @@ cada integrante só faz o login e o consentimento individual:
    local. Em cada ambiente publicado, adicionar também o endereço HTTPS real do
    Dashboard com o mesmo caminho.
 4. Em **Permissões de API → Microsoft Graph → Permissões delegadas**, habilitar
-   `User.Read` e `Calendars.Read`. Não conceder permissões de aplicação nem
-   permissões de escrita de calendário. `offline_access` é solicitado pelo fluxo
-   para renovar a conexão e não dá acesso adicional ao calendário.
+   `User.Read` e `Calendars.ReadWrite`. Não conceder permissões de aplicação para
+   essa conexão. `offline_access` é solicitado pelo fluxo para renovar a conexão e
+   não dá acesso adicional ao calendário.
 5. Em **Certificados e segredos**, criar um segredo do cliente e guardá-lo somente
    no cofre de segredos do ambiente. Ele é usado pelo servidor Justina e nunca
    deve ser fornecido aos integrantes ou enviado ao código cliente.
@@ -66,7 +70,8 @@ vez para a organização. A conta pessoal Outlook.com segue o consentimento indi
 
 Referências oficiais: [registro de aplicativo e tipos de conta](https://learn.microsoft.com/en-us/graph/auth-register-app-v2),
 [autoridade `common` para contas pessoais e corporativas](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc),
-[permissão delegada `Calendars.Read`](https://learn.microsoft.com/en-us/graph/permissions-reference) e
+[permissão delegada `Calendars.ReadWrite`](https://learn.microsoft.com/en-us/graph/permissions-reference),
+[criação de evento e envio de convites no Graph](https://learn.microsoft.com/en-us/graph/api/user-post-events?view=graph-rest-1.0) e
 [URI de retorno](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-redirect-uri).
 
 ## Arquitetura e segurança
@@ -79,15 +84,18 @@ efetiva depende de a aplicação Microsoft estar registrada com os dois tipos de
 O fluxo de autorização usa code flow com PKCE, desafio aleatório de dez minutos,
 vinculado à sessão e consumido atomicamente. Refresh token e verifier usam ASP.NET
 Data Protection com o keyring do host. O cliente recebe somente a conta conectada e
-intervalos ocupados, sem conteúdo dos eventos. O endpoint da agenda faz apenas GET
-no Graph. Não cria, altera ou aceita eventos.
+intervalos ocupados, sem conteúdo dos eventos. Disponibilidade usa `Calendars.Read`;
+a confirmação de reunião renova token com `Calendars.ReadWrite` e cria evento no
+calendário do próprio usuário por `/me/events`. Consentimento de leitura não basta
+para escrever; conexões antigas devem ser reconectadas. O evento contém os e-mails do
+parceiro solicitante, cliente e comercial interno. O parceiro externo não precisa de
+consentimento Microsoft. O teste com conta real depende do registro central, do
+segredo de servidor e de consentimento válidos; testes locais não validam esse gate.
 
-Convites, acompanhamento de respostas, consulta cruzada de outros comerciais e
-comparação das sugestões enviadas pelo parceiro pertencem à evolução do agendamento.
-O teste com conta real depende do registro central Microsoft, do segredo de servidor
-e de consentimento válidos; não considerar esse gate validado apenas com testes locais.
+## Histórico de consentimento e consulta de disponibilidade — revisão de 2026-11-03
 
-## Consentimento e consulta da disponibilidade — revisão de 2026-11-03
+Esta revisão descreve o primeiro conector, que era somente de leitura. O fluxo atual
+foi ampliado em 2026-11-20 conforme a seção seguinte.
 
 O login e a renovação de token retornaram HTTP 200 no ambiente local, mas a consulta
 de agenda com `Calendars.ReadBasic` retornou HTTP 403. O conector agora solicita
@@ -112,6 +120,26 @@ não recebem indicação de livres. Trocas rápidas de dia cancelam consultas an
 A reconexão com a conta real e a consulta após o novo consentimento continuam como
 gate externo até haver evidência de sucesso; os testes com respostas simuladas não
 substituem esse gate.
+
+## Criação de reuniões e convites — revisão de 2026-11-20
+
+A permissão delegada `Calendars.ReadWrite` foi adicionada ao registro Microsoft
+**Justina**, junto de `User.Read` e `Calendars.Read`; nenhuma permissão de aplicação
+nem consentimento administrativo global foi configurado. O Graph exige
+`Calendars.ReadWrite` delegada para criar um evento no calendário do usuário. Cada
+comercial interno precisa reconectar a própria conta e consentir novamente, pois os
+tokens anteriores só tinham permissão de leitura. A seleção da reunião usa o evento
+da opção do parceiro, cria a reunião Teams no `/me/events` do comercial escolhido e
+envia convites do Graph aos endereços do contato parceiro, cliente e comercial
+interno. Parceiro e cliente não conectam calendário à Justina. A agenda só fica
+confirmada após leitura de retorno verificar horário, participantes e link Teams.
+
+O envio de convite é produzido pela criação do evento Graph com participantes; a
+documentação da Microsoft registra que o serviço envia as solicitações a todos os
+participantes incluídos no evento
+([Create event](https://learn.microsoft.com/en-us/graph/api/user-post-events?view=graph-rest-1.0)).
+O consentimento individual dos colaboradores e o recebimento em caixas reais ainda
+precisam de validação no ambiente privado; testes simulados não comprovam entrega.
 
 Validação local desta revisão: builds da API e do Dashboard concluídos;
 12/12 testes de integração de Outlook passaram com PostgreSQL descartável;

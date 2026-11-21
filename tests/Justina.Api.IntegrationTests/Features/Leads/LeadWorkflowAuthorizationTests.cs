@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
+using Justina.Api.Features.CalendarConnections;
 using Justina.Api.Features.Notifications;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Persistence;
@@ -11,6 +12,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.TestHost;
 
 namespace Justina.Api.IntegrationTests.Features.Leads;
 
@@ -46,13 +49,19 @@ public sealed class LeadWorkflowAuthorizationTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new AuthApiFactory();
+        var outlook = new ConnectedOutlookMeetingProvider();
+        using var schedulingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IOutlookMeetingAvailabilityProvider>();
+            services.AddSingleton<IOutlookMeetingAvailabilityProvider>(outlook);
+        }));
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var owner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         await using var other = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var administrator = await factory.CreateUserAsync(emailConfirmed: true, ct);
         var commercial = await factory.CreateUserAsync(emailConfirmed: true, ct, administrator: false);
         await LeadFlowTestSupport.AssignRoleAsync(factory, commercial.Id, "commercial", ct);
-        using var internalClient = factory.CreateInternalClient();
+        using var internalClient = factory.CreateInternalClient(schedulingFactory);
         var internalCsrf = await AccessEndpointTestSupport.LoginInternalAsync(internalClient, administrator, ct);
         Guid? attendanceId = null;
         try
@@ -141,25 +150,30 @@ public sealed class LeadWorkflowAuthorizationTests
             }
             using var prematureSchedule = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", internalCsrf,
-                new { expectedVersion = 4, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
+                new { expectedVersion = 4, selectedOptionId = meetingOptionId }, ct);
             Assert.Equal(HttpStatusCode.Conflict, prematureSchedule.StatusCode);
             using var forwarded = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, forwardPath, internalCsrf,
                 new { participantUserId = commercial.AdminUserId, expectedVersion = 4 }, ct);
             Assert.Equal(HttpStatusCode.OK, forwarded.StatusCode);
             var schedulePath = $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule";
             using var invalidSchedule = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, selectedOptionId = Guid.Empty, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
+                new { expectedVersion = 5, selectedOptionId = Guid.Empty }, ct);
             Assert.Equal(HttpStatusCode.BadRequest, invalidSchedule.StatusCode);
-            using var insecureLink = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, selectedOptionId = meetingOptionId, meetingUrl = "http://example.test/meeting", confirmedExternally = true }, ct);
-            Assert.Equal(HttpStatusCode.BadRequest, insecureLink.StatusCode);
             using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
+                new { expectedVersion = 5, selectedOptionId = meetingOptionId }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
             using var scheduledDetail = await owner.Client.GetAsync($"/api/v1/attendances/{attendanceId:D}", ct);
             using var scheduledBody = JsonDocument.Parse(await scheduledDetail.Content.ReadAsStringAsync(ct));
             Assert.Equal("scheduled", scheduledBody.RootElement.GetProperty("meetingRequestStatus").GetString());
             Assert.Equal(6, scheduledBody.RootElement.GetProperty("version").GetInt64());
+            Assert.Equal("https://teams.microsoft.com/l/meetup-join/test", scheduledBody.RootElement.GetProperty("meetingUrl").GetString());
+            var createdMeeting = Assert.Single(outlook.CreatedMeetings);
+            var attendeeEmails = createdMeeting.Attendees.Select(item => item.EmailAddress).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Assert.Contains("test@example.test", attendeeEmails);
+            Assert.Contains(commercial.Email!, attendeeEmails);
+            Assert.Contains(alertsBody.RootElement.EnumerateArray()
+                .Single(item => item.GetProperty("attendanceId").GetGuid() == attendanceId)
+                .GetProperty("requesterContactEmail").GetString()!, attendeeEmails);
             using var completedAlerts = await internalClient.GetAsync("/api/v1/meeting-requests", ct);
             using var completedAlertsBody = JsonDocument.Parse(await completedAlerts.Content.ReadAsStringAsync(ct));
             Assert.DoesNotContain(completedAlertsBody.RootElement.EnumerateArray(), item => item.GetProperty("attendanceId").GetGuid() == attendanceId);
@@ -447,11 +461,17 @@ public sealed class LeadWorkflowAuthorizationTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new AuthApiFactory();
+        var outlook = new ConnectedOutlookMeetingProvider();
+        using var schedulingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IOutlookMeetingAvailabilityProvider>();
+            services.AddSingleton<IOutlookMeetingAvailabilityProvider>(outlook);
+        }));
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var owner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var recipient = await factory.CreateUserAsync(emailConfirmed: true, ct);
         await LeadFlowTestSupport.AssignRoleAsync(factory, recipient.Id, "commercial", ct);
-        using var internalClient = factory.CreateInternalClient();
+        using var internalClient = factory.CreateInternalClient(schedulingFactory);
         var internalCsrf = await AccessEndpointTestSupport.LoginInternalAsync(internalClient, recipient, ct);
         Guid? attendanceId = null;
         try
@@ -503,7 +523,7 @@ public sealed class LeadWorkflowAuthorizationTests
             }
             using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", internalCsrf,
-                new { expectedVersion = 4, selectedOptionId = meetingOptionId, meetingUrl = "https://example.test/meeting", confirmedExternally = true }, ct);
+                new { expectedVersion = 4, selectedOptionId = meetingOptionId }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
 
             await using var verifyScope = factory.Services.CreateAsyncScope();
@@ -513,7 +533,7 @@ public sealed class LeadWorkflowAuthorizationTests
                 where businessEvent.AttendanceId == attendanceId && notification.RecipientUserId == recipient.Id
                 select new { businessEvent.Action, notification.Status, notification.SubscriptionId }).ToArrayAsync(ct);
             Assert.Equal(2, notifications.Length);
-            Assert.Equal(new[] { "meeting.requested", "meeting.scheduled.manual" }, notifications.Select(x => x.Action).Order().ToArray());
+            Assert.Equal(new[] { "meeting.requested", "meeting.scheduled" }, notifications.Select(x => x.Action).Order().ToArray());
             Assert.All(notifications, notification =>
             {
                 Assert.Equal("pending", notification.Status);

@@ -141,7 +141,7 @@ public sealed class CalendarProfileJourneyTests
     }
 
     [Fact]
-    public async Task Calendar_access_denied_offers_read_consent_without_showing_free_times()
+    public async Task Calendar_access_denied_offers_calendar_consent_without_showing_free_times()
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
         var executable = Environment.GetEnvironmentVariable("JUSTINA_TEST_BROWSER_EXECUTABLE");
@@ -157,16 +157,16 @@ public sealed class CalendarProfileJourneyTests
                 ? new { user = new { id = Guid.NewGuid(), email = "commercial@example.test", name = "Comercial" }, audience = "internal", expiresAt = DateTimeOffset.UtcNow.AddHours(1), visibleMenus = Array.Empty<string>() }
                 : path == "/api/v1/auth/csrf" ? new { token = "synthetic" }
                 : path.EndsWith("/availability") ? new { title = "New calendar consent required", reconnectRequired = true }
-                : path.EndsWith("/connect") ? new { url = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=test&scope=Calendars.Read" }
+                : path.EndsWith("/connect") ? new { url = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=test&scope=Calendars.ReadWrite" }
                 : new { configured = true, connected = true, account = "commercial@example.test" };
             await route.FulfillAsync(new() { Status = path.EndsWith("/availability") ? 409 : 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
         await page.GotoAsync(new Uri(new Uri(url!), "/profile/calendar").AbsoluteUri);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Autorizar leitura da agenda", Exact = true }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Autorizar agenda e convites", Exact = true }).WaitForAsync();
         Assert.Equal(0, await page.GetByText("Livre", new() { Exact = true }).CountAsync());
         await page.GetByText("Disponibilidade não confirmada", new() { Exact = true }).WaitForAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Autorizar leitura da agenda", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Autorizar agenda e convites", Exact = true }).ClickAsync();
         await page.WaitForURLAsync("https://login.microsoftonline.com/**", new() { Timeout = 5000 });
-        Assert.Contains("Calendars.Read", page.Url);
+        Assert.Contains("Calendars.ReadWrite", page.Url);
     }
 }
