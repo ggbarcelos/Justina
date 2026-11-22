@@ -49,6 +49,7 @@ builder.Services.AddAccessEndpointHandlers();
 if (!migrationMode)
 {
     builder.Services.AddLeadFeature();
+    builder.Services.AddHttpClient<IMeetingLinkProvider, GraphOnlineMeetingAdapter>();
     builder.Services.AddSignalR();
     builder.Services.AddSingleton<LeadCrmRealtimePublisher>();
     builder.Services.AddDocumentFeature(builder.Configuration);
@@ -65,7 +66,6 @@ if (!migrationMode)
 
 builder.Services.AddHttpClient<IGraphAccessTokenProvider, SchedulingTokenProvider>();
 builder.Services.AddHttpClient<IGraphCalendarAdapter, GraphCalendarAdapter>();
-builder.Services.AddHttpClient<IMeetingLinkProvider, GraphOnlineMeetingAdapter>();
 
 var app = builder.Build();
 
