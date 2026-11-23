@@ -189,7 +189,7 @@ trap 'exit 143' TERM
 
 cleanup_needed=true
 if compose --profile application --profile test-runner up --build --detach --wait \
-    api worker dashboard partner proxy playwright; then
+    api dashboard partner proxy playwright; then
     :
 else
     startup_status=$?
@@ -237,6 +237,9 @@ run_test_group() {
 }
 
 run_test_group tests
+# Integration tests run their own processors against this database. Start the
+# standalone worker only after they finish so it cannot claim their queued jobs.
+compose --profile application --profile test-runner up --build --detach --wait worker
 run_test_group browser-tests
 
 if [[ "$run_graph_sandbox" == true ]]; then
