@@ -137,6 +137,12 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
             return;
         }
 
+        if (!IsValidMeetingUrl(input.MeetingUrl))
+        {
+            _error = "Cole um link HTTPS válido da reunião no Teams.";
+            return;
+        }
+
         _busy = true;
         _busyAttendanceId = item.AttendanceId;
         _error = null;
@@ -144,7 +150,7 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
         try
         {
             var result = await _api.ScheduleMeetingRequestAsync(item.AttendanceId,
-                new MeetingRequestScheduleRequest(selectedOptionId, item.Version), CancellationToken.None);
+                new MeetingRequestScheduleRequest(selectedOptionId, input.MeetingUrl!.Trim(), item.Version), CancellationToken.None);
             if (!result.IsSuccess)
             {
                 _error = result.UserMessage;
@@ -177,6 +183,14 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    private Task MeetingUrlChangedAsync(MeetingRequestSummary item, ChangeEventArgs args)
+    {
+        GetScheduleInput(item.AttendanceId).MeetingUrl = args.Value?.ToString();
+        _error = null;
+        _message = null;
+        return Task.CompletedTask;
+    }
+
     private async Task SaveParticipantAsync(MeetingRequestSummary item)
     {
         if (GetScheduleInput(item.AttendanceId).ParticipantUserId is not Guid participantUserId)
@@ -196,10 +210,20 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
         if (_busy || !item.CanSchedule || item.MeetingParticipantUserId is not Guid assignedParticipantId
             || assignedParticipantId != input.ParticipantUserId
             || input.SelectedOptionId is not Guid optionId
+            || !IsValidMeetingUrl(input.MeetingUrl)
             || item.Suggestions.FirstOrDefault(option => option.Id == optionId) is not { } selectedOption
             || selectedOption.ProposedAt <= DateTimeOffset.UtcNow) return false;
         return true;
     }
+
+    private static bool IsValidMeetingUrl(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && value.Length <= 2048
+        && !value.Any(char.IsControl)
+        && Uri.TryCreate(value.Trim(), UriKind.Absolute, out var meetingUri)
+        && meetingUri.Scheme == Uri.UriSchemeHttps
+        && !string.IsNullOrWhiteSpace(meetingUri.Host)
+        && string.IsNullOrEmpty(meetingUri.UserInfo);
 
     private static string FormatSuggestion(MeetingRequestOptionSummary suggestion)
     {
@@ -238,6 +262,7 @@ public partial class MeetingRequestAlerts : ComponentBase, IAsyncDisposable
     {
         public Guid? ParticipantUserId { get; set; }
         public Guid? SelectedOptionId { get; set; }
+        public string? MeetingUrl { get; set; }
     }
 
     private async Task ConnectRealtimeAsync(CancellationToken cancellationToken)

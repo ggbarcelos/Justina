@@ -1,6 +1,6 @@
 # Contrato de coordenação da agenda — entrega inicial
 
-Este contrato descreve a API genérica de reuniões com reserva em calendário. Ele é independente do fluxo de sugestões de horário do parceiro (`meeting-request`), que cria uma reunião Teams standalone e envia convites por e-mail sem conectar, consultar ou escrever em agendas.
+Este contrato descreve a API genérica de reuniões com reserva em calendário. Ele é independente do fluxo de sugestões de horário do parceiro (`meeting-request`), em que o comercial fornece um link HTTPS já criado no Teams e o Justina envia convites por e-mail sem criar reuniões, conectar, consultar ou escrever em agendas.
 
 Base `/api/v1`; sessão online da equipe interna ou parceiro comercial, ação concedida e vínculo autorizado ao atendimento. Parceiro é obrigatório desde o cadastro; ator vem da sessão. Cliente final combina o horário fora da Justina. Consultar disponibilidade não reserva horário.
 

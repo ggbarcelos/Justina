@@ -8,7 +8,7 @@ public sealed class MeetingSchedulingJourneyTests
     [Theory]
     [InlineData("/attendances")]
     [InlineData("/alerts/meetings")]
-    public async Task Selecting_a_suggested_time_enables_meeting_creation_without_calendar_availability(string pagePath)
+    public async Task Scheduling_requires_a_valid_manual_teams_link_and_sends_invite_without_calendar_availability(string pagePath)
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
         var endpoint = Environment.GetEnvironmentVariable("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT");
@@ -34,6 +34,7 @@ public sealed class MeetingSchedulingJourneyTests
         var proposalTimes = Enumerable.Range(1, 3).Select(day => DateTimeOffset.UtcNow.AddDays(day + 1)).ToArray();
         var meetingStatus = "forwarded";
         Guid? scheduledOptionId = null;
+        string? submittedMeetingUrl = null;
 
         await page.RouteAsync("**/api/v1/**", async route =>
         {
@@ -121,6 +122,7 @@ public sealed class MeetingSchedulingJourneyTests
             {
                 using var submitted = JsonDocument.Parse(route.Request.PostData!);
                 scheduledOptionId = submitted.RootElement.GetProperty("selectedOptionId").GetGuid();
+                submittedMeetingUrl = submitted.RootElement.GetProperty("meetingUrl").GetString();
                 Assert.Equal(7, submitted.RootElement.GetProperty("expectedVersion").GetInt64());
                 meetingStatus = "scheduled";
                 body = new { attendanceId, version = 8 };
@@ -150,17 +152,26 @@ public sealed class MeetingSchedulingJourneyTests
             await page.GetByRole(AriaRole.Heading, new() { Name = "Solicitações de reunião", Exact = true }).WaitForAsync();
         }
 
-        var createButton = page.GetByRole(AriaRole.Button, new() { Name = "Criar reunião e enviar convites", Exact = true });
+        var createButton = page.GetByRole(AriaRole.Button, new() { Name = "Confirmar reunião e enviar convites", Exact = true });
         await createButton.WaitForAsync();
         Assert.True(await createButton.IsDisabledAsync());
         Assert.Equal("not-allowed", await createButton.EvaluateAsync<string>("element => getComputedStyle(element).cursor"));
 
         await page.GetByRole(AriaRole.Radio, new() { Name = "Opção 1", Exact = false }).First.ClickAsync();
+        Assert.True(await createButton.IsDisabledAsync());
+
+        var meetingLink = page.GetByLabel("Link da reunião no Teams", new() { Exact = true });
+        await meetingLink.FillAsync("http://teams.microsoft.com/l/meetup-join/synthetic");
+        Assert.True(await createButton.IsDisabledAsync());
+
+        const string validMeetingUrl = "https://teams.microsoft.com/l/meetup-join/synthetic";
+        await meetingLink.FillAsync(validMeetingUrl);
         Assert.False(await createButton.IsDisabledAsync());
         Assert.Equal("pointer", await createButton.EvaluateAsync<string>("element => getComputedStyle(element).cursor"));
 
         await createButton.ClickAsync();
         await page.GetByText("Reunião agendada para Lead de teste. Os convites entraram na fila de envio para os participantes.", new() { Exact = true }).WaitForAsync();
         Assert.Equal(proposalIds[0], scheduledOptionId);
+        Assert.Equal(validMeetingUrl, submittedMeetingUrl);
     }
 }

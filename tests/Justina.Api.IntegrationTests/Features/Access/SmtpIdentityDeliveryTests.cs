@@ -63,7 +63,7 @@ public sealed class SmtpIdentityDeliveryTests
         mailOptions.Host = factory.MailpitHost!;
         mailOptions.Port = factory.MailpitPort!.Value;
         mailOptions.UseSsl = false;
-        mailOptions.From = "justina-test@example.test";
+        Assert.Equal("controladoria@advgoulart.com.br", mailOptions.From);
         mailOptions.SenderName = "Justina Integration Tests";
         mailOptions.UserName = null;
         mailOptions.Password = null;

@@ -7,29 +7,25 @@
 Um administrador encaminha o pedido ao comercial interno participante. O Justina
 envia a ele um e-mail com as opções e enfileira push para suas inscrições ativas.
 Somente o comercial encaminhado vê esse pedido na própria fila e escolhe uma opção
-futura no painel. A API cria uma reunião
-Teams standalone, sem consultar ou escrever em uma agenda, e o worker envia um
-convite iCalendar por SMTP ao contato do parceiro, ao cliente e ao comercial. Cada
-convite contém o horário escolhido, fuso e link Teams. `Scheduling:OrganizerMailbox`
-deve corresponder ao remetente SMTP (`Mail:From`) para manter a identidade do
-organizador no iCalendar.
+futura no painel; ele cola o link HTTPS que criou no Teams. O Justina valida e salva
+o horário, o fuso e esse link; não cria reunião nem evento em calendário. O worker
+envia um convite iCalendar por SMTP ao contato do parceiro, ao cliente e ao
+comercial. Todos os e-mails da Justina, inclusive os códigos de acesso, usam
+`controladoria@advgoulart.com.br` definido em `MAIL_FROM`; o iCalendar usa o mesmo
+endereço como organizador.
 
-Validação automatizada: os testes usam PostgreSQL descartável, um provedor Graph
-determinístico, caixa SMTP de teste e credenciais simuladas. Eles conferem o ID do
-organizador Microsoft Entra, criação do link sem calendário, escolha concorrente,
-e-mail de encaminhamento, push para inscrição ativa e o conteúdo iCalendar dos três
-convites. O teste externo em tenant de homologação requer `OnlineMeetings.ReadWrite.All`
-com consentimento administrativo, política de acesso à aplicação para o organizador
-e `Scheduling:OrganizerUserId` configurado com seu object ID. A API Graph cria a
-reunião sem colocá-la no calendário do organizador; o e-mail iCalendar é o convite.
-Não enviar participantes externos no pedido Graph: os e-mails ficam no iCalendar.
-Não usar destinatários nem contas de produção. Sem esse gate real, não declarar o
-envio para caixas externas como verificado.
+Validação automatizada: os testes usam PostgreSQL descartável, SMTP capturado e
+credenciais simuladas. Eles conferem link HTTPS obrigatório, persistência, escolha
+concorrente, e-mail de encaminhamento, push para inscrição ativa, remetente global
+e conteúdo iCalendar dos três convites. Não há gate Graph para criar o link das
+reuniões sugeridas pelo parceiro. Testes de agenda genérica e transcrição usam
+seus próprios gates Microsoft 365. Não usar destinatários nem contas de produção.
+Sem o gate SMTP real, não declarar o envio para caixas externas como verificado.
 
 ## Pré-requisitos
 
 - Docker Engine/Compose recente, SDK .NET 11.0.100, PostgreSQL e stack Supabase local; navegador desktop e móvel/emulação para validação PWA. Versões de imagem e SDK ficam fixadas por tag e `global.json`.
-- Integrações Microsoft 365 e IA em sandbox com credenciais de teste para cenários end-to-end que as exercitam; cenários determinísticos de falha usam adaptadores locais. O tenant de teste precisa de organizador Teams, `OnlineMeetings.ReadWrite.All`, consentimento administrativo e política de acesso da aplicação para esse organizador; para ata automática, use política e permissão próprias de transcrição. Nunca usar conta, bucket, banco ou chave de produção. SMTP de teste é capturado no Mailpit; chaves VAPID de teste são próprias de cada origem. Gates externos não usam identidades, destinatários, chaves ou dados de produção.
+- Microsoft 365 e IA em sandbox somente para cenários que chamam essas integrações; transcrição exige política e permissão próprias. Nunca usar conta, bucket, banco ou chave de produção. SMTP de teste é capturado no Mailpit; chaves VAPID de teste são próprias de cada origem. Gates externos não usam identidades, destinatários, chaves ou dados de produção.
 - `localhost` é permitido para teste de service worker; host remoto precisa HTTPS válido. Não colocar segredos em `appsettings` públicos, `wwwroot`, build args, manifesto ou repositório.
 
 ## Stack local prevista

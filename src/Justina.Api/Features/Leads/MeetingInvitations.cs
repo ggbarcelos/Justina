@@ -9,14 +9,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Justina.Api.Features.Leads;
 
 public sealed record MeetingInvitee(string Email, string? Name);
-public sealed record MeetingLinkRequest(string ExternalId, string Subject, DateTimeOffset StartAt,
-    DateTimeOffset EndAt);
-public sealed record MeetingLinkResult(string JoinUrl);
-
-public interface IMeetingLinkProvider
-{
-    Task<MeetingLinkResult> CreateOrGetAsync(MeetingLinkRequest meeting, CancellationToken cancellationToken);
-}
 
 /// <summary>Encrypted, retryable SMTP outbox message for forwarded requests and calendar invitations.</summary>
 public sealed class MeetingEmailDeliveryEntity

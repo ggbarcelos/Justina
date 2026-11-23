@@ -454,6 +454,16 @@
     width: 100%;
 }
 
+.lead-crm-card__meeting-link {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.lead-crm-card__meeting-link small {
+    color: var(--lead-muted);
+    font-size: 0.72rem;
+}
+
 .lead-crm-card__option-picker {
     border: 0;
     display: grid;

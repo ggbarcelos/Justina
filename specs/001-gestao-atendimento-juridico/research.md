@@ -110,8 +110,10 @@ Nenhuma dessas respostas foi inventada como regra de negócio. Os caminhos de bl
 
 **Situação da pesquisa**: decisões técnicas deste recorte resolvidas. Não foi executado build nem integração: versões exatas, configuração SMTP/Graph/VAPID e desempenho serão comprovados pelos gates de implementação. As decisões de negócio explicitamente reservadas na spec — modelos, participantes e política de ata automática — mantêm seus bloqueios, sem regra inventada.
 
-## 12. Decisão posterior — reuniões sugeridas pelo parceiro (2026-11-21)
+## 12. Decisão posterior — reuniões sugeridas pelo parceiro (2026-11-21; substituída em 2026-11-23)
 
 A orientação anterior de criar evento Outlook e conferir disponibilidade pertence somente à API genérica de agenda. Para uma reunião solicitada pelo parceiro, um administrador encaminha a solicitação a um comercial ativo; somente esse comercial vê o pedido na própria fila e escolhe uma opção registrada pelo parceiro. Usar `onlineMeeting/createOrGet` com ID externo estável para obter o link Teams standalone, sem evento de calendário e sem enviar participantes externos no payload Graph. O Justina cria um iCalendar `METHOD:REQUEST` com todos os participantes e envia um e-mail individual a cada endereço pela outbox SMTP. No encaminhamento, o comercial recebe e-mail com as opções e push nas inscrições ativas.
 
 Essa separação segue o comportamento documentado pelo Microsoft Graph: `createOrGet` não coloca a reunião no calendário do usuário e, no modo de aplicação, requer `OnlineMeetings.ReadWrite.All`, consentimento administrativo e application access policy associada ao organizador. O `userId` é o object ID Microsoft Entra. [API createOrGet](https://learn.microsoft.com/en-us/graph/api/onlinemeeting-createorget?view=graph-rest-1.0) · [Application access policy](https://learn.microsoft.com/en-us/graph/cloud-communication-online-meeting-application-access-policy).
+
+**Decisão vigente (2026-11-23)**: o comercial cria a reunião/link no Teams e cola no Justina um endereço HTTPS. O fluxo de sugestões valida e salva esse link e envia convites iCalendar por SMTP; não chama `createOrGet` nem consulta ou altera calendários. Todos os e-mails do produto, inclusive códigos de acesso, usam o remetente global `controladoria@advgoulart.com.br` via `MAIL_FROM`. A decisão Graph acima permanece apenas como histórico substituído.

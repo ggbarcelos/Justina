@@ -49,20 +49,14 @@ public sealed class LeadWorkflowAuthorizationTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new AuthApiFactory();
-        var meetingLinkProvider = new DeterministicMeetingLinkProvider();
-        using var schedulingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IMeetingLinkProvider>();
-            services.AddSingleton<IMeetingLinkProvider>(meetingLinkProvider);
-        }));
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var owner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         await using var other = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var administrator = await factory.CreateUserAsync(emailConfirmed: true, ct);
         var commercial = await factory.CreateUserAsync(emailConfirmed: true, ct, administrator: false);
         await LeadFlowTestSupport.AssignRoleAsync(factory, commercial.Id, "commercial", ct);
-        using var internalClient = factory.CreateInternalClient(schedulingFactory);
-        using var commercialClient = factory.CreateInternalClient(schedulingFactory);
+        using var internalClient = factory.CreateInternalClient();
+        using var commercialClient = factory.CreateInternalClient();
         var internalCsrf = await AccessEndpointTestSupport.LoginInternalAsync(internalClient, administrator, ct);
         var commercialCsrf = await AccessEndpointTestSupport.LoginInternalAsync(commercialClient, commercial, ct);
         Guid? attendanceId = null;
@@ -152,7 +146,7 @@ public sealed class LeadWorkflowAuthorizationTests
             }
             using var prematureSchedule = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", internalCsrf,
-                new { expectedVersion = 4, selectedOptionId = meetingOptionId }, ct);
+                new { expectedVersion = 4, selectedOptionId = meetingOptionId, meetingUrl = "https://teams.microsoft.com/l/meetup-join/test" }, ct);
             Assert.Equal(HttpStatusCode.Conflict, prematureSchedule.StatusCode);
             using var forwarded = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, forwardPath, internalCsrf,
                 new { participantUserId = commercial.AdminUserId, expectedVersion = 4 }, ct);
@@ -187,21 +181,32 @@ public sealed class LeadWorkflowAuthorizationTests
             }
             var schedulePath = $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule";
             using var invalidSchedule = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, selectedOptionId = Guid.Empty }, ct);
+                new { expectedVersion = 5, selectedOptionId = Guid.Empty, meetingUrl = "https://teams.microsoft.com/l/meetup-join/test" }, ct);
             Assert.Equal(HttpStatusCode.BadRequest, invalidSchedule.StatusCode);
             using var adminSchedule = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put, schedulePath, internalCsrf,
-                new { expectedVersion = 5, selectedOptionId = meetingOptionId }, ct);
+                new { expectedVersion = 5, selectedOptionId = meetingOptionId, meetingUrl = "https://teams.microsoft.com/l/meetup-join/test" }, ct);
             Assert.Equal(HttpStatusCode.Forbidden, adminSchedule.StatusCode);
-            using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(commercialClient, HttpMethod.Put, schedulePath, commercialCsrf,
+
+            using var missingLink = await AccessEndpointTestSupport.SendJsonAsync(commercialClient, HttpMethod.Put, schedulePath, commercialCsrf,
                 new { expectedVersion = 5, selectedOptionId = meetingOptionId }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, missingLink.StatusCode);
+            using var invalidLink = await AccessEndpointTestSupport.SendJsonAsync(commercialClient, HttpMethod.Put, schedulePath, commercialCsrf,
+                new { expectedVersion = 5, selectedOptionId = meetingOptionId, meetingUrl = "http://teams.microsoft.com/l/meetup-join/test" }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, invalidLink.StatusCode);
+            using var unchangedAfterInvalidLinks = await owner.Client.GetAsync($"/api/v1/attendances/{attendanceId:D}", ct);
+            using var unchangedBody = JsonDocument.Parse(await unchangedAfterInvalidLinks.Content.ReadAsStringAsync(ct));
+            Assert.Equal("forwarded", unchangedBody.RootElement.GetProperty("meetingRequestStatus").GetString());
+            Assert.Equal(JsonValueKind.Null, unchangedBody.RootElement.GetProperty("meetingUrl").ValueKind);
+            Assert.Equal(5, unchangedBody.RootElement.GetProperty("version").GetInt64());
+
+            using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(commercialClient, HttpMethod.Put, schedulePath, commercialCsrf,
+                new { expectedVersion = 5, selectedOptionId = meetingOptionId, meetingUrl = "https://teams.microsoft.com/l/meetup-join/test" }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
             using var scheduledDetail = await owner.Client.GetAsync($"/api/v1/attendances/{attendanceId:D}", ct);
             using var scheduledBody = JsonDocument.Parse(await scheduledDetail.Content.ReadAsStringAsync(ct));
             Assert.Equal("scheduled", scheduledBody.RootElement.GetProperty("meetingRequestStatus").GetString());
             Assert.Equal(6, scheduledBody.RootElement.GetProperty("version").GetInt64());
             Assert.Equal("https://teams.microsoft.com/l/meetup-join/test", scheduledBody.RootElement.GetProperty("meetingUrl").GetString());
-            var createdMeeting = Assert.Single(meetingLinkProvider.CreatedMeetings);
-            Assert.Equal($"justina-{attendanceId:N}-{meetingOptionId:N}", createdMeeting.ExternalId);
             await using (var scope = factory.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
@@ -231,6 +236,8 @@ public sealed class LeadWorkflowAuthorizationTests
                         var unfoldedCalendar = calendar!.Replace("\r\n ", string.Empty, StringComparison.Ordinal);
                         Assert.Contains("METHOD:REQUEST", unfoldedCalendar);
                         Assert.Contains("https://teams.microsoft.com/l/meetup-join/test", unfoldedCalendar);
+                        Assert.Contains("ORGANIZER;CN=Justina:mailto:controladoria@advgoulart.com.br", unfoldedCalendar,
+                            StringComparison.OrdinalIgnoreCase);
                         foreach (var expectedInvitee in expectedInvitees)
                             Assert.Contains($"mailto:{expectedInvitee}", unfoldedCalendar, StringComparison.OrdinalIgnoreCase);
                     }
@@ -523,17 +530,11 @@ public sealed class LeadWorkflowAuthorizationTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new AuthApiFactory();
-        var meetingLinkProvider = new DeterministicMeetingLinkProvider();
-        using var schedulingFactory = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IMeetingLinkProvider>();
-            services.AddSingleton<IMeetingLinkProvider>(meetingLinkProvider);
-        }));
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var owner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var recipient = await factory.CreateUserAsync(emailConfirmed: true, ct);
         await LeadFlowTestSupport.AssignRoleAsync(factory, recipient.Id, "commercial", ct);
-        using var internalClient = factory.CreateInternalClient(schedulingFactory);
+        using var internalClient = factory.CreateInternalClient();
         var internalCsrf = await AccessEndpointTestSupport.LoginInternalAsync(internalClient, recipient, ct);
         Guid? attendanceId = null;
         try
@@ -585,7 +586,7 @@ public sealed class LeadWorkflowAuthorizationTests
             }
             using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(internalClient, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", internalCsrf,
-                new { expectedVersion = 4, selectedOptionId = meetingOptionId }, ct);
+                new { expectedVersion = 4, selectedOptionId = meetingOptionId, meetingUrl = "https://teams.microsoft.com/l/meetup-join/test" }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
 
             await using var verifyScope = factory.Services.CreateAsyncScope();
