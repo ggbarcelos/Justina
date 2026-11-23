@@ -144,8 +144,21 @@
                                                 }
                                             </div>
                                         </fieldset>
-                                        <p class="meeting-alert__calendar-note" role="status">Ao confirmar, o Justina envia o convite com o link do Teams para o parceiro, cliente e comercial selecionado.</p>
-                                        <button class="lead-button lead-button--primary" type="submit" disabled="@(!CanSchedule(item, input))">@(_busyAttendanceId == item.AttendanceId ? "Criando reunião…" : "Criar reunião e enviar convites")</button>
+                                        <div class="meeting-alert__meeting-link">
+                                            <label for="meeting-alert-link-@item.AttendanceId">Link da reunião no Teams</label>
+                                            <input id="meeting-alert-link-@item.AttendanceId"
+                                                   type="url"
+                                                   name="meetingUrl"
+                                                   value="@input.MeetingUrl"
+                                                   placeholder="https://teams.microsoft.com/..."
+                                                   maxlength="2048"
+                                                   required
+                                                   disabled="@_busy"
+                                                   @oninput="args => MeetingUrlChangedAsync(item, args)" />
+                                            <small>Gere o link no Teams e cole aqui. Ele será incluído nos convites dos participantes.</small>
+                                        </div>
+                                        <p class="meeting-alert__calendar-note" role="status">O Justina enviará o link informado ao parceiro, cliente e comercial selecionado.</p>
+                                        <button class="lead-button lead-button--primary" type="submit" disabled="@(!CanSchedule(item, input))">@(_busyAttendanceId == item.AttendanceId ? "Confirmando reunião…" : "Confirmar reunião e enviar convites")</button>
                                     </form>
                                 }
                                 @if (item.MeetingRequestStatus == "forwarded" && (item.CanSchedule || item.CanManageParticipant))

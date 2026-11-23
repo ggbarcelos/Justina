@@ -197,8 +197,21 @@
                                                         }
                                                     </div>
                                                 </fieldset>
-                                                <p class="lead-crm-card__schedule-note" role="status">Ao confirmar, o Justina envia o convite com o link do Teams para o parceiro, cliente e comercial selecionado.</p>
-                                                <button class="lead-crm-card__action" type="submit" disabled="@(!CanSchedule(item, input))">@(_moving ? "Criando reunião…" : "Criar reunião e enviar convites")</button>
+                                                <div class="lead-crm-card__meeting-link">
+                                                    <label for="meeting-link-@item.Id">Link da reunião no Teams</label>
+                                                    <input id="meeting-link-@item.Id"
+                                                           type="url"
+                                                           name="meetingUrl"
+                                                           value="@input.MeetingUrl"
+                                                           placeholder="https://teams.microsoft.com/..."
+                                                           maxlength="2048"
+                                                           required
+                                                           disabled="@_moving"
+                                                           @oninput="args => MeetingUrlChangedAsync(item, args)" />
+                                                    <small>Gere o link no Teams e cole aqui. Ele será incluído nos convites dos participantes.</small>
+                                                </div>
+                                                <p class="lead-crm-card__schedule-note" role="status">O Justina enviará o link informado ao parceiro, cliente e comercial selecionado.</p>
+                                                <button class="lead-crm-card__action" type="submit" disabled="@(!CanSchedule(item, input))">@(_moving ? "Confirmando reunião…" : "Confirmar reunião e enviar convites")</button>
                                                 <button class="lead-text-button" type="button" @onclick="CloseScheduleForm" disabled="@_moving">Cancelar</button>
                                             </form>
                                         }

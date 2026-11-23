@@ -199,13 +199,20 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
             return;
         }
 
+        if (!IsValidMeetingUrl(input.MeetingUrl))
+        {
+            _actionMessage = "Cole um link HTTPS válido da reunião no Teams.";
+            _actionIsError = true;
+            return;
+        }
+
         _moving = true;
         _actionMessage = null;
         _actionIsError = false;
         try
         {
             var result = await _api.ScheduleMeetingRequestAsync(item.Id,
-                new MeetingRequestScheduleRequest(selectedOptionId, item.Version),
+                new MeetingRequestScheduleRequest(selectedOptionId, input.MeetingUrl!.Trim(), item.Version),
                 CancellationToken.None);
             if (!result.IsSuccess)
             {
@@ -246,6 +253,14 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    private Task MeetingUrlChangedAsync(AttendanceQueueItem item, ChangeEventArgs args)
+    {
+        GetScheduleInput(item.Id).MeetingUrl = args.Value?.ToString();
+        _actionMessage = null;
+        _actionIsError = false;
+        return Task.CompletedTask;
+    }
+
     private async Task SaveParticipantAsync(AttendanceQueueItem item)
     {
         await ForwardAsync(item);
@@ -260,7 +275,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
 
     private bool CanSchedule(AttendanceQueueItem item, MeetingScheduleInput input)
     {
-        if (_moving || input.SelectedOptionId is not Guid optionId) return false;
+        if (_moving || input.SelectedOptionId is not Guid optionId || !IsValidMeetingUrl(input.MeetingUrl)) return false;
         if (!_meetingRequestsByAttendanceId.TryGetValue(item.Id, out var request)
             || !request.CanSchedule
             || request.MeetingParticipantUserId is not Guid assignedParticipantId
@@ -269,6 +284,15 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
             || selectedOption.ProposedAt <= DateTimeOffset.UtcNow) return false;
         return true;
     }
+
+    private static bool IsValidMeetingUrl(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && value.Length <= 2048
+        && !value.Any(char.IsControl)
+        && Uri.TryCreate(value.Trim(), UriKind.Absolute, out var meetingUri)
+        && meetingUri.Scheme == Uri.UriSchemeHttps
+        && !string.IsNullOrWhiteSpace(meetingUri.Host)
+        && string.IsNullOrEmpty(meetingUri.UserInfo);
 
     private static string FormatSuggestion(MeetingRequestOptionSummary suggestion)
     {
@@ -299,6 +323,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
     {
         public Guid? ParticipantUserId { get; set; }
         public Guid? SelectedOptionId { get; set; }
+        public string? MeetingUrl { get; set; }
     }
 
     private async Task LoadQueueAsync(int page)

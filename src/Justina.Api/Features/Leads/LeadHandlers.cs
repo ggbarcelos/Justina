@@ -3,13 +3,11 @@ using Justina.Api.Features.Access;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Messaging;
-using Justina.Api.Infrastructure.Microsoft365;
 using Justina.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using System.Text.Json;
-using System.Net;
 using System.Net.Mail;
 
 namespace Justina.Api.Features.Leads;
@@ -107,7 +105,7 @@ public sealed record MeetingRequestVersionRequest(long ExpectedVersion);
 public sealed record MeetingRequestForwardRequest(Guid ParticipantUserId, long ExpectedVersion);
 public sealed record MeetingTimeSuggestionRequest(DateTimeOffset At);
 public sealed record MeetingRequestCreateRequest(IReadOnlyList<MeetingTimeSuggestionRequest>? Suggestions, string? TimeZoneId, long ExpectedVersion);
-public sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, long ExpectedVersion);
+public sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, string? MeetingUrl, long ExpectedVersion);
 public sealed record MeetingRequestOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, bool IsSelected);
 public sealed record MeetingRequestParticipantSummary(Guid ParticipantUserId, string Name);
 public sealed record MeetingRequestSummary(
@@ -137,9 +135,7 @@ public sealed class LeadCommandHandler(
     TimeProvider timeProvider,
     NotificationDispatcher notificationDispatcher,
     LeadCrmRealtimePublisher realtimePublisher,
-    IMeetingLinkProvider meetingLinkProvider,
     IdentityMessageEnvelopeProtector messageEnvelopeProtector,
-    ILogger<LeadCommandHandler> logger,
     IConfiguration configuration)
 {
     private static readonly TimeSpan MeetingRequestDuration = TimeSpan.FromMinutes(60);
@@ -854,6 +850,8 @@ public sealed class LeadCommandHandler(
         if (!await CanManageMeetingRequestsAsync(actor.AdminUserId, cancellationToken).ConfigureAwait(false)) return Results.Forbid();
         if (request is null || request.ExpectedVersion < 1 || request.SelectedOptionId == Guid.Empty)
             return InvalidField("meeting", "Escolha uma das opções enviadas pelo parceiro.");
+        if (!IsValidMeetingUrl(request.MeetingUrl))
+            return InvalidField("meetingUrl", "Cole um link HTTPS válido da reunião.");
         var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId && !item.IsDeleted, cancellationToken).ConfigureAwait(false);
         if (attendance is null) return Results.NotFound();
         if (attendance.Revision != request.ExpectedVersion || attendance.MeetingRequestStatus != MeetingRequestStates.Forwarded)
@@ -892,53 +890,20 @@ public sealed class LeadCommandHandler(
             .DistinctBy(item => item.Email, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        var organizerEmail = configuration["Scheduling:OrganizerMailbox"]?.Trim();
-        var organizerUserId = configuration["Scheduling:OrganizerUserId"]?.Trim();
-        if (!IsValidMeetingEmail(organizerEmail) || !Guid.TryParse(organizerUserId, out _))
-            return Results.Problem(title: "A configuração do organizador da reunião está incompleta.",
+        var senderEmail = configuration["Mail:From"]?.Trim();
+        if (!IsValidMeetingEmail(senderEmail)
+            || !string.Equals(senderEmail, IdentityMailOptions.ApprovedSenderAddress, StringComparison.OrdinalIgnoreCase))
+            return Results.Problem(title: "O e-mail remetente do Justina está incompleto.",
                 statusCode: StatusCodes.Status503ServiceUnavailable,
-                extensions: new Dictionary<string, object?> { ["code"] = "meeting_link_configuration_missing" });
-
-        MeetingLinkResult meetingLink;
-        try
-        {
-            meetingLink = await meetingLinkProvider.CreateOrGetAsync(
-                new MeetingLinkRequest($"justina-{attendance.Id:N}-{selectedOption.Id:N}",
-                    $"Reunião Justina — {lead.Name}", selectedOption.ProposedAt,
-                    selectedOption.ProposedAt.Add(MeetingRequestDuration)), cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (GraphOnlineMeetingConfigurationException exception)
-        {
-            logger.LogError("Teams meeting configuration is invalid ({ExceptionType}).", exception.GetType().Name);
-            return Results.Problem(title: "A configuração da reunião no Microsoft 365 está incompleta.",
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                extensions: new Dictionary<string, object?> { ["code"] = "meeting_link_configuration_missing" });
-        }
-        catch (GraphOnlineMeetingException exception)
-        {
-            var failureCode = MapGraphMeetingFailure(exception.StatusCode);
-            logger.LogWarning("Teams online meeting request failed for attendance {AttendanceId} with HTTP {StatusCode}, Graph code {GraphErrorCode}, request {GraphRequestId} ({FailureCode}).",
-                attendance.Id, (int?)exception.StatusCode, exception.GraphErrorCode, exception.GraphRequestId, failureCode);
-            return Results.Problem(title: "Não foi possível criar o link da reunião no Teams. A reunião não foi confirmada.",
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                extensions: new Dictionary<string, object?> { ["code"] = failureCode });
-        }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidOperationException)
-        {
-            logger.LogWarning("Teams online meeting integration failed for attendance {AttendanceId} ({ExceptionType}, HTTP {StatusCode}).",
-                attendance.Id, exception.GetType().Name, (exception as HttpRequestException)?.StatusCode);
-            return Results.Problem(title: "Não foi possível criar o link da reunião no Teams. A reunião não foi confirmada.",
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                extensions: new Dictionary<string, object?> { ["code"] = "meeting_graph_unavailable" });
-        }
+                extensions: new Dictionary<string, object?> { ["code"] = "meeting_mail_configuration_missing" });
 
         now = timeProvider.GetUtcNow();
         if (selectedOption.ProposedAt <= now)
             return Results.Conflict(new { code = "meeting_option_passed" });
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         selectedOption.MarkSelected(now);
-        attendance.ScheduleMeeting(selectedOption.ProposedAt, selectedOption.TimeZoneId, meetingLink.JoinUrl, now);
+        var meetingUrl = request.MeetingUrl!.Trim();
+        attendance.ScheduleMeeting(selectedOption.ProposedAt, selectedOption.TimeZoneId, meetingUrl, now);
         var meetingScheduledEvent = new AttendanceEvent(attendance.Id, actor.AdminUserId,
             "meeting.scheduled", "attendance",
             attendance.Id, attendance.Revision, now, MeetingRequestStates.Forwarded, MeetingRequestStates.Scheduled);
@@ -950,7 +915,7 @@ public sealed class LeadCommandHandler(
             {
                 var envelope = MeetingInvitationComposer.CreateInvite(attendee.Email, lead.Name, lead.PartnerName,
                     selectedOption.ProposedAt, selectedOption.ProposedAt.Add(MeetingRequestDuration), selectedOption.TimeZoneId,
-                    meetingLink.JoinUrl, uniqueAttendees, organizerEmail!, now, attendance.Id, selectedOption.Id);
+                    meetingUrl, uniqueAttendees, senderEmail!, now, attendance.Id, selectedOption.Id);
                 EnqueueMeetingEmail(meetingScheduledEvent, envelope, now, selectedOption.ProposedAt);
             }
             await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -977,14 +942,14 @@ public sealed class LeadCommandHandler(
         && MailAddress.TryCreate(email.Trim(), out var address)
         && string.Equals(address.Address, email.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static string MapGraphMeetingFailure(HttpStatusCode? statusCode) => statusCode switch
-    {
-        HttpStatusCode.Unauthorized => "meeting_graph_unauthorized",
-        HttpStatusCode.Forbidden => "meeting_graph_forbidden",
-        HttpStatusCode.NotFound => "meeting_graph_organizer_not_found",
-        HttpStatusCode.TooManyRequests => "meeting_graph_throttled",
-        _ => "meeting_graph_unavailable"
-    };
+    private static bool IsValidMeetingUrl(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && value.Length <= 2048
+        && !value.Any(char.IsControl)
+        && Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && !string.IsNullOrWhiteSpace(uri.Host)
+        && string.IsNullOrEmpty(uri.UserInfo);
 
     private void EnqueueMeetingEmail(AttendanceEvent businessEvent, MeetingEmailEnvelope envelope,
         DateTimeOffset createdAt, DateTimeOffset expiresAt)

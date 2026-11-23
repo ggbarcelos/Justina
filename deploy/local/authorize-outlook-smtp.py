@@ -17,7 +17,8 @@ from urllib.request import Request, urlopen
 
 AUTHORITY = "https://login.microsoftonline.com/consumers/oauth2/v2.0"
 SCOPE = "https://outlook.office.com/SMTP.Send offline_access"
-DEFAULT_SENDER = "glauberbarcelos@outlook.com"
+APPROVED_SENDER = "controladoria@advgoulart.com.br"
+DEFAULT_ACCOUNT = APPROVED_SENDER
 
 
 def read_setting(env_path: Path, name: str) -> str:
@@ -129,10 +130,10 @@ def main() -> int:
     else:
         client_id = get_required_text("Application (client) ID from Microsoft Entra: ")
 
-    current_sender = read_setting(env_path, "MAIL_USERNAME") or DEFAULT_SENDER
-    sender = input(f"Outlook sender account [{current_sender}]: ").strip() or current_sender
-    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", sender):
-        print("Enter a valid email address for the Outlook sender.", file=sys.stderr)
+    current_account = read_setting(env_path, "MAIL_USERNAME") or DEFAULT_ACCOUNT
+    account = input(f"Outlook SMTP authentication account [{current_account}]: ").strip() or current_account
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", account):
+        print("Enter a valid email address for the Outlook SMTP account.", file=sys.stderr)
         return 1
 
     try:
@@ -144,11 +145,11 @@ def main() -> int:
                 "MAIL_PORT": "587",
                 "MAIL_USE_SSL": "true",
                 "MAIL_AUTHENTICATION": "OAuth2",
-                "MAIL_USERNAME": sender,
+                "MAIL_USERNAME": account,
                 "MAIL_PASSWORD": "",
                 "MAIL_OAUTH_CLIENT_ID": client_id,
                 "MAIL_OAUTH_REFRESH_TOKEN": refresh_token,
-                "MAIL_FROM": sender,
+                "MAIL_FROM": APPROVED_SENDER,
             },
         )
     except (HTTPError, URLError, TimeoutError, ValueError, RuntimeError, json.JSONDecodeError) as error:

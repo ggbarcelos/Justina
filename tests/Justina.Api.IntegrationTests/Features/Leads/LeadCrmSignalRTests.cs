@@ -23,8 +23,7 @@ public sealed class LeadCrmSignalRTests
     public async Task Authenticated_internal_hub_receives_generic_refresh_after_lead_creation()
     {
         var ct = TestContext.Current.CancellationToken;
-        var meetingLinkProvider = new DeterministicMeetingLinkProvider();
-        using var factory = new LeadCrmSignalRApiFactory(meetingLinkProvider);
+        using var factory = new LeadCrmSignalRApiFactory();
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         var admin = await factory.CreateUserAsync(emailConfirmed: true, ct);
@@ -111,7 +110,7 @@ public sealed class LeadCrmSignalRTests
             }
             using var scheduled = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put,
                 $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule", loginCsrf,
-                new { expectedVersion = 3, selectedOptionId = meetingOptionId }, ct);
+                new { expectedVersion = 3, selectedOptionId = meetingOptionId, meetingUrl = "https://teams.microsoft.com/l/meetup-join/test" }, ct);
             Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
             await ExpectRefreshAsync();
             using var partnerTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -130,16 +129,10 @@ public sealed class LeadCrmSignalRTests
     }
 }
 
-internal sealed class LeadCrmSignalRApiFactory(IMeetingLinkProvider meetingLinkProvider)
-    : JustinaWebApplicationFactory
+internal sealed class LeadCrmSignalRApiFactory : JustinaWebApplicationFactory
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
-        builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IMeetingLinkProvider>();
-            services.AddSingleton(meetingLinkProvider);
-        });
     }
 }

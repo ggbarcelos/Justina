@@ -35,7 +35,6 @@ services:
       Documents__ClassifierRole: ${DOCUMENT_CLASSIFIER_ROLE:-}
       Scheduling__TenantId: ${SCHEDULING_TENANT_ID:-}
       Scheduling__OrganizerMailbox: ${SCHEDULING_ORGANIZER_MAILBOX:-}
-      Scheduling__OrganizerUserId: ${SCHEDULING_ORGANIZER_USER_ID:-}
       Scheduling__ClientId: ${SCHEDULING_CLIENT_ID:-}
       Scheduling__ClientSecret: ${SCHEDULING_CLIENT_SECRET:-}
       TrustedProxy__DashboardOrigin: https://${JUSTINA_DASHBOARD_HOST:?Configure the dashboard domain}:8443

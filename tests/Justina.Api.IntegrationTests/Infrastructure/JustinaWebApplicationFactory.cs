@@ -250,7 +250,7 @@ internal class JustinaWebApplicationFactory : WebApplicationFactory<Program>
             {
                 ["Scheduling:TenantId"] = "integration-tenant",
                 ["Scheduling:OrganizerMailbox"] = "organizer@example.test",
-                ["Scheduling:OrganizerUserId"] = "3a6cd79b-a15f-4c55-9a12-cd00d618b9a7",
+                ["Mail:From"] = "controladoria@advgoulart.com.br",
                 ["TrustedProxy:DashboardOrigin"] = "https://dashboard.justina.test",
                 ["TrustedProxy:PartnerOrigin"] = "https://partner.justina.test",
                 ["TrustedProxy:KnownProxies:0"] = "127.0.0.1",

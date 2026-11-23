@@ -153,12 +153,16 @@ public sealed class IdentityMessageMailComposerTests
             Host = "mailpit",
             Port = 1025,
             UseSsl = false,
-            From = "Justina <no-reply@example.test>"
+            From = IdentityMailOptions.ApprovedSenderAddress
         };
 
         Assert.True(IdentityMailConfiguration.IsValid(options, new TestHostEnvironment(Environments.Development)));
         Assert.True(IdentityMailConfiguration.IsValid(options, new TestHostEnvironment("Test")));
         Assert.False(IdentityMailConfiguration.IsValid(options, new TestHostEnvironment(Environments.Production)));
+
+        options.From = "no-reply@example.test";
+        Assert.False(IdentityMailConfiguration.IsValid(options, new TestHostEnvironment(Environments.Development)));
+        options.From = IdentityMailOptions.ApprovedSenderAddress;
 
         options.Host = "smtp.example.test";
         Assert.False(IdentityMailConfiguration.IsValid(options, new TestHostEnvironment(Environments.Development)));

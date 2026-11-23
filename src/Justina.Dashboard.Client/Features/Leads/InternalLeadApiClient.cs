@@ -243,6 +243,9 @@ internal sealed record LeadApiResponse<T>(HttpStatusCode StatusCode, T? Value, I
                 if (ValidationErrors.Any(error => error.Contains("selectedOptionId", StringComparison.OrdinalIgnoreCase)))
                     return "Essa opção não está mais disponível. Atualize o pedido e escolha outro horário.";
 
+                if (ValidationErrors.Any(error => error.Contains("meetingUrl", StringComparison.OrdinalIgnoreCase)))
+                    return "Cole um link HTTPS válido da reunião antes de confirmar.";
+
                 return "Revise os dados do agendamento: " + string.Join(" ", ValidationErrors);
             }
 
@@ -252,13 +255,7 @@ internal sealed record LeadApiResponse<T>(HttpStatusCode StatusCode, T? Value, I
                 "meeting_participant_ineligible" => "O participante não é mais um comercial ativo. Escolha outro participante.",
                 "meeting_invitee_email_required" => "O parceiro, cliente e participante interno precisam ter um e-mail válido cadastrado.",
                 "meeting_participant_email_required" => "Cadastre um e-mail válido para o comercial escolhido antes de encaminhar a reunião.",
-                "meeting_link_unavailable" => "Não foi possível criar o link da reunião no Teams. Verifique a configuração e tente novamente.",
-                "meeting_link_configuration_missing" => "Configure o identificador do organizador do Teams e o e-mail da caixa de envio no servidor.",
-                "meeting_graph_forbidden" => "O Microsoft 365 recusou a criação do link. Verifique a permissão Graph OnlineMeetings.ReadWrite.All, o consentimento administrativo e a política de acesso ao organizador.",
-                "meeting_graph_organizer_not_found" => "O organizador configurado não foi encontrado no Microsoft 365. Confira Scheduling:OrganizerUserId.",
-                "meeting_graph_unauthorized" => "A credencial do Microsoft Graph expirou ou está inválida. Verifique a configuração da aplicação no servidor.",
-                "meeting_graph_throttled" => "O Microsoft 365 limitou temporariamente a criação de reuniões. Tente novamente em instantes.",
-                "meeting_graph_unavailable" => "O Microsoft Graph não respondeu corretamente. Tente novamente; se persistir, consulte os logs do servidor pelo identificador da requisição.",
+                "meeting_mail_configuration_missing" => "O remetente de e-mail do Justina não está configurado corretamente no servidor.",
                 _ => StatusCode switch
                 {
                     HttpStatusCode.Unauthorized => "Sua sessão interna expirou. Entre novamente para continuar.",
@@ -287,7 +284,7 @@ internal sealed record MeetingRequestOptionSummary(Guid Id, int Position, DateTi
 internal sealed record MeetingRequestParticipantSummary(Guid ParticipantUserId, string Name);
 internal sealed record MeetingRequestForwardRequest(Guid ParticipantUserId, long ExpectedVersion);
 internal sealed record MeetingRequestVersionRequest(long ExpectedVersion);
-internal sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, long ExpectedVersion);
+internal sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, string? MeetingUrl, long ExpectedVersion);
 internal sealed record LeadEditResponse(Guid AttendanceId, long Version);
 internal sealed record PagedLeadResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 internal sealed record LeadPartnerOption(Guid Id, string Kind, string Name, string State);
