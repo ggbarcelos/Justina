@@ -892,7 +892,7 @@ public sealed class LeadCommandHandler(
 
         var senderEmail = configuration["Mail:From"]?.Trim();
         if (!IsValidMeetingEmail(senderEmail)
-            || !string.Equals(senderEmail, IdentityMailOptions.ApprovedSenderAddress, StringComparison.OrdinalIgnoreCase))
+            || !IdentityMailOptions.IsApprovedSender(senderEmail))
             return Results.Problem(title: "O e-mail remetente do Justina está incompleto.",
                 statusCode: StatusCodes.Status503ServiceUnavailable,
                 extensions: new Dictionary<string, object?> { ["code"] = "meeting_mail_configuration_missing" });
