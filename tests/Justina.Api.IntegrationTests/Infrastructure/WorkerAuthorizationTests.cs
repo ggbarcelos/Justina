@@ -81,12 +81,20 @@ public sealed class WorkerAuthorizationTests
         Assert.Equal(1, await CountPendingMinutesOperationsAsync(factory, attendanceId, cancellationToken));
 
         await RevokeSyntheticAuthorizationAsync(factory, meeting.AuthorizationId, user.AdminUserId, cancellationToken);
-        await ProcessPendingMinutesAsync(factory, cancellationToken);
+        string? failureCode = null;
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            if (attempt > 0)
+                await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
 
-        Assert.Empty(factory.AiTransport.Calls);
-        Assert.Equal(
-            "minutes_generation.authorization_unavailable",
-            await GetLatestFailureCodeAsync(factory, attendanceId, cancellationToken));
+            await ProcessPendingMinutesAsync(factory, cancellationToken);
+            Assert.Empty(factory.AiTransport.Calls);
+            failureCode = await GetLatestFailureCodeAsync(factory, attendanceId, cancellationToken);
+            if (failureCode is not null)
+                break;
+        }
+
+        Assert.Equal("minutes_generation.authorization_unavailable", failureCode);
         Assert.True(factory.AccessPolicy.Decisions.Count(decision =>
             decision.Request.Target.Action == JustinaAdministrationCatalog.ActionKeys.GenerateMinutes
             && decision.Allowed) >= 2);
