@@ -65,7 +65,7 @@ public sealed class SmtpIdentityMessageSender(
             };
             calendar.ContentType.Parameters.Add("method", "REQUEST");
             calendar.ContentType.Charset = "utf-8";
-            calendar.ContentType.Name = "invite.ics";
+            calendar.ContentDisposition = new ContentDisposition(ContentDisposition.Inline);
             alternatives.Add(calendar);
         }
         mail.Body = alternatives;
