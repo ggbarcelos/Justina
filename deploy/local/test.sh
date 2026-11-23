@@ -188,8 +188,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 cleanup_needed=true
-compose --profile application --profile test-runner up --build --detach --wait \
-    api worker dashboard partner proxy playwright
+if compose --profile application --profile test-runner up --build --detach --wait \
+    api worker dashboard partner proxy playwright; then
+    :
+else
+    startup_status=$?
+    echo "The isolated test stack failed to start; collecting migration and database logs." >&2
+    compose --profile application --profile test-runner logs --no-color --timestamps --tail=200 migrate app-db || true
+    exit "$startup_status"
+fi
 
 wait_for_published_services() {
     local attempt

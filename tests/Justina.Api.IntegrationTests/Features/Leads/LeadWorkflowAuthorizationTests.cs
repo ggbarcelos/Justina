@@ -227,10 +227,12 @@ public sealed class LeadWorkflowAuthorizationTests
                     using (invite)
                     {
                         var calendar = invite.RootElement.GetProperty("CalendarContent").GetString();
-                        Assert.Contains("METHOD:REQUEST", calendar);
-                        Assert.Contains("https://teams.microsoft.com/l/meetup-join/test", calendar);
+                        Assert.NotNull(calendar);
+                        var unfoldedCalendar = calendar!.Replace("\r\n ", string.Empty, StringComparison.Ordinal);
+                        Assert.Contains("METHOD:REQUEST", unfoldedCalendar);
+                        Assert.Contains("https://teams.microsoft.com/l/meetup-join/test", unfoldedCalendar);
                         foreach (var expectedInvitee in expectedInvitees)
-                            Assert.Contains($"mailto:{expectedInvitee}", calendar, StringComparison.OrdinalIgnoreCase);
+                            Assert.Contains($"mailto:{expectedInvitee}", unfoldedCalendar, StringComparison.OrdinalIgnoreCase);
                     }
                 }
             }
