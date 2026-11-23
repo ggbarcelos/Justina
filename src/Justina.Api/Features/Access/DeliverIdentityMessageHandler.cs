@@ -156,8 +156,9 @@ public sealed class DeliverIdentityMessageHandler(
         {
             var smtpError = exception as MailKit.Net.Smtp.SmtpCommandException;
             logger.LogWarning(
-                "Identity message {DeliveryId} failed SMTP delivery. Exception type: {ExceptionType}. SMTP status: {SmtpStatus}. SMTP error: {SmtpError}.",
+                "Identity message {DeliveryId} remains pending with failure category {FailureCategory}. Exception type: {ExceptionType}. SMTP status: {SmtpStatus}. SMTP error: {SmtpError}.",
                 delivery.Id,
+                "identity_message.smtp_failure",
                 exception.GetType().Name,
                 smtpError?.StatusCode,
                 smtpError?.ErrorCode);
