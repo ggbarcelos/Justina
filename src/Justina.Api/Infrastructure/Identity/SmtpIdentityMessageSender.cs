@@ -11,7 +11,7 @@ public sealed class IdentityMailOptions
 {
     public const string SectionName = "Mail";
     public const string ApprovedSenderAddress = "controladoria@advgoulart.com.br";
-    public const string TemporarySenderAddress = "glauberbarcelos@outlook.com";
+    public const string TemporarySenderAddress = "glauberbarcelos@hotmail.com";
 
     public static bool IsApprovedSender(string? address) =>
         string.Equals(address, ApprovedSenderAddress, StringComparison.OrdinalIgnoreCase)
