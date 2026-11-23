@@ -162,7 +162,7 @@ public static class MeetingInvitationComposer
         foreach (var attendee in attendees)
         {
             var name = string.IsNullOrWhiteSpace(attendee.Name) ? attendee.Email : attendee.Name.Trim();
-            lines.Add($"ATTENDEE;CN=\"{EscapeText(name)}\";ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:{attendee.Email.Trim()}");
+            lines.Add($"ATTENDEE;CN=\"{EscapeText(name)}\";ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{attendee.Email.Trim()}");
         }
         lines.Add("END:VEVENT");
         lines.Add("END:VCALENDAR");
