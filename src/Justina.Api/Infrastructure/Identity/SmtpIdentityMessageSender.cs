@@ -11,6 +11,11 @@ public sealed class IdentityMailOptions
 {
     public const string SectionName = "Mail";
     public const string ApprovedSenderAddress = "controladoria@advgoulart.com.br";
+    public const string TemporarySenderAddress = "glauberbarcelos@outlook.com";
+
+    public static bool IsApprovedSender(string? address) =>
+        string.Equals(address, ApprovedSenderAddress, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(address, TemporarySenderAddress, StringComparison.OrdinalIgnoreCase);
 
     public string Host { get; set; } = string.Empty;
     public int Port { get; set; } = 587;
@@ -189,7 +194,7 @@ public static class IdentityMailConfiguration
         services.AddOptions<IdentityMailOptions>()
             .Bind(configuration.GetSection(IdentityMailOptions.SectionName))
             .Validate(options => IsValid(options, environment),
-                $"SMTP settings must use the approved sender {IdentityMailOptions.ApprovedSenderAddress} and a valid host; TLS is required outside Development/Test, and Mailpit is limited to Development/Test.")
+                "SMTP settings must use an approved sender and a valid host; TLS is required outside Development/Test, and Mailpit is limited to Development/Test.")
             .ValidateOnStart();
 
         services.AddHttpClient();
@@ -225,7 +230,7 @@ public static class IdentityMailConfiguration
         return !string.IsNullOrWhiteSpace(options.Host)
             && options.Port is > 0 and <= 65535
             && MailboxAddress.TryParse(options.From, out var from)
-            && string.Equals(from.Address, IdentityMailOptions.ApprovedSenderAddress, StringComparison.OrdinalIgnoreCase)
+            && IdentityMailOptions.IsApprovedSender(from.Address)
             && !string.IsNullOrWhiteSpace(options.SenderName)
             && validCredentials
             && (localOrTest || (options.UseSsl && !mailpitHost))
