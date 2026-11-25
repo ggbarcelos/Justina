@@ -6,10 +6,13 @@ namespace Justina.Pwa.BrowserTests.Leads;
 public sealed class MeetingSchedulingJourneyTests
 {
     [Theory]
-    [InlineData("/attendances", 1440)]
-    [InlineData("/attendances", 390)]
-    [InlineData("/alerts/meetings", 1440)]
-    public async Task Scheduling_requires_a_valid_manual_teams_link_and_sends_invite_without_calendar_availability(string pagePath, int viewportWidth)
+    [InlineData("/attendances", 1440, false)]
+    [InlineData("/attendances", 390, false)]
+    [InlineData("/alerts/meetings", 1440, false)]
+    [InlineData("/attendances", 1440, true)]
+    [InlineData("/attendances", 390, true)]
+    public async Task Scheduling_requires_a_valid_manual_teams_link_and_sends_invite_without_calendar_availability(
+        string pagePath, int viewportWidth, bool startWithRequestedMeeting)
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
         var endpoint = Environment.GetEnvironmentVariable("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT");
@@ -34,7 +37,9 @@ public sealed class MeetingSchedulingJourneyTests
         var participantId = Guid.NewGuid();
         var proposalIds = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
         var proposalTimes = Enumerable.Range(1, 3).Select(day => DateTimeOffset.UtcNow.AddDays(day + 1)).ToArray();
-        var meetingStatus = "forwarded";
+        var meetingStatus = startWithRequestedMeeting ? "requested" : "forwarded";
+        var version = 7L;
+        Guid? chosenParticipantId = null;
         Guid? scheduledOptionId = null;
         string? submittedMeetingUrl = null;
 
@@ -65,8 +70,8 @@ public sealed class MeetingSchedulingJourneyTests
                             status = "active",
                             pendingCount = 0,
                             assignedTo = (Guid?)null,
-                            meetingParticipantUserId = participantId,
-                            meetingParticipantName = "Comercial de teste",
+                            meetingParticipantUserId = meetingStatus == "requested" ? (Guid?)null : participantId,
+                            meetingParticipantName = meetingStatus == "requested" ? null : "Comercial de teste",
                             temperature = "warm",
                             leadName = "Lead de teste",
                             partnerName = "Parceiro de teste",
@@ -75,7 +80,7 @@ public sealed class MeetingSchedulingJourneyTests
                             meetingScheduledAt = (DateTimeOffset?)null,
                             meetingUrl = (string?)null,
                             createdAt = DateTimeOffset.UtcNow.AddDays(-3),
-                            version = 7
+                            version
                         }
                     },
                     page = 1,
@@ -100,11 +105,11 @@ public sealed class MeetingSchedulingJourneyTests
                             meetingRequestStatus = meetingStatus,
                             meetingRequestedAt = DateTimeOffset.UtcNow.AddHours(-1),
                             assignedTo = (Guid?)null,
-                            meetingParticipantUserId = participantId,
-                            meetingParticipantName = "Comercial de teste",
-                            canManageParticipant = false,
-                            canSchedule = true,
-                            version = 7,
+                            meetingParticipantUserId = meetingStatus == "requested" ? (Guid?)null : participantId,
+                            meetingParticipantName = meetingStatus == "requested" ? null : "Comercial de teste",
+                            canManageParticipant = startWithRequestedMeeting,
+                            canSchedule = meetingStatus == "forwarded",
+                            version,
                             suggestions = proposalIds.Select((id, index) => new
                             {
                                 id,
@@ -120,14 +125,23 @@ public sealed class MeetingSchedulingJourneyTests
             {
                 body = new[] { new { participantUserId = participantId, name = "Comercial de teste" } };
             }
+            else if (path == $"/api/v1/attendances/{attendanceId:D}/meeting-request/forward" && route.Request.Method == "PUT")
+            {
+                using var submitted = JsonDocument.Parse(route.Request.PostData!);
+                Assert.Equal("requested", meetingStatus);
+                Assert.Equal(version, submitted.RootElement.GetProperty("expectedVersion").GetInt64());
+                chosenParticipantId = submitted.RootElement.GetProperty("participantUserId").GetGuid();
+                meetingStatus = "forwarded";
+                body = new { attendanceId, version = ++version };
+            }
             else if (path == $"/api/v1/attendances/{attendanceId:D}/meeting-request/schedule" && route.Request.Method == "PUT")
             {
                 using var submitted = JsonDocument.Parse(route.Request.PostData!);
                 scheduledOptionId = submitted.RootElement.GetProperty("selectedOptionId").GetGuid();
                 submittedMeetingUrl = submitted.RootElement.GetProperty("meetingUrl").GetString();
-                Assert.Equal(7, submitted.RootElement.GetProperty("expectedVersion").GetInt64());
+                Assert.Equal(version, submitted.RootElement.GetProperty("expectedVersion").GetInt64());
                 meetingStatus = "scheduled";
-                body = new { attendanceId, version = 8 };
+                body = new { attendanceId, version = ++version };
             }
             else
             {
@@ -160,13 +174,31 @@ public sealed class MeetingSchedulingJourneyTests
                 await Assertions.Expect(stageFilter).ToBeHiddenAsync();
             }
 
-            var details = card.GetByRole(AriaRole.Button, new() { Name = "Detalhes", Exact = true });
-            await Assertions.Expect(details).ToHaveAttributeAsync("aria-expanded", "false");
-            await details.ClickAsync();
-            await Assertions.Expect(card.GetByText("Solicitante")).ToBeVisibleAsync();
-            await card.GetByRole(AriaRole.Button, new() { Name = "Recolher", Exact = true }).ClickAsync();
-            await Assertions.Expect(card.GetByText("Solicitante")).ToBeHiddenAsync();
-            await card.GetByRole(AriaRole.Button, new() { Name = "Escolher horário", Exact = true }).ClickAsync();
+            if (startWithRequestedMeeting)
+            {
+                var request = card.GetByRole(AriaRole.Button, new() { Name = "Ver pedido de reunião", Exact = true });
+                await Assertions.Expect(card.GetByRole(AriaRole.Link, new() { Name = "Abrir lead" })).ToHaveCountAsync(0);
+                await Assertions.Expect(request).ToHaveAttributeAsync("aria-expanded", "false");
+                await request.ClickAsync();
+                await Assertions.Expect(card.GetByText("Opção 1", new() { Exact = false })).ToBeVisibleAsync();
+                var forward = card.GetByRole(AriaRole.Button, new() { Name = "Encaminhar solicitação", Exact = true });
+                await Assertions.Expect(forward).ToBeDisabledAsync();
+                await card.GetByRole(AriaRole.Combobox).SelectOptionAsync(participantId.ToString("D"));
+                await Assertions.Expect(forward).ToBeEnabledAsync();
+                await forward.ClickAsync();
+                await Assertions.Expect(page.GetByText("Pedido de Lead de teste encaminhado", new() { Exact = false })).ToBeVisibleAsync();
+                Assert.Equal(participantId, chosenParticipantId);
+            }
+            else
+            {
+                var details = card.GetByRole(AriaRole.Button, new() { Name = "Detalhes", Exact = true });
+                await Assertions.Expect(details).ToHaveAttributeAsync("aria-expanded", "false");
+                await details.ClickAsync();
+                await Assertions.Expect(card.GetByText("Solicitante")).ToBeVisibleAsync();
+                await card.GetByRole(AriaRole.Button, new() { Name = "Recolher", Exact = true }).ClickAsync();
+                await Assertions.Expect(card.GetByText("Solicitante")).ToBeHiddenAsync();
+                await card.GetByRole(AriaRole.Button, new() { Name = "Escolher horário", Exact = true }).ClickAsync();
+            }
         }
         else
         {
