@@ -63,6 +63,7 @@
 .meeting-alert {
     background: #fff;
     border: 1px solid var(--justina-line);
+    border-radius: .75rem;
     display: grid;
     grid-template-columns: 2.25rem minmax(0, 1fr);
     gap: .5rem;
@@ -455,3 +456,23 @@
     font-weight: 500;
     line-height: 1.35;
 }
+
+.meeting-alert__details {
+    color: var(--justina-green);
+    min-width: 0;
+}
+
+.meeting-alert__details summary {
+    cursor: pointer;
+    font-size: .875rem;
+    font-weight: 700;
+    min-height: 2.75rem;
+    padding: .65rem .75rem;
+    border: 1px solid var(--justina-line);
+    border-radius: .5rem;
+}
+
+.meeting-alert__details summary:hover { background: #edf4ef; }
+.meeting-alert__details summary:focus-visible { outline: 3px solid var(--justina-gold-dark); outline-offset: 2px; }
+.meeting-alert__details[open] > summary { margin-bottom: .65rem; }
+.meeting-alert__details--schedule[open] { flex-basis: 100%; }
