@@ -1,22 +1,25 @@
 @page "/attendances"
 @namespace Justina.Dashboard.Client.Features.Leads
 
-<PageTitle>CRM de leads — Justina</PageTitle>
+<PageTitle>CRM — Justina</PageTitle>
 
 <main class="lead-page lead-queue">
     <header class="lead-page__header">
         <div>
-            <p class="lead-page__eyebrow">Comercial · pipeline de leads</p>
-            <h1 id="lead-queue-title">CRM de leads</h1>
-            <p>Acompanhe os cadastros dos parceiros, os pedidos de reunião e os próximos passos comerciais.</p>
+            <h1 id="lead-queue-title">CRM</h1>
+            <p>Acompanhe leads e reuniões dos parceiros.</p>
         </div>
         <nav class="lead-page__links" aria-label="Ações da fila">
             <a class="lead-button lead-button--secondary" href="/alerts/meetings">Alertas de reunião</a>
-            <a class="lead-button lead-button--primary" href="/leads/internal">Registrar atendimento</a>
+            <a class="lead-button lead-button--primary" href="/leads/internal">Novo atendimento</a>
         </nav>
     </header>
 
-    <form class="lead-filter" @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault aria-label="Filtros da fila">
+    <button class="lead-button lead-button--secondary lead-filter-toggle" type="button"
+            aria-expanded="@_showFilters.ToString().ToLowerInvariant()" aria-controls="lead-filters" @onclick="() => _showFilters = !_showFilters">
+        @(_showFilters ? "Recolher filtros" : "Filtros")
+    </button>
+    <form id="lead-filters" class="lead-filter @(_showFilters ? "lead-filter--open" : string.Empty)" @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault aria-label="Filtros da fila">
         <div class="lead-field">
             <label for="queue-stage">Etapa</label>
             <input id="queue-stage" @bind="_stageFilter" @bind:event="oninput" autocomplete="off" />
@@ -36,7 +39,7 @@
             </select>
         </div>
         <button class="lead-button lead-button--secondary" type="submit" disabled="@_isLoading">Aplicar filtros</button>
-        <button class="lead-text-button" type="button" @onclick="ClearFiltersAsync" disabled="@_isLoading">Limpar</button>
+        <button class="lead-button lead-button--secondary" type="button" @onclick="ClearFiltersAsync" disabled="@_isLoading">Limpar</button>
     </form>
 
     @if (!string.IsNullOrWhiteSpace(_loadError))
@@ -61,21 +64,21 @@
     else if (_queue is not null)
     {
         <div class="lead-queue__summary" role="status" aria-live="polite">
-            <span><strong>@_queue.TotalCount</strong> atendimentos encontrados</span>
-            <span>Página @_queue.Page</span>
+            <h2>Quadro de leads</h2>
+            <span><strong>@_queue.TotalCount</strong> @(_queue.TotalCount == 1 ? "lead" : "leads")</span>
         </div>
         @if (!string.IsNullOrWhiteSpace(_actionMessage))
         {
             <p class="lead-notice @(_actionIsError ? "lead-notice--error" : "lead-notice--success")" role="@(_actionIsError ? "alert" : "status")" aria-live="polite">@_actionMessage</p>
         }
-        <p id="lead-crm-scroll-help" class="lead-crm__guide">Arraste um pedido para a próxima coluna. Use a rolagem horizontal para percorrer todas as etapas. No celular ou por teclado, use a ação do card.</p>
+        <p id="lead-crm-scroll-help" class="lead-crm__guide">Deslize o quadro para ver mais etapas. Use as ações do card ou arraste o pedido.</p>
         <section class="lead-crm__pipeline" role="region" tabindex="0" aria-label="Etapas do CRM" aria-describedby="lead-crm-scroll-help">
             @foreach (var lane in PipelineLanes)
             {
                 var laneItems = _queue.Items.Where(item => item.MeetingRequestStatus == lane.Status).ToArray();
                 <section class="lead-crm__lane @(_draggingAttendanceId.HasValue && CanDropOn(lane.Status) ? "lead-crm__lane--drop-active" : string.Empty)" aria-labelledby="lane-@lane.Status" @ondragover:preventDefault @ondrop="() => DropOnLaneAsync(lane.Status)">
                     <header class="lead-crm__lane-heading">
-                        <div><h2 id="lane-@lane.Status">@lane.Title</h2><p>@lane.Hint</p></div>
+                        <h3 id="lane-@lane.Status">@lane.Title</h3>
                         <span class="lead-crm__count">@laneItems.Length</span>
                     </header>
                     @if (laneItems.Length == 0)
@@ -88,85 +91,121 @@
                             @foreach (var item in laneItems)
                             {
                                 <li @key="item.Id">
-                                    <article class="lead-crm-card" draggable="@CanMove(item)" @ondragstart="() => StartDrag(item.Id)" @ondragend="EndDrag">
-                                        <div class="lead-crm-card__top"><span>@TemperatureLabel(item.Temperature)</span><span>@item.PendingCount pendências</span></div>
-                                        <h3><a href="/attendances/@item.Id">@item.LeadName</a></h3>
-                                        <p class="lead-crm-card__partner">Parceiro · @item.PartnerName</p>
-                                        @if (item.MeetingRequestStatus == "needs_options")
-                                        {
-                                            <p class="lead-crm-card__legacy" role="status">Pedido antigo sem opções de horário. O parceiro precisa reenviar alternativas antes do encaminhamento.</p>
-                                        }
-                                        @if (_meetingRequestsByAttendanceId.TryGetValue(item.Id, out var meetingRequest))
-                                        {
-                                            <section class="lead-crm-card__participants" aria-label="Participantes do pedido de reunião">
-                                                <div><strong>Cliente prospectado</strong><span>@meetingRequest.LeadName</span><a href="mailto:@meetingRequest.LeadEmail">@meetingRequest.LeadEmail</a></div>
-                                                <div><strong>Contato parceiro que pediu</strong>
-                                                    @if (!string.IsNullOrWhiteSpace(meetingRequest.RequesterContactName)) { <span>@meetingRequest.RequesterContactName</span> }
-                                                    @if (!string.IsNullOrWhiteSpace(meetingRequest.RequesterContactEmail)) { <a href="mailto:@meetingRequest.RequesterContactEmail">@meetingRequest.RequesterContactEmail</a> }
-                                                </div>
-                                            </section>
-                                            @if (_scheduleAttendanceId != item.Id)
+                                    @{
+                                        _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var meetingRequest);
+                                        var canSchedule = item.MeetingRequestStatus == "forwarded" && meetingRequest is { CanSchedule: true };
+                                        var canRequestOptions = item.MeetingRequestStatus == "forwarded"
+                                            && meetingRequest is { } && (meetingRequest.CanSchedule || meetingRequest.CanManageParticipant);
+                                        var canForward = item.MeetingRequestStatus == "requested" && meetingRequest is { CanManageParticipant: true };
+                                        var showDetails = _expandedAttendanceId == item.Id;
+                                    }
+                                    <article class="lead-crm-card" draggable="@CanMove(item)" @ondragstart="() => StartDrag(item.Id)" @ondragend="EndDrag" aria-labelledby="lead-@item.Id">
+                                        <div class="lead-crm-card__top">
+                                            <span class="lead-crm-card__temperature lead-crm-card__temperature--@item.Temperature">@TemperatureLabel(item.Temperature)</span>
+                                            @if (item.PendingCount > 0)
                                             {
-                                                <section class="lead-crm-card__suggestions" aria-label="Opções sugeridas pelo parceiro">
-                                                    <strong>Horários sugeridos</strong>
-                                                    @foreach (var suggestion in meetingRequest.Suggestions)
-                                                    {
-                                                        <span>Opção @suggestion.Position · @FormatSuggestion(suggestion)</span>
-                                                    }
-                                                </section>
+                                                <span class="lead-crm-card__badge">@item.PendingCount @(item.PendingCount == 1 ? "pendência" : "pendências")</span>
                                             }
-                                        }
-                                        @if (item.MeetingRequestedAt is DateTimeOffset requestedAt)
-                                        {
-                                            <p class="lead-crm-card__date">Pedido em @requestedAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</p>
-                                        }
+                                        </div>
+                                        <h4 id="lead-@item.Id">@item.LeadName</h4>
+                                        <p class="lead-crm-card__partner">@item.PartnerName</p>
                                         @if (item.MeetingScheduledAt is DateTimeOffset scheduledAt)
                                         {
-                                            <p class="lead-crm-card__date">Reunião · @scheduledAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</p>
+                                            <time class="lead-crm-card__date" datetime="@scheduledAt.ToString("O")">@scheduledAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</time>
                                         }
-                                        @if (item.MeetingParticipantUserId is not null)
+                                        else if (item.MeetingRequestedAt is DateTimeOffset requestedAt)
                                         {
-                                            <p class="lead-crm-card__participant-status">
-                                                Participante desta reunião: <strong>@(item.MeetingParticipantName ?? "Comercial interno")</strong>
-                                            </p>
+                                            <time class="lead-crm-card__date" datetime="@requestedAt.ToString("O")">Pedido em @requestedAt.ToLocalTime().ToString("dd/MM/yyyy")</time>
                                         }
-                                        @if ((item.MeetingRequestStatus is "requested" or "forwarded")
-                                            && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var requestCard))
+                                        @if (item.MeetingRequestStatus == "needs_options")
                                         {
-                                            var participantInput = GetScheduleInput(item.Id);
-                                            @if (requestCard.CanManageParticipant)
+                                            <p class="lead-crm-card__legacy">O parceiro precisa enviar novos horários.</p>
+                                        }
+                                        <div class="lead-crm-card__actions">
+                                            @if (canSchedule)
                                             {
-                                                <label class="lead-crm-card__meeting-participant">
-                                                    Comercial que participará desta reunião
-                                                    <select value="@(participantInput.ParticipantUserId?.ToString("D") ?? string.Empty)"
-                                                            @onchange="args => ParticipantChangedAsync(item, args)" disabled="@_moving">
-                                                        <option value="">Selecione um comercial interno</option>
-                                                        @foreach (var participant in _meetingParticipants)
+                                                @if (_scheduleAttendanceId == item.Id)
+                                                {
+                                                    <button class="lead-crm-card__control" type="button" @onclick="CloseScheduleForm" disabled="@_moving">Recolher horários</button>
+                                                }
+                                                else
+                                                {
+                                                    <button class="lead-crm-card__action" type="button" @onclick="() => OpenScheduleForm(item.Id)" disabled="@_moving">Escolher horário</button>
+                                                }
+                                            }
+                                            @if (meetingRequest is not null || item.MeetingParticipantUserId is not null)
+                                            {
+                                                <button class="@(canForward && !showDetails ? "lead-crm-card__action" : "lead-crm-card__control")" type="button" aria-expanded="@showDetails.ToString().ToLowerInvariant()"
+                                                        aria-controls="lead-details-@item.Id" @onclick="() => ToggleDetails(item.Id)">
+                                                    @(showDetails ? "Recolher" : canForward ? "Encaminhar pedido" : "Detalhes")
+                                                    <span class="lead-crm-card__chevron" aria-hidden="true"></span>
+                                                </button>
+                                            }
+                                            <a class="lead-crm-card__control" href="/attendances/@item.Id">Abrir lead</a>
+                                        </div>
+                                        @if (meetingRequest is not null || item.MeetingParticipantUserId is not null)
+                                        {
+                                            <div id="lead-details-@item.Id" class="lead-crm-card__details" hidden="@(!showDetails)">
+                                                @if (showDetails)
+                                                {
+                                                    @if (item.MeetingParticipantUserId is not null)
+                                                    {
+                                                        <p class="lead-crm-card__participant-status">Participante <strong>@(item.MeetingParticipantName ?? "Comercial interno")</strong></p>
+                                                    }
+                                                    @if (meetingRequest is not null)
+                                                    {
+                                                        <section class="lead-crm-card__participants" aria-label="Participantes do pedido de reunião">
+                                                            <div><strong>Cliente</strong><span>@meetingRequest.LeadName</span><a href="mailto:@meetingRequest.LeadEmail">@meetingRequest.LeadEmail</a></div>
+                                                            <div><strong>Solicitante</strong>
+                                                                @if (!string.IsNullOrWhiteSpace(meetingRequest.RequesterContactName)) { <span>@meetingRequest.RequesterContactName</span> }
+                                                                @if (!string.IsNullOrWhiteSpace(meetingRequest.RequesterContactEmail)) { <a href="mailto:@meetingRequest.RequesterContactEmail">@meetingRequest.RequesterContactEmail</a> }
+                                                                @if (string.IsNullOrWhiteSpace(meetingRequest.RequesterContactName) && string.IsNullOrWhiteSpace(meetingRequest.RequesterContactEmail)) { <span>Contato indisponível</span> }
+                                                            </div>
+                                                        </section>
+                                                        @if (meetingRequest.Suggestions.Count > 0 && _scheduleAttendanceId != item.Id)
                                                         {
-                                                            <option value="@participant.ParticipantUserId.ToString("D")">@participant.Name</option>
+                                                            <details class="lead-crm-card__suggestions">
+                                                                <summary>Horários sugeridos (@meetingRequest.Suggestions.Count)</summary>
+                                                                <div class="lead-crm-card__suggestion-list">
+                                                                    @foreach (var suggestion in meetingRequest.Suggestions)
+                                                                    {
+                                                                        <span>Opção @suggestion.Position · @FormatSuggestion(suggestion)</span>
+                                                                    }
+                                                                </div>
+                                                            </details>
                                                         }
-                                                    </select>
-                                                    <small>A escolha vale só para esta reunião e não altera o responsável do lead.</small>
-                                                </label>
-                                                @if (item.MeetingRequestStatus == "requested")
-                                                {
-                                                    <button class="lead-crm-card__action" type="button" @onclick="() => ForwardAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Encaminhar solicitação</button>
+                                                    }
+                                                    @if ((item.MeetingRequestStatus is "requested" or "forwarded")
+                                                        && meetingRequest is { CanManageParticipant: true })
+                                                    {
+                                                        var participantInput = GetScheduleInput(item.Id);
+                                                        <label class="lead-crm-card__meeting-participant">
+                                                            Participante da reunião
+                                                            <select value="@(participantInput.ParticipantUserId?.ToString("D") ?? string.Empty)"
+                                                                    @onchange="args => ParticipantChangedAsync(item, args)" disabled="@_moving">
+                                                                <option value="">Selecione o comercial</option>
+                                                                @foreach (var participant in _meetingParticipants)
+                                                                {
+                                                                    <option value="@participant.ParticipantUserId.ToString("D")">@participant.Name</option>
+                                                                }
+                                                            </select>
+                                                            <small>Válido apenas para esta reunião.</small>
+                                                        </label>
+                                                        @if (item.MeetingRequestStatus == "requested")
+                                                        {
+                                                            <button class="lead-crm-card__action" type="button" @onclick="() => ForwardAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Encaminhar solicitação</button>
+                                                        }
+                                                        else if (meetingRequest.MeetingParticipantUserId != participantInput.ParticipantUserId || meetingRequest.MeetingParticipantUserId is null)
+                                                        {
+                                                            <button class="lead-crm-card__action" type="button" @onclick="() => SaveParticipantAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Salvar participante</button>
+                                                        }
+                                                    }
+                                                    @if (canRequestOptions)
+                                                    {
+                                                        <button class="lead-crm-card__control" type="button" @onclick="() => RequestMoreOptionsAsync(item)" disabled="@_moving">Pedir novos horários</button>
+                                                    }
                                                 }
-                                                else if (requestCard.MeetingParticipantUserId != participantInput.ParticipantUserId || requestCard.MeetingParticipantUserId is null)
-                                                {
-                                                    <button class="lead-crm-card__action" type="button" @onclick="() => SaveParticipantAsync(item)" disabled="@(_moving || participantInput.ParticipantUserId is null)">Salvar participante da reunião</button>
-                                                }
-                                            }
-                                        }
-                                        @if (item.MeetingRequestStatus == "forwarded"
-                                            && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var forwardedRequest)
-                                            && (forwardedRequest.CanSchedule || forwardedRequest.CanManageParticipant))
-                                        {
-                                            @if (forwardedRequest.CanSchedule)
-                                            {
-                                                <button class="lead-crm-card__action" type="button" @onclick="() => OpenScheduleForm(item.Id)" disabled="@_moving">Escolher horário sugerido</button>
-                                            }
-                                            <button class="lead-text-button" type="button" @onclick="() => RequestMoreOptionsAsync(item)" disabled="@_moving">Nenhuma opção serve? Pedir novos horários</button>
+                                            </div>
                                         }
                                         @if (_scheduleAttendanceId == item.Id
                                             && _meetingRequestsByAttendanceId.TryGetValue(item.Id, out var scheduleRequest)
@@ -174,9 +213,9 @@
                                         {
                                             var input = GetScheduleInput(item.Id);
                                             <form class="lead-crm-card__schedule" @onsubmit="() => ScheduleAsync(item)" @onsubmit:preventDefault>
-                                                <p class="lead-crm-card__schedule-note">Cada horário considera 60 minutos. @SuggestionTimeZoneLabel(scheduleRequest.Suggestions)</p>
+                                                <p class="lead-crm-card__schedule-note">Duração de 60 min. @SuggestionTimeZoneLabel(scheduleRequest.Suggestions)</p>
                                                 <fieldset class="lead-crm-card__option-picker" disabled="@_moving">
-                                                    <legend>Escolha uma opção do parceiro</legend>
+                                                    <legend>Horários sugeridos</legend>
                                                     <div class="lead-crm-card__option-list">
                                                         @foreach (var suggestion in scheduleRequest.Suggestions)
                                                         {
@@ -191,7 +230,10 @@
                                                                 <span>
                                                                     <strong>Opção @suggestion.Position</strong>
                                                                     <span class="lead-crm-card__option-time">@FormatSuggestionCompact(suggestion)</span>
-                                                                    <em>@(suggestion.ProposedAt <= DateTimeOffset.UtcNow ? "Horário expirado" : "Horário sugerido")</em>
+                                                                    @if (suggestion.ProposedAt <= DateTimeOffset.UtcNow)
+                                                                    {
+                                                                        <em>Expirado</em>
+                                                                    }
                                                                 </span>
                                                             </label>
                                                         }
@@ -208,14 +250,12 @@
                                                            required
                                                            disabled="@_moving"
                                                            @oninput="args => MeetingUrlChangedAsync(item, args)" />
-                                                    <small>Gere o link no Teams e cole aqui. Ele será incluído nos convites dos participantes.</small>
+                                                    <small>Cole o link do Teams para incluí-lo nos convites.</small>
                                                 </div>
-                                                <p class="lead-crm-card__schedule-note" role="status">O Justina enviará o link informado ao parceiro, cliente e comercial selecionado.</p>
-                                                <button class="lead-crm-card__action" type="submit" disabled="@(!CanSchedule(item, input))">@(_moving ? "Confirmando reunião…" : "Confirmar reunião e enviar convites")</button>
-                                                <button class="lead-text-button" type="button" @onclick="CloseScheduleForm" disabled="@_moving">Cancelar</button>
+                                                <button class="lead-crm-card__action" type="submit" disabled="@(!CanSchedule(item, input))">@(_moving ? "Confirmando reunião…" : "Confirmar e convidar")</button>
+                                                <button class="lead-crm-card__control" type="button" @onclick="CloseScheduleForm" disabled="@_moving">Cancelar</button>
                                             </form>
                                         }
-                                        <a class="lead-crm-card__open" href="/attendances/@item.Id">Abrir atendimento <span aria-hidden="true">→</span></a>
                                     </article>
                                 </li>
                             }
@@ -224,11 +264,14 @@
                 </section>
             }
         </section>
-        <nav class="lead-pagination" aria-label="Paginação da fila">
-            <button class="lead-button lead-button--secondary" type="button" @onclick="PreviousPageAsync" disabled="@(_queue.Page <= 1 || _isLoading)">Página anterior</button>
-            <span>Página @_queue.Page de @PageCount</span>
-            <button class="lead-button lead-button--secondary" type="button" @onclick="NextPageAsync" disabled="@(_queue.Page >= PageCount || _isLoading)">Próxima página</button>
-        </nav>
+        @if (PageCount > 1)
+        {
+            <nav class="lead-pagination" aria-label="Paginação da fila">
+                <button class="lead-button lead-button--secondary" type="button" @onclick="PreviousPageAsync" disabled="@(_queue.Page <= 1 || _isLoading)">Página anterior</button>
+                <span>Página @_queue.Page de @PageCount</span>
+                <button class="lead-button lead-button--secondary" type="button" @onclick="NextPageAsync" disabled="@(_queue.Page >= PageCount || _isLoading)">Próxima página</button>
+            </nav>
+        }
     }
 </main>
 

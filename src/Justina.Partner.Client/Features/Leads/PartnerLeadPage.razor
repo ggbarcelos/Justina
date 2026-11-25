@@ -8,7 +8,7 @@
     @if (!_showForm)
     {
         <header class="crm-header">
-            <div><h1 id="partner-lead-title">CRM</h1><p class="partner-lead__intro">Acompanhe os contatos cadastrados pela sua parceria.</p></div>
+            <div><h1 id="partner-lead-title">CRM</h1><p class="partner-lead__intro">Acompanhe seus leads e reuniões.</p></div>
             <button class="partner-lead__submit" type="button" @onclick="OpenForm">Cadastrar lead</button>
         </header>
         <nav class="crm-tabs" aria-label="Visões do CRM">
@@ -37,14 +37,13 @@
                 </div>
             }
             <div class="crm-toolbar">
-                <div><strong>@_totalCount lead(s)</strong><span> na parceria</span><p class="crm-page-note">O quadro mostra apenas os leads da página @_page. A busca também se limita a esta página.</p></div>
+                <div><h2>Quadro de leads</h2><span>@_totalCount @(_totalCount == 1 ? "lead na parceria" : "leads na parceria")</span></div>
                 <div class="crm-search"><label for="lead-search">Buscar nesta página</label><input id="lead-search" class="partner-lead__input" type="search" @bind="_search" @bind:event="oninput" placeholder="Nome, contato ou e-mail" /></div>
             </div>
             @if (!string.IsNullOrWhiteSpace(_message))
             {
                 <div class="crm-action-notice @(_messageIsError ? "crm-action-notice--error" : "crm-action-notice--success")" role="@(_messageIsError ? "alert" : "status")" aria-live="polite">@_message</div>
             }
-            <p class="crm-integration-note">Edite ou remova um lead enquanto ele ainda não tiver uma solicitação de reunião. Depois, acompanhe o retorno da equipe comercial aqui.</p>
             @if (_totalCount == 0)
             {
                 <p class="crm-empty-note">Nenhum lead cadastrado. Use “Cadastrar lead” para iniciar o acompanhamento.</p>
@@ -53,35 +52,57 @@
             {
                 <p class="crm-empty-note">Nenhum resultado nesta página. Ajuste a busca ou navegue pelas páginas.</p>
             }
-            <p id="crm-board-scroll-help" class="crm-board__scroll-help">Se alguma etapa não aparecer, deslize o quadro para o lado ou use a barra de rolagem.</p>
+            <p id="crm-board-scroll-help" class="crm-board__scroll-help">Deslize o quadro para ver mais etapas.</p>
             <div class="crm-board crm-board--pipeline" role="region" tabindex="0" aria-label="Etapas dos leads da página atual" aria-describedby="crm-board-scroll-help">
                 <section class="crm-column" aria-labelledby="crm-stage-new">
                     <header><h2 id="crm-stage-new">Novos leads</h2><span>@FilteredLeads.Count(CanRequestMeeting)</span></header>
                     @foreach (var lead in FilteredLeads.Where(CanRequestMeeting))
                     {
-                        <article class="crm-card" draggable="true" aria-label="Arraste para solicitar reunião" @ondragstart="() => BeginLeadDrag(lead.Id)" @ondragend="EndLeadDrag" @key="lead.Id">
-                            <strong>@lead.Lead.Name</strong><span>@lead.Lead.Email</span><span>@lead.Lead.Contact</span>
-                            <div class="crm-card__meta"><span class="crm-badge">@StateLabel(lead.Status)</span><span>@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</span></div>
-                            <div class="crm-card__meta"><span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span><span>@PartyKindLabel(lead.Lead.PartyKind)</span></div>
-                            <details class="crm-details"><summary>Ver motivo</summary><p>@lead.Lead.Reason</p></details>
-                            <div class="crm-card__actions">
-                                @if (lead.MeetingRequestStatus == "none")
-                                {
-                                    <button type="button" class="crm-action" @onclick="() => OpenEditForm(lead)" disabled="@_busy">Editar</button>
-                                    <button type="button" class="crm-action crm-action--quiet" @onclick="() => AskToDeleteLead(lead)" disabled="@_busy">Excluir</button>
-                                }
-                                <button type="button" class="crm-action crm-action--primary" @onclick="() => OpenMeetingRequestForm(lead)" disabled="@_busy">@(lead.MeetingRequestStatus == "needs_options" ? "Sugerir horários" : "Solicitar reunião")</button>
+                        <article class="crm-card" draggable="true" aria-labelledby="partner-lead-@lead.Id" @ondragstart="() => BeginLeadDrag(lead.Id)" @ondragend="EndLeadDrag" @key="lead.Id">
+                            <div class="crm-card__meta">
+                                <span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span>
+                                <time datetime="@lead.Lead.CreatedAt.ToString("O")">@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</time>
                             </div>
+                            <h3 id="partner-lead-@lead.Id">@lead.Lead.Name</h3>
+                            <p class="crm-card__kind">@PartyKindLabel(lead.Lead.PartyKind)</p>
                             @if (lead.MeetingRequestStatus == "needs_options")
                             {
-                                <p class="crm-meeting-request__legacy" role="status">Este pedido antigo precisa de novas opções de data e horário para continuar.</p>
+                                <p class="crm-meeting-request__legacy">Envie novos horários para seguir com o pedido.</p>
                             }
+                            <div class="crm-card__actions">
+                                @if (_meetingRequestAttendanceId == lead.Id)
+                                {
+                                    <button type="button" class="crm-action" @onclick="CloseMeetingRequestForm" disabled="@_busy">Recolher horários</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="crm-action crm-action--primary" @onclick="() => OpenMeetingRequestForm(lead)" disabled="@_busy">
+                                        @(lead.MeetingRequestStatus == "needs_options" ? "Sugerir horários" : "Solicitar reunião")
+                                    </button>
+                                }
+                            </div>
+                            <details class="crm-details">
+                                <summary>Detalhes</summary>
+                                <dl>
+                                    <div><dt>Status</dt><dd>@StateLabel(lead.Status)</dd></div>
+                                    <div><dt>E-mail</dt><dd><a href="mailto:@lead.Lead.Email">@lead.Lead.Email</a></dd></div>
+                                    <div><dt>Contato</dt><dd>@lead.Lead.Contact</dd></div>
+                                    <div><dt>Motivo</dt><dd class="crm-details__reason">@lead.Lead.Reason</dd></div>
+                                </dl>
+                                @if (lead.MeetingRequestStatus == "none")
+                                {
+                                    <div class="crm-card__actions crm-card__actions--secondary">
+                                        <button type="button" class="crm-action" @onclick="() => OpenEditForm(lead)" disabled="@_busy">Editar</button>
+                                        <button type="button" class="crm-action crm-action--quiet" @onclick="() => AskToDeleteLead(lead)" disabled="@_busy">Excluir</button>
+                                    </div>
+                                }
+                            </details>
                             @if (_meetingRequestAttendanceId == lead.Id)
                             {
                                 <form class="crm-meeting-request" @onsubmit="() => SubmitMeetingRequestAsync(lead)" @onsubmit:preventDefault>
                                     <fieldset disabled="@_busy">
                                         <legend>Opções de data e horário</legend>
-                                        <p>Sugira de 1 a 12 horários futuros no fuso @LocalTimeZoneLabel. Você pode adicionar ou remover opções.</p>
+                                        <p>Sugira de 1 a 12 horários no fuso @LocalTimeZoneLabel.</p>
                                         @for (var index = 0; index < _meetingSuggestionValues.Count; index++)
                                         {
                                             var suggestionIndex = index;
@@ -191,13 +212,15 @@
                 </section>
                 <section class="crm-column crm-column--requested @(_draggingLeadId.HasValue ? "crm-column--drop-active" : string.Empty)" aria-labelledby="crm-stage-requested" @ondragover:preventDefault @ondrop="DropLeadIntoMeetingRequestAsync">
                     <header><h2 id="crm-stage-requested">Pedido de reunião</h2><span>@FilteredLeads.Count(lead => lead.MeetingRequestStatus is "requested" or "forwarded")</span></header>
-                    <p class="crm-drop-hint">Arraste um lead novo para cá ou use o botão no card para sugerir horários.</p>
                     @foreach (var lead in FilteredLeads.Where(lead => lead.MeetingRequestStatus is "requested" or "forwarded"))
                     {
                         <article class="crm-card crm-card--meeting" @key="lead.Id">
-                            <strong>@lead.Lead.Name</strong><span>@MeetingRequestLabel(lead.MeetingRequestStatus)</span>
-                            <p>Pedido enviado em @(lead.MeetingRequestedAt?.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm"))</p>
-                            <p>As opções enviadas estão com a equipe comercial para escolha.</p>
+                            <div class="crm-card__meta"><span class="crm-badge crm-badge--pending">@MeetingRequestLabel(lead.MeetingRequestStatus)</span></div>
+                            <h3>@lead.Lead.Name</h3>
+                            @if (lead.MeetingRequestedAt is DateTimeOffset requestedAt)
+                            {
+                                <time class="crm-card__kind" datetime="@requestedAt.ToString("O")">Pedido em @requestedAt.ToLocalTime().ToString("dd/MM/yyyy")</time>
+                            }
                         </article>
                     }
                     @if (!FilteredLeads.Any(lead => lead.MeetingRequestStatus is "requested" or "forwarded")) { <p class="crm-column__unavailable">Nenhum pedido em aberto.</p> }
@@ -207,16 +230,24 @@
                     @foreach (var lead in FilteredLeads.Where(lead => lead.MeetingRequestStatus == "scheduled"))
                     {
                         <article class="crm-card" @key="lead.Id">
-                            <strong>@lead.Lead.Name</strong>
-                            <span>@lead.MeetingScheduledAt?.ToLocalTime().ToString("dddd, dd/MM 'às' HH:mm")</span>
-                            @if (!string.IsNullOrWhiteSpace(lead.MeetingUrl)) { <a href="@lead.MeetingUrl" target="_blank" rel="noopener noreferrer">Abrir link da reunião</a> }
-                            <span class="crm-badge">Confirmada pela equipe comercial</span>
+                            <div class="crm-card__meta"><span class="crm-badge">Confirmada</span></div>
+                            <h3>@lead.Lead.Name</h3>
+                            @if (lead.MeetingScheduledAt is DateTimeOffset scheduledAt)
+                            {
+                                <time class="crm-card__kind" datetime="@scheduledAt.ToString("O")">@scheduledAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</time>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(lead.MeetingUrl))
+                            {
+                                <div class="crm-card__actions">
+                                    <a class="crm-action crm-action--primary" href="@lead.MeetingUrl" target="_blank" rel="noopener noreferrer">Abrir reunião</a>
+                                </div>
+                            }
                         </article>
                     }
                     @if (!FilteredLeads.Any(lead => lead.MeetingRequestStatus == "scheduled")) { <p class="crm-column__unavailable">Nenhuma reunião agendada.</p> }
                 </section>
             </div>
-            @if (_totalCount > 0)
+            @if (TotalPages > 1)
             {
                 <nav class="crm-pagination" aria-label="Paginação de leads">
                     <button type="button" class="partner-lead__retry" @onclick="PreviousPageAsync" disabled="@(_page <= 1)">Anterior</button>

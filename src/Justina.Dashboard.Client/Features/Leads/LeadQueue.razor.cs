@@ -6,13 +6,13 @@ namespace Justina.Dashboard.Client.Features.Leads;
 
 public partial class LeadQueue : ComponentBase, IAsyncDisposable
 {
-    private static readonly (string Status, string Title, string Hint)[] PipelineLanes =
+    private static readonly (string Status, string Title)[] PipelineLanes =
     [
-        ("none", "Novos leads", "Cadastros aguardando a solicitação do parceiro."),
-        ("needs_options", "Aguardando novas opções", "Pedidos antigos sem alternativas de horário."),
-        ("requested", "Reunião solicitada", "Pedidos novos na caixa de alertas."),
-        ("forwarded", "Encaminhados", "Pedidos encaminhados para agendamento."),
-        ("scheduled", "Agendados", "Reuniões registradas para acompanhamento.")
+        ("none", "Novos leads"),
+        ("needs_options", "Aguardando horários"),
+        ("requested", "Reunião solicitada"),
+        ("forwarded", "Encaminhados"),
+        ("scheduled", "Agendados")
     ];
 
     [Inject] private HttpClient Http { get; set; } = default!;
@@ -21,6 +21,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
     private const int PageSize = 25;
     private InternalLeadApiClient _api = default!;
     private AttendanceQueueResponse? _queue;
+    private bool _showFilters;
     private string _stageFilter = string.Empty;
     private string _statusFilter = string.Empty;
     private string _temperatureFilter = string.Empty;
@@ -29,6 +30,7 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
     private bool _moving;
     private Guid? _draggingAttendanceId;
     private Guid? _scheduleAttendanceId;
+    private Guid? _expandedAttendanceId;
     private string? _actionMessage;
     private bool _actionIsError;
     private readonly Dictionary<Guid, MeetingScheduleInput> _scheduleInputs = [];
@@ -79,6 +81,9 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
     private void StartDrag(Guid attendanceId) => _draggingAttendanceId = attendanceId;
     private void EndDrag() => _draggingAttendanceId = null;
 
+    private void ToggleDetails(Guid attendanceId) =>
+        _expandedAttendanceId = _expandedAttendanceId == attendanceId ? null : attendanceId;
+
     private async Task DropOnLaneAsync(string status)
     {
         var item = _queue?.Items.FirstOrDefault(candidate => candidate.Id == _draggingAttendanceId);
@@ -90,6 +95,13 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
 
         if (status == "forwarded")
         {
+            if (_meetingRequestsByAttendanceId.TryGetValue(item.Id, out var request)
+                && request.CanManageParticipant && GetScheduleInput(item.Id).ParticipantUserId is null)
+            {
+                _expandedAttendanceId = item.Id;
+                return;
+            }
+
             await ForwardAsync(item);
         }
         else if (status == "scheduled")

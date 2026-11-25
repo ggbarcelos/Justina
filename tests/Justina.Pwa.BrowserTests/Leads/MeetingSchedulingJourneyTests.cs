@@ -6,9 +6,10 @@ namespace Justina.Pwa.BrowserTests.Leads;
 public sealed class MeetingSchedulingJourneyTests
 {
     [Theory]
-    [InlineData("/attendances")]
-    [InlineData("/alerts/meetings")]
-    public async Task Scheduling_requires_a_valid_manual_teams_link_and_sends_invite_without_calendar_availability(string pagePath)
+    [InlineData("/attendances", 1440)]
+    [InlineData("/attendances", 390)]
+    [InlineData("/alerts/meetings", 1440)]
+    public async Task Scheduling_requires_a_valid_manual_teams_link_and_sends_invite_without_calendar_availability(string pagePath, int viewportWidth)
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
         var endpoint = Environment.GetEnvironmentVariable("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT");
@@ -23,6 +24,7 @@ public sealed class MeetingSchedulingJourneyTests
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
             Locale = "pt-BR",
+            ViewportSize = new() { Width = viewportWidth, Height = 900 },
             IgnoreHTTPSErrors = true,
             ServiceWorkers = ServiceWorkerPolicy.Block
         });
@@ -144,15 +146,39 @@ public sealed class MeetingSchedulingJourneyTests
         await page.GotoAsync(new Uri(new Uri(url!), pagePath).AbsoluteUri);
         if (pagePath == "/attendances")
         {
-            await page.GetByRole(AriaRole.Heading, new() { Name = "CRM de leads", Exact = true }).WaitForAsync();
-            await page.GetByRole(AriaRole.Button, new() { Name = "Escolher horário sugerido", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Heading, new() { Name = "CRM", Exact = true }).WaitForAsync();
+            var card = page.GetByRole(AriaRole.Article, new() { Name = "Lead de teste" });
+            await card.WaitForAsync();
+            Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
+            if (viewportWidth == 390)
+            {
+                var stageFilter = page.GetByLabel("Etapa", new() { Exact = true });
+                await Assertions.Expect(stageFilter).ToBeHiddenAsync();
+                await page.GetByRole(AriaRole.Button, new() { Name = "Filtros", Exact = true }).ClickAsync();
+                await Assertions.Expect(stageFilter).ToBeVisibleAsync();
+                await page.GetByRole(AriaRole.Button, new() { Name = "Recolher filtros", Exact = true }).ClickAsync();
+                await Assertions.Expect(stageFilter).ToBeHiddenAsync();
+            }
+
+            var details = card.GetByRole(AriaRole.Button, new() { Name = "Detalhes", Exact = true });
+            await Assertions.Expect(details).ToHaveAttributeAsync("aria-expanded", "false");
+            await details.ClickAsync();
+            await Assertions.Expect(card.GetByText("Solicitante")).ToBeVisibleAsync();
+            await card.GetByRole(AriaRole.Button, new() { Name = "Recolher", Exact = true }).ClickAsync();
+            await Assertions.Expect(card.GetByText("Solicitante")).ToBeHiddenAsync();
+            await card.GetByRole(AriaRole.Button, new() { Name = "Escolher horário", Exact = true }).ClickAsync();
         }
         else
         {
             await page.GetByRole(AriaRole.Heading, new() { Name = "Solicitações de reunião", Exact = true }).WaitForAsync();
+            await page.Locator("summary").Filter(new() { HasTextString = "Escolher horário" }).ClickAsync();
         }
 
-        var createButton = page.GetByRole(AriaRole.Button, new() { Name = "Confirmar reunião e enviar convites", Exact = true });
+        var createButton = page.GetByRole(AriaRole.Button, new()
+        {
+            Name = pagePath == "/attendances" ? "Confirmar e convidar" : "Confirmar reunião e enviar convites",
+            Exact = true
+        });
         await createButton.WaitForAsync();
         Assert.True(await createButton.IsDisabledAsync());
         Assert.Equal("not-allowed", await createButton.EvaluateAsync<string>("element => getComputedStyle(element).cursor"));
