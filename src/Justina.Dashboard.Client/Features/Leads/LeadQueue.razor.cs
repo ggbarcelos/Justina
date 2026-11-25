@@ -135,6 +135,15 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
 
             _actionMessage = $"Pedido de {item.LeadName} encaminhado ao participante escolhido. O responsável do lead continua o mesmo.";
             await LoadQueueAsync(_queue?.Page ?? 1);
+
+            if (_expandedAttendanceId == item.Id)
+                _expandedAttendanceId = null;
+
+            if (item.MeetingRequestStatus == "requested"
+                && _meetingRequestsByAttendanceId.GetValueOrDefault(item.Id) is { MeetingRequestStatus: "forwarded", CanSchedule: true })
+            {
+                OpenScheduleForm(item.Id);
+            }
         }
         catch (HttpRequestException)
         {
