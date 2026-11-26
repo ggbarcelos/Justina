@@ -1,5 +1,7 @@
 # Especificação funcional: Gestão do atendimento comercial e jurídico
 
+> **Mudança de produto em 2026-11-26** — O cadastro com contrato bancário obrigatório e o diagnóstico aprovado substituem o agendamento no CRM. A [especificação do novo fluxo](../002-diagnostico-contrato-bancario/spec.md) governa esse recorte. As regras anteriores de reunião e os cenários que dependem dela estão preservados abaixo para orientar a transição.
+
 **Feature Branch**: `feature/gestao-atendimento-juridico`
 
 **Created**: 2026-10-20
