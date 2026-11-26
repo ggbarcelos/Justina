@@ -1,6 +1,7 @@
 # Checklist de qualidade — Diagnóstico de contrato bancário
 
-**Criado em** 2026-11-26  
+**Criado em** 2026-11-26
+
 **Especificação** [Cadastro de lead e diagnóstico](../spec.md)
 
 ## Qualidade do conteúdo

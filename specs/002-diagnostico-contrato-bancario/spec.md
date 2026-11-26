@@ -1,7 +1,9 @@
 # Especificação funcional — Cadastro de lead e diagnóstico de contrato bancário
 
-**Criada em** 2026-11-26  
-**Estado** Rascunho de mudança de fluxo  
+**Criada em** 2026-11-26
+
+**Estado** Rascunho de mudança de fluxo
+
 **Origem** Decisão de produto de 2026-11-26 sobre o CRM da Justina.
 
 ## Cenários e testes
