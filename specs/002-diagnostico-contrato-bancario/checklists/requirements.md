@@ -14,11 +14,12 @@
 
 - [x] Os cenários cobrem cadastro com contrato obrigatório e anexos complementares opcionais.
 - [x] Os cenários distinguem PDFs textuais, digitalizados e mistos, e cobrem erros e dados pendentes.
+- [x] Todos os cabeçalhos das duas abas do espelho têm correspondência na especificação, com a respectiva origem ou decisão esperada na revisão.
 - [x] Os requisitos cobrem revisão com e sem edição, autoria, aprovação explícita e emissão do PDF com a logo da Justina.
 - [x] Os requisitos cobrem acompanhamento em ambas as áreas, acesso por vínculo e retirada do agendamento no CRM.
 - [x] Os critérios de sucesso são verificáveis sem conhecer a implementação.
 - [x] As premissas, dependências e limites estão registrados.
-- [ ] O conteúdo do diagnóstico inicial foi validado com o escritório e amostras de contratos.
+- [ ] A extração e o modelo editorial foram homologados com contratos representativos.
 - [ ] Foi definido o tratamento dos agendamentos já abertos e dos atendimentos que dependem das etapas posteriores de reunião.
 
 As duas pendências são decisões de produto para aceite e transição. Este checklist avalia a especificação.

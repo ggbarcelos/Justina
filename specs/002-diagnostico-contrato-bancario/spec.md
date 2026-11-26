@@ -4,7 +4,7 @@
 
 **Estado** Rascunho de mudança de fluxo
 
-**Origem** Decisão de produto de 2026-11-26 sobre o CRM da Justina.
+**Origem** Decisão de produto de 2026-11-26 sobre o CRM da Justina e planilha de referência `Espelho de contratos - modelo.xlsx`, abas `Banco 01` e `Banco 02`.
 
 ## Cenários e testes
 
@@ -30,6 +30,9 @@ Como integrante autorizado da equipe interna, quero receber um diagnóstico pree
 1. Após o cadastro, a Justina extrai o texto disponível e reconhece texto nas páginas digitalizadas, inclusive em PDFs que misturam os dois tipos de página. O diagnóstico preliminar é criado automaticamente e o cartão avança para **Em revisão**.
 2. O diagnóstico organiza os dados localizados por categoria e permite ao revisor conferir a página de origem de cada dado extraído. Um dado ausente, ilegível ou ambíguo fica identificado como pendente.
 3. Se o contrato inteiro estiver ilegível ou a extração falhar, o cartão sinaliza **Com pendência** e indica a ação cabível. Corrigir o arquivo ou repetir o processamento mantém o histórico e um único rascunho em revisão para a versão vigente.
+4. Se o contrato informar juros anuais acrescidos de um indexador, a revisão mostra a taxa, sua periodicidade e o indexador em campos distintos. Se a periodicidade estiver ausente, ela fica pendente.
+5. Se o contrato mostrar apenas o valor original ou um saldo em data anterior, o saldo devedor vigente fica pendente. Se a taxa de referência do BACEN não estiver documentada, ela também fica pendente.
+6. Os campos de encaminhamento do espelho ficam disponíveis à equipe interna para decisão e registro. A extração não preenche automaticamente essas decisões.
 
 ### US3 — Revisar e aprovar o diagnóstico · P1
 
@@ -74,12 +77,40 @@ Como parceiro comercial, quero acompanhar o andamento do diagnóstico dos meus l
 - **FR-001** — Exigir pelo menos um contrato bancário em PDF para confirmar um novo lead. Vincular o contrato, o parceiro e a autoria do cadastro ao atendimento. Quando houver mais de um contrato anexado, identificar qual será a fonte daquele diagnóstico.
 - **FR-002** — Permitir anexos complementares opcionais, incluindo extratos, com categoria e vínculo ao atendimento. A extração desta entrega usa o contrato identificado como fonte do diagnóstico.
 - **FR-003** — Iniciar a extração automaticamente após o recebimento do contrato e ler PDFs textuais, digitalizados e mistos. Mostrar o resultado ou a pendência de processamento no atendimento.
-- **FR-004** — Gerar automaticamente um diagnóstico preliminar factual a partir dos dados extraídos, com referência às páginas e indicação das informações pendentes. Esta entrega funciona sem integração com IA.
+- **FR-004** — Gerar automaticamente um diagnóstico preliminar factual usando o mapeamento do espelho de contratos. Registrar a página de origem de cada dado extraído e indicar campos ausentes, ambíguos ou sem evidência. Esta entrega funciona sem integração com IA.
 - **FR-005** — Permitir que a equipe interna autorizada confira as fontes, edite opcionalmente o diagnóstico e aprove explicitamente a revisão atual, com registro da autoria e do momento.
 - **FR-006** — Gerar e disponibilizar o PDF da revisão aprovada, com a marca Justina e o conteúdo correspondente, a usuários autorizados. Rastrear falhas de emissão e permitir nova tentativa para a mesma versão.
 - **FR-007** — Exibir os estados e ações autorizadas nos Kanbans do parceiro e da equipe interna, com atualização conforme o fluxo e indicação textual das pendências.
 - **FR-008** — Desativar a abertura e o avanço de agendamentos originados pelo CRM também nos acessos diretos. A transição deve preservar dados históricos e tratar operações de convite ainda pendentes.
 - **FR-009** — Controlar acesso por perfil e vínculo a contratos, anexos, rascunhos, dados extraídos e PDFs. Preservar autoria, versões e histórico sem expor conteúdo bancário em registros técnicos ou mensagens de erro.
+
+### Mapeamento do espelho de contratos
+
+Os cabeçalhos das duas abas definem os campos de referência. Cada conjunto de dados se refere ao contrato identificado como fonte do diagnóstico. As abas usam nomes genéricos de bancos. A instituição do atendimento deve ser identificada pelo próprio contrato quando constar nele.
+
+| Campo do espelho | Banco 01 | Banco 02 | Preenchimento no diagnóstico |
+| --- | --- | --- | --- |
+| Mutuário | A | A | Extrair o nome ou razão social do mutuário conforme o contrato. |
+| Nº do contrato | B | B | Preservar o identificador como consta no documento, incluindo zeros iniciais quando houver. |
+| Título da operação | C | C | Extrair a denominação da operação registrada pelo banco. |
+| Finalidade da operação | D | D | Extrair a finalidade expressa no documento. |
+| Origem dos recursos | E | E | Extrair a origem quando indicada. |
+| Data da emissão | F | F | Extrair a data de emissão, distinguindo-a de assinatura e vencimento. |
+| Valor do contrato | G | G | Extrair o valor contratado e a moeda. Manter separado do saldo devedor. |
+| Garantia | H | H | Extrair as garantias descritas. |
+| Avalista (nome completo, CPF ou CNPJ) | I | I | Extrair nome e documento de cada avalista identificado, quando informados. |
+| Saldo devedor vigente | J | J | Registrar o saldo e sua data-base se houver evidência da posição vigente. Quando o PDF trouxer apenas um saldo histórico, registrar sua data-base na revisão e deixar o saldo vigente pendente. |
+| Taxa de juros contratada / taxa de juros contratada a.a. | K | K | Extrair a taxa e a periodicidade declarada. A aba Banco 02 indica taxa anual. Se o contrato trouxer taxa mensal, manter a periodicidade original e deixar a taxa anual pendente quando ausente. |
+| Indexador variável | — | L | Extrair quando explícito, como CDI ou Selic. Registrar separado da taxa contratada. |
+| Taxa de juros BACEN | L | M | Usar apenas se houver referência explícita, com fonte, período e modalidade quando disponíveis. Quando ausente, indicar pendência de conferência, sem substituir pela taxa contratada. |
+| Prazo de pagamento | M | N | Extrair o prazo informado. Registrar quantidade, periodicidade das parcelas ou vencimento quando o documento os informar como parte do prazo. |
+| Contrato objeto de renegociação / renegociação administrativa | N | O | Encaminhamento definido pela equipe interna. |
+| Contrato objeto de alongamento MCR | O | P | Encaminhamento definido pela equipe interna. |
+| Contrato objeto de defesa judicial | P | Q | Encaminhamento definido pela equipe interna. |
+| Contrato objeto de ação revisional | Q | R | Encaminhamento definido pela equipe interna. |
+| Observações | R | S | Campo editável na revisão para registrar ocorrências, dúvidas e contexto. |
+
+Os valores de exemplo da aba `Banco 02` servem apenas para interpretar o modelo. Os totais e a média que aparecem nas abas não compõem a extração por contrato. O modelo tem uma soma na coluna de avalista (`Banco 01!I7` e `Banco 02!I6`), sem correspondência com o cabeçalho. Essa fórmula não define cálculo para o diagnóstico.
 
 ### Entidades principais
 
@@ -91,14 +122,14 @@ Como parceiro comercial, quero acompanhar o andamento do diagnóstico dos meus l
 ## Critérios de sucesso
 
 - **SC-001** — Todos os casos de homologação sem contrato, inclusive com anexos opcionais, são bloqueados antes da confirmação do cadastro.
-- **SC-002** — Um PDF textual, um digitalizado e um misto produzem diagnóstico preliminar a partir dos dados verificáveis de cada amostra. O conjunto de homologação inclui também ausência e ilegibilidade, com pendências identificadas.
+- **SC-002** — Um PDF textual, um digitalizado e um misto produzem os campos aplicáveis do espelho a partir dos dados verificáveis de cada amostra. A homologação cobre taxas com periodicidades distintas, taxa com indexador, campo ausente ou ilegível, saldo histórico, ausência de referência BACEN e encaminhamentos reservados à revisão humana.
 - **SC-003** — A aprovação com edição e a aprovação direta emitem uma cópia da versão aprovada em PDF. As duas amostras exibem a logo, ficam legíveis em tela e impressão e apresentam seções completas sem cortes ou sobreposições.
 - **SC-004** — O mesmo atendimento percorre os estados do Kanban com mensagens coerentes em ambas as áreas. Os testes de acesso cruzado entre parceiros recusam a leitura do cartão e dos arquivos.
 - **SC-005** — O percurso de cadastro até PDF aprovado pode ser concluído nas telas internas e do parceiro sem qualquer etapa de reunião, inclusive quando se tenta acessar diretamente as ações antigas do CRM.
 
 ## Premissas e limites
 
-- A primeira versão do diagnóstico é factual. Os campos iniciais propostos, quando constarem do contrato, incluem instituição, identificação do contrato, data, valores, juros e parcelamento. O escritório deve validar os campos e o modelo editorial com amostras representativas antes do aceite. Conclusões jurídicas automáticas e cruzamento com extratos ficam fora desta entrega.
+- A primeira versão do diagnóstico é factual e usa o espelho como referência de campos. Amostras representativas serão usadas para homologar a extração e o modelo editorial. Consulta automática a fontes do BACEN, cruzamento com extratos e conclusões jurídicas automáticas ficam fora desta entrega.
 - O parceiro acompanha o status. O acesso ao PDF publicado depende das permissões definidas para o atendimento. Rascunho, edição e aprovação pertencem à equipe interna autorizada.
 - O novo fluxo termina no PDF aprovado. Esta mudança não define sucessores para ata, pré-contrato, parecer jurídico ou contratação que dependiam da reunião. A transição desses casos e dos pedidos já abertos deve ser decidida antes da retirada do fluxo em produção.
 - A mudança substitui, na [feature de gestão do atendimento](../001-gestao-atendimento-juridico/spec.md), as decisões de entrada, agenda e convites para o CRM. Os artefatos de implementação anteriores permanecem como registro histórico até a reconciliação do plano.
