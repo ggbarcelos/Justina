@@ -18,7 +18,6 @@ public partial class MainLayout : LayoutComponentBase
     [
         new("leads", "CRM", "/leads"),
         new("notifications", "Notificações", "/notifications/preferences"),
-        new("meetings", "Reuniões", "/meetings"),
         new("proposals", "Propostas", "/proposals"),
         new("minutes", "Atas", "/minutes"),
         new("pre-contracts", "Pré-contratos", "/pre-contracts"),
