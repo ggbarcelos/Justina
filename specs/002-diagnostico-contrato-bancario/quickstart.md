@@ -19,3 +19,11 @@ O ambiente de teste deve conter somente arquivos sintéticos. A homologação da
 
 - A solução compilou. Passaram 199 testes unitários, 52 testes HTTP com PostgreSQL 16 descartável e cinco testes no Edge. O teste de cadastro cobriu contrato ausente, falha parcial de Storage, reenvio idempotente, categorias e isolamento entre parceiros. O navegador cobriu os dois quadros em desktop e celular e o bloqueio do cadastro feito apenas com extrato.
 - Os testes HTTP usaram transporte de Storage simulado. O fluxo Docker completo falhou ao ler a imagem local do Storage. A validação na VPS permanece pendente.
+
+
+## Validação da leitura por página
+
+- Use um contrato sintético com cabeçalho digital e um quadro escaneado na mesma página. Confira o número, o valor, os juros, o indexador e o prazo em **Ver dados extraídos**. Compare a página e a evidência com o PDF. Repita com um contrato que tenha uma página inteiramente digitalizada.
+- No mesmo PDF sintético híbrido, a implementação anterior identificou 1 dos 9 campos esperados. A nova identificou os 9 com a página correta. O teste com uma página inteiramente digitalizada recuperou os dois campos esperados.
+- A solução compilou. Passaram 203 testes unitários e 13 testes HTTP com PostgreSQL descartável e Storage simulado. O Docker local falhou ao ler um blob de imagem. A verificação com contratos reais e a publicação na VPS permanecem pendentes.
+- A leitura aprimorada roda em novas extrações. Resultados já gravados preservam suas evidências.

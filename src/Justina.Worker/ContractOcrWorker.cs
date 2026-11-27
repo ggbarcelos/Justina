@@ -81,7 +81,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
 
             await using var download = await storage.DownloadAsync(job.ObjectKey, deadline.Token);
             result = JsonSerializer.Serialize(await LocalContractOcr.ReadAsync(
-                download.Content, job.SizeBytes, job.Sha256Checksum, deadline.Token));
+                download.Content, job.SizeBytes, job.Sha256Checksum, DateOnly.FromDateTime(now.Date), deadline.Token));
         }
         catch (ContractOcrException exception)
         {
