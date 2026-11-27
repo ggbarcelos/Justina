@@ -17,6 +17,9 @@ ENTRYPOINT ["dotnet", "Justina.Api.dll"]
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.0 AS worker
 WORKDIR /app
 COPY --from=publish /app/publish .
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-por \
+    && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /var/lib/justina/keyring && chown -R "$APP_UID:$APP_UID" /var/lib/justina
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Justina.Worker.dll"]

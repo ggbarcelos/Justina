@@ -85,14 +85,18 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
         Guid attendanceId,
         IBrowserFile file,
         string idempotencyKey,
+        bool isBankContract,
         CancellationToken cancellationToken)
     {
         var csrf = await GetCsrfTokenAsync(cancellationToken).ConfigureAwait(false);
         using var content = new MultipartFormDataContent();
-        await using var fileStream = file.OpenReadStream(PartnerLeadPage.MaximumPdfBytes, cancellationToken);
+        var maximum = isBankContract ? PartnerLeadPage.MaximumBankContractBytes : PartnerLeadPage.MaximumPdfBytes;
+        await using var fileStream = file.OpenReadStream(maximum, cancellationToken);
         using var streamContent = new StreamContent(fileStream);
         streamContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         content.Add(streamContent, "file", file.Name);
+        if (isBankContract)
+            content.Add(new StringContent("bank_contract"), "kind");
 
         using var request = CreateRequest(HttpMethod.Post, $"{Api}/attendances/{attendanceId:D}/documents");
         request.Content = content;

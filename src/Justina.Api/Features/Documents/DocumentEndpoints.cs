@@ -68,6 +68,15 @@ public static class DocumentEndpoints
                 await handler.DownloadAsync(context, attendanceId, documentId, cancellationToken))
             .RequireAuthorization();
 
+        group.MapGet("/attendances/{attendanceId:guid}/documents/{documentId:guid}/contract-extraction", async (
+                Guid attendanceId,
+                Guid documentId,
+                HttpContext context,
+                [FromServices] InitialDocumentHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.GetContractExtractionAsync(context, attendanceId, documentId, cancellationToken))
+            .RequireAuthorization();
+
         AttendanceChecklistEndpoints.Map(group);
         return endpoints;
     }

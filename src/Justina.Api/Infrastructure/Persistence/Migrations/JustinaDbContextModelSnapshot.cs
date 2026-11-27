@@ -16,7 +16,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261121190130_T135MeetingEmailInvitations";
+    public override string LastMigrationId => "20261127141541_AddContractExtraction";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -687,6 +687,45 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_template_versions_source", "(content IS NOT NULL AND length(btrim(content)) > 0 AND artifact_reference IS NULL) OR (content IS NULL AND artifact_reference IS NOT NULL AND length(btrim(artifact_reference)) > 0)");
 
                         t.HasCheckConstraint("ck_template_versions_version_state", "version > 0 AND state IN ('draft', 'approved')");
+                    });
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.ContractExtraction.ContractExtractionEntity", b =>
+            {
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<int>("Attempt")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempt");
+
+                b.Property<string>("FailureCode")
+                    .HasMaxLength(48)
+                    .HasColumnType("character varying(48)")
+                    .HasColumnName("failure_code");
+
+                b.Property<DateTimeOffset?>("LeaseUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lease_until");
+
+                b.Property<string>("ResultJson")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("result");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("status");
+
+                b.HasKey("DocumentId");
+
+                b.HasIndex("Status", "LeaseUntil");
+
+                b.ToTable("contract_extractions", "justina", t =>
+                    {
+                        t.HasCheckConstraint("ck_contract_extractions_status", "attempt >= 0 AND (\n    (status = 'pending' AND lease_until IS NULL AND result IS NULL AND failure_code IS NULL) OR\n    (status = 'processing' AND lease_until IS NOT NULL AND result IS NULL AND failure_code IS NULL) OR\n    (status = 'ready_for_review' AND lease_until IS NULL AND result IS NOT NULL AND failure_code IS NULL) OR\n    (status = 'failed' AND lease_until IS NULL AND result IS NULL AND failure_code IS NOT NULL)\n)");
                     });
             });
 
@@ -4151,6 +4190,17 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_template_versions_definitions_template_id");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.ContractExtraction.ContractExtractionEntity", b =>
+            {
+                b.HasOne("Justina.Api.Features.Documents.DocumentEntity", "Document")
+                    .WithOne()
+                    .HasForeignKey("Justina.Api.Features.ContractExtraction.ContractExtractionEntity", "DocumentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Document");
             });
 
         modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklist", b =>

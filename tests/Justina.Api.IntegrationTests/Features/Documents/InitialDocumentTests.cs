@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text.Json;
+using Justina.Api.Features.ContractExtraction;
 using Justina.Api.Features.Documents;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Persistence;
@@ -25,6 +26,91 @@ public sealed class InitialDocumentTests
 {
     private static readonly byte[] ValidPdf = System.Text.Encoding.ASCII.GetBytes(
         "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+
+    [Fact]
+    public async Task Bank_contract_upload_enqueues_one_extraction_and_scopes_the_result_to_internal_access()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, token);
+        await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, token);
+        var admin = await factory.CreateUserAsync(emailConfirmed: true, token, administrator: true);
+        Guid? attendanceId = null;
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, admin, token);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partner.PartnerId, token);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+            var key = Guid.NewGuid().ToString("N");
+            using var upload = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,
+                "contract.pdf", "application/pdf", ValidPdf, token, key, "bank_contract");
+            AssertDocumentStatus(upload, HttpStatusCode.Created, "bank contract upload");
+            using var uploadBody = JsonDocument.Parse(await upload.Content.ReadAsStringAsync(token));
+            var documentId = ReadDocumentId(uploadBody.RootElement);
+            Assert.True(uploadBody.RootElement.GetProperty("isBankContract").GetBoolean());
+
+            using var replay = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,
+                "contract.pdf", "application/pdf", ValidPdf, token, key, "bank_contract");
+            AssertDocumentStatus(replay, HttpStatusCode.Created, "bank contract replay");
+            using var changedKind = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,
+                "contract.pdf", "application/pdf", ValidPdf, token, key);
+            AssertDocumentStatus(changedKind, HttpStatusCode.Conflict, "reusing the upload key for another category");
+            Assert.Single(factory.ExternalTransport.Requests);
+
+            var path = $"/api/v1/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction";
+            using var partnerRead = await partner.Client.GetAsync(path, token);
+            AssertDocumentStatus(partnerRead, HttpStatusCode.Forbidden, "partner accessing internal extraction");
+            using var otherAttendance = await client.GetAsync(
+                $"/api/v1/attendances/{Guid.NewGuid():D}/documents/{documentId:D}/contract-extraction", token);
+            AssertDocumentStatus(otherAttendance, HttpStatusCode.NotFound, "document outside the given attendance");
+            using var internalRead = await client.GetAsync(path, token);
+            AssertDocumentStatus(internalRead, HttpStatusCode.OK, "internal extraction lookup");
+            Assert.True(internalRead.Headers.CacheControl?.NoStore);
+            using var status = JsonDocument.Parse(await internalRead.Content.ReadAsStringAsync(token));
+            Assert.Equal(ContractExtractionEntity.Pending, status.RootElement.GetProperty("status").GetString());
+
+            var fields = JsonSerializer.Serialize(new ContractFields(
+                [new("contract_number", "00042-A", 2, "Número do contrato: 00042-A")], ["current_balance"]));
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                var updated = await db.ContractExtractions.Where(row => row.DocumentId == documentId)
+                    .ExecuteUpdateAsync(set => set
+                        .SetProperty(row => row.Status, ContractExtractionEntity.Ready)
+                        .SetProperty(row => row.Attempt, 1)
+                        .SetProperty(row => row.ResultJson, fields), token);
+                Assert.Equal(1, updated);
+            }
+            using var ready = await client.GetAsync(path, token);
+            AssertDocumentStatus(ready, HttpStatusCode.OK, "persisted extraction lookup");
+            using var readyBody = JsonDocument.Parse(await ready.Content.ReadAsStringAsync(token));
+            var extracted = readyBody.RootElement.GetProperty("fields").GetProperty("extracted")[0];
+            Assert.Equal("00042-A", extracted.GetProperty("value").GetString());
+            Assert.Equal(2, extracted.GetProperty("page").GetInt32());
+
+            var largerPdf = new byte[10 * 1024 * 1024 + 1];
+            ValidPdf.CopyTo(largerPdf, 0);
+            using var normalUpload = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,
+                "larger.pdf", "application/pdf", largerPdf, token);
+            AssertDocumentStatus(normalUpload, HttpStatusCode.BadRequest, "regular PDF beyond 10 MiB");
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+            using var contractUpload = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,
+                "larger.pdf", "application/pdf", largerPdf, token, kind: "bank_contract");
+            AssertDocumentStatus(contractUpload, HttpStatusCode.Created, "bank contract beyond 10 MiB");
+        }
+        finally
+        {
+            if (attendanceId is Guid id)
+            {
+                await using var scope = factory.Services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                await db.ContractExtractions.Where(row => row.Document.AttendanceId == id).ExecuteDeleteAsync(token);
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, token);
+            }
+            await factory.DeleteUserAsync(admin.Id, token);
+        }
+    }
 
     [Theory]
     [InlineData("administrator")]
@@ -837,12 +923,15 @@ public sealed class InitialDocumentTests
         string contentType,
         byte[] bytes,
         CancellationToken cancellationToken,
-        string? idempotencyKey = null)
+        string? idempotencyKey = null,
+        string? kind = null)
     {
         var content = new MultipartFormDataContent();
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         content.Add(file, "file", fileName);
+        if (kind is not null)
+            content.Add(new StringContent(kind), "kind");
         var request = new HttpRequestMessage(
             HttpMethod.Post,
             $"/api/v1/attendances/{attendanceId:D}/documents")

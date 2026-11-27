@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Features.Access;
 using Justina.Api.Features.Documents;
+using Justina.Api.Features.ContractExtraction;
 using Justina.Api.Features.Leads;
 using Justina.Api.Features.Notifications;
 using Justina.Api.Features.Minutes;
@@ -54,6 +55,7 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
     public DbSet<AttendanceChecklist> AttendanceChecklists => Set<AttendanceChecklist>();
     public DbSet<ChecklistTemplate> ChecklistTemplates => Set<ChecklistTemplate>();
     public DbSet<DocumentEntity> Documents => Set<DocumentEntity>();
+    public DbSet<ContractExtractionEntity> ContractExtractions => Set<ContractExtractionEntity>();
     public DbSet<DocumentObjectCleanupEntity> DocumentObjectCleanupIntents => Set<DocumentObjectCleanupEntity>();
     public DbSet<MeetingEntity> Meetings => Set<MeetingEntity>();
     public DbSet<MeetingRevisionEntity> MeetingRevisions => Set<MeetingRevisionEntity>();
@@ -89,6 +91,7 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
         modelBuilder.ApplyConfiguration(new AssignmentPolicyEntityConfiguration());
         modelBuilder.ApplyConfiguration(new AssignmentEventEntityConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new ContractExtractionConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentObjectCleanupEntityConfiguration());
         modelBuilder.ApplyConfiguration(new MeetingEntityConfiguration());
         modelBuilder.ApplyConfiguration(new MeetingRevisionEntityConfiguration());

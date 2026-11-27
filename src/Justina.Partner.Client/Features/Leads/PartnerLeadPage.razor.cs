@@ -11,6 +11,8 @@ namespace Justina.Partner.Client.Features.Leads;
 public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 {
     internal const long MaximumPdfBytes = 10 * 1024 * 1024;
+    internal const long MaximumBankContractBytes = 25 * 1024 * 1024;
+    private long SelectedPdfMaximum => _isBankContract ? MaximumBankContractBytes : MaximumPdfBytes;
 
     [Inject] private HttpClient Http { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
@@ -24,6 +26,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private bool _busy;
     private bool _leadCreated;
     private bool _pdfUploaded;
+    private bool _isBankContract;
     private bool _messageIsError;
     private string? _message;
     private string? _uploadIdempotencyKey;
@@ -226,7 +229,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _editContext = new EditContext(_model);
         _selectedPdf = null;
         _createdLead = null;
-        _leadCreated = _pdfUploaded = _canReplacePdf = _messageIsError = false;
+        _leadCreated = _pdfUploaded = _canReplacePdf = _messageIsError = _isBankContract = false;
         _message = _uploadIdempotencyKey = null;
         _serverErrors = new Dictionary<string, string[]>();
         _showForm = true;
@@ -250,7 +253,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _editContext = new EditContext(_model);
         _selectedPdf = null;
         _createdLead = null;
-        _leadCreated = _pdfUploaded = _canReplacePdf = _messageIsError = false;
+        _leadCreated = _pdfUploaded = _canReplacePdf = _messageIsError = _isBankContract = false;
         _message = null;
         _serverErrors = new Dictionary<string, string[]>();
         _showForm = true;
@@ -513,6 +516,12 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
             return;
         }
 
+        if (_isBankContract && _selectedPdf is null || _selectedPdf is not null && _selectedPdf.Size > SelectedPdfMaximum)
+        {
+            ShowPdfSizeError();
+            return;
+        }
+
         _busy = true;
         try
         {
@@ -572,14 +581,11 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _message = null;
         _selectedPdf = args.File;
         _uploadIdempotencyKey = null;
-        if (_selectedPdf.Size <= 0 || _selectedPdf.Size > MaximumPdfBytes)
+        if (_selectedPdf.Size <= 0 || _selectedPdf.Size > SelectedPdfMaximum)
         {
             _selectedPdf = null;
             _canReplacePdf = _leadCreated;
-            _serverErrors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["file"] = [$"Selecione um PDF de até {MaximumPdfBytes / 1024 / 1024} MB."]
-            };
+            ShowPdfSizeError();
         }
         else if (!string.Equals(_selectedPdf.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase)
                  && !Path.GetExtension(_selectedPdf.Name).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
@@ -595,6 +601,14 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         {
             _canReplacePdf = false;
         }
+    }
+
+    private void ShowPdfSizeError()
+    {
+        _serverErrors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["file"] = [$"Selecione um PDF de até {SelectedPdfMaximum / 1024 / 1024} MB."]
+        };
     }
 
     private async Task RetryPdfUploadAsync()
@@ -637,13 +651,16 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
             _createdLead.AttendanceId,
             _selectedPdf,
             _uploadIdempotencyKey,
+            _isBankContract,
             CancellationToken.None);
         if (result.IsSuccess)
         {
             _pdfUploaded = true;
             _canReplacePdf = false;
             _uploadIdempotencyKey = null;
-            _message = "Lead cadastrado e PDF inicial enviado com segurança.";
+            _message = _isBankContract
+                ? "Contrato bancário enviado para extração."
+                : "Lead cadastrado e PDF inicial enviado com segurança.";
             _messageIsError = false;
             return;
         }
