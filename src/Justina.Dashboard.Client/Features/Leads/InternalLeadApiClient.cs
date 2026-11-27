@@ -83,6 +83,12 @@ internal sealed class InternalLeadApiClient(HttpClient http)
         SendAsync<AttendanceContractExtraction>(
             $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction", cancellationToken);
 
+    public Task<LeadApiResponse<ContractReview>> SaveContractReviewFieldAsync(Guid attendanceId, Guid documentId,
+        SaveContractReviewField request, CancellationToken cancellationToken) =>
+        SendJsonAsync<SaveContractReviewField, ContractReview>(HttpMethod.Put,
+            $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/review",
+            request, idempotencyKey: null, cancellationToken);
+
     public async Task<LeadApiResponse<AttendanceDocument>> UploadInitialPdfAsync(
         Guid attendanceId,
         IBrowserFile file,
@@ -323,6 +329,10 @@ internal sealed record AttendanceDocument(
     string State,
     bool IsBankContract,
     string Category = "other");
-internal sealed record AttendanceContractExtraction(Guid DocumentId, string Status, string? FailureCode, AttendanceContractFields? Fields);
+internal sealed record AttendanceContractExtraction(Guid DocumentId, string Status, string? FailureCode,
+    AttendanceContractFields? Fields, ContractReview? Review = null, bool CanEdit = false);
+internal sealed record ContractReview(int Revision, DateTimeOffset? SavedAt, IReadOnlyList<ContractReviewField> Fields);
+internal sealed record ContractReviewField(string Key, string? Value, string? Source);
+internal sealed record SaveContractReviewField(int ExpectedRevision, string Key, string? Value, string? Source);
 internal sealed record AttendanceContractFields(IReadOnlyList<AttendanceContractField> Extracted, IReadOnlyList<string> Pending);
 internal sealed record AttendanceContractField(string Key, string Value, int Page, string Evidence);

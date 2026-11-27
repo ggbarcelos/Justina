@@ -8,7 +8,7 @@ public sealed class ContractDiagnosisBoardTests
     [Theory]
     [InlineData(1440)]
     [InlineData(390)]
-    public async Task Internal_board_groups_contracts_for_review_and_has_no_meeting_actions(int width)
+    public async Task Internal_board_opens_full_editable_contract_review(int width)
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_DASHBOARD_URL");
         var endpoint = Environment.GetEnvironmentVariable("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT");
@@ -27,9 +27,27 @@ public sealed class ContractDiagnosisBoardTests
         });
         var page = await context.NewPageAsync();
         var id = Guid.NewGuid();
+        var documentId = Guid.NewGuid();
+        var attendancePath = $"/api/v1/attendances/{id:D}";
+        var extractionPath = $"{attendancePath}/documents/{documentId:D}/contract-extraction";
+        var revision = 0;
+        object[] reviewFields = [];
+        object Review() => new { revision, savedAt = revision == 0 ? (DateTimeOffset?)null : DateTimeOffset.UtcNow, fields = reviewFields };
         await page.RouteAsync("**/api/v1/**", async route =>
         {
-            object? body = new Uri(route.Request.Url).AbsolutePath switch
+            var path = new Uri(route.Request.Url).AbsolutePath;
+            if (path == $"{extractionPath}/review" && route.Request.Method == "PUT")
+            {
+                using var body = JsonDocument.Parse(route.Request.PostData!);
+                Assert.Equal(0, body.RootElement.GetProperty("expectedRevision").GetInt32());
+                Assert.Equal("bacen_interest", body.RootElement.GetProperty("key").GetString());
+                Assert.Equal("15,30%", body.RootElement.GetProperty("value").GetString());
+                revision = 1;
+                reviewFields = [new { key = "bacen_interest", value = "15,30%", source = "Série de referência de teste" }];
+                await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(Review()) });
+                return;
+            }
+            object? response = path switch
             {
                 "/api/v1/auth/session" => new
                 {
@@ -46,19 +64,51 @@ public sealed class ContractDiagnosisBoardTests
                     },
                     page = 1, pageSize = 25, totalCount = 1
                 },
+                "/api/v1/auth/csrf" => new { token = "test-csrf" },
+                _ when path == attendancePath => new { id, lead = new { name = "Lead de teste" } },
+                _ when path == $"{attendancePath}/documents" => new[]
+                {
+                    new { documentId, attendanceId = id, uploadedAt = DateTimeOffset.UtcNow, isBankContract = true }
+                },
+                _ when path == extractionPath => new
+                {
+                    documentId, status = "ready_for_review", canEdit = true, review = Review(),
+                    fields = new
+                    {
+                        extracted = new[] { new { key = "contract_number", value = "00042-A", page = 2, evidence = "Número do contrato: 00042-A" } },
+                        pending = new[] { "bacen_interest" }
+                    }
+                },
                 _ => null
             };
-            await route.FulfillAsync(new() { Status = body is null ? 404 : 200,
-                ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
+            await route.FulfillAsync(new() { Status = response is null ? 404 : 200,
+                ContentType = "application/json", Body = JsonSerializer.Serialize(response) });
         });
 
         await page.GotoAsync(new Uri(new Uri(url!), "/attendances").AbsoluteUri);
         var lane = page.GetByRole(AriaRole.Region, new() { Name = "Em revisão", Exact = true });
         var card = lane.GetByRole(AriaRole.Article, new() { Name = "Lead de teste" });
         await Assertions.Expect(card).ToBeVisibleAsync();
-        await Assertions.Expect(card.GetByRole(AriaRole.Link, new() { Name = "Conferir dados extraídos" }))
-            .ToHaveAttributeAsync("href", $"/attendances/{id:D}");
+        var extraction = card.GetByRole(AriaRole.Link, new() { Name = "Ver extração", Exact = true });
+        await Assertions.Expect(extraction).ToHaveAttributeAsync("href", $"/attendances/{id:D}/contract-extraction");
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Alertas de reunião" })).ToHaveCountAsync(0);
+        await extraction.ClickAsync();
+
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Extração do contrato" })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("00042-A", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Alongamento pelo MCR", new() { Exact = true })).ToBeVisibleAsync();
+        await page.GetByText("Ver evidência do PDF", new() { Exact = false }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Abrir página 2 do PDF" }))
+            .ToHaveAttributeAsync("href", $"{attendancePath}/documents/{documentId:D}/content#page=2");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Editar Taxa de juros BACEN", Exact = true }).ClickAsync();
+        await page.GetByLabel("Valor revisado", new() { Exact = true }).FillAsync("15,30%");
+        await page.GetByLabel("Fonte ou observação", new() { Exact = false }).FillAsync("Série de referência de teste");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Salvar campo", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.GetByText("15,30%", new() { Exact = true })).ToBeVisibleAsync();
+        await page.ReloadAsync();
+        await Assertions.Expect(page.GetByText("15,30%", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Série de referência de teste", new() { Exact = false })).ToBeVisibleAsync();
         Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
     }
 }

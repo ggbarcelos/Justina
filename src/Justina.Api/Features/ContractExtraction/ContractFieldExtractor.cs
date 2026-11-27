@@ -62,6 +62,10 @@ public static partial class ContractFieldExtractor
     private static readonly Regex BalanceMoney = Pattern($@"(?:^|\s|:)\s*(?<value>{MoneyPattern})(?:\s|$|;|\.(?:\s|$))");
     private static readonly Regex KnownTitle = Pattern(@"^c[eé]dula (?:de cr[eé]dito (?:banc[aá]rio|rural|industrial|comercial)|rural (?:pignorat[ií]cia|hipotec[aá]ria))(?:\s*\([A-Z]+\))?$");
 
+    public static bool IsReviewField(string key) => ExpectedFields.Contains(key, StringComparer.Ordinal) ||
+        key is "annual_interest" or "balance_reference_date" or "historical_balance" or
+            "historical_balance_reference_date" or "final_due_date";
+
     public static ContractFields Extract(IReadOnlyList<string> pages) =>
         ExtractDocument(pages.Select(text => new ContractPageText(text)).ToArray(), null);
 

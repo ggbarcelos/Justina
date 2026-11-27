@@ -1,4 +1,5 @@
 using Justina.Api.Features.Access;
+using Justina.Api.Features.ContractExtraction;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Storage;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,7 @@ public static class DocumentEndpoints
     public static IServiceCollection AddDocumentFeature(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<InitialDocumentHandler>();
+        services.AddScoped<ContractReviewHandler>();
         services.AddScoped<DocumentObjectCleanupHandler>();
 
         var baseUrl = configuration["Storage:BaseUrl"];
@@ -76,6 +78,17 @@ public static class DocumentEndpoints
                 CancellationToken cancellationToken) =>
                 await handler.GetContractExtractionAsync(context, attendanceId, documentId, cancellationToken))
             .RequireAuthorization();
+
+        group.MapPut("/attendances/{attendanceId:guid}/documents/{documentId:guid}/contract-extraction/review", async (
+                Guid attendanceId,
+                Guid documentId,
+                HttpContext context,
+                [FromBody] SaveContractReviewFieldRequest request,
+                [FromServices] ContractReviewHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.SaveFieldAsync(context, attendanceId, documentId, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
 
         AttendanceChecklistEndpoints.Map(group);
         return endpoints;

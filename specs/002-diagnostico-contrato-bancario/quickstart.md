@@ -4,7 +4,7 @@ Suba o ambiente isolado conforme [deploy/local/README.md](../../deploy/local/REA
 
 No Portal do Parceiro, abra **CRM → Cadastrar lead** e preencha os dados obrigatórios. Em **Documentos para análise**, selecione **Contrato bancário** e, se aplicável, **Extratos bancários** e **Outros documentos**. Teste o envio só com extrato e confirme que a tela solicita o contrato e preserva os dados. Adicione o contrato, conclua o cadastro e acompanhe a extração no quadro.
 
-No Dashboard, abra **CRM** e confira os mesmos estados. Um lead legado sem contrato aparece em **Aguardando contrato** e pode recebê-lo no Portal. Em **Em revisão**, use **Conferir dados extraídos** para abrir o atendimento. Em **PDFs vinculados**, use **Ver dados extraídos** para conferir os campos e expandir a evidência de origem. Os quadros deixam de oferecer agendamento, encaminhamento e confirmação de reunião.
+No Dashboard, abra **CRM** e confira os mesmos estados. Um lead legado sem contrato aparece em **Aguardando contrato** e pode recebê-lo no Portal. No cartão, use **Ver extração** para abrir o espelho completo do contrato mais recente. A mesma ação em **PDFs vinculados** abre o contrato escolhido. Expanda a evidência de um campo para consultar o trecho e abrir a página original do PDF. Os quadros deixam de oferecer agendamento, encaminhamento e confirmação de reunião.
 
 O ambiente de teste deve conter somente arquivos sintéticos. A homologação da qualidade em contratos reais ocorre separadamente, em ambiente autorizado.
 
@@ -23,7 +23,15 @@ O ambiente de teste deve conter somente arquivos sintéticos. A homologação da
 
 ## Validação da leitura por página
 
-- Use um contrato sintético com cabeçalho digital e um quadro escaneado na mesma página. Confira o número, o valor, os juros, o indexador e o prazo em **Ver dados extraídos**. Compare a página e a evidência com o PDF. Repita com um contrato que tenha uma página inteiramente digitalizada.
+- Use um contrato sintético com cabeçalho digital e um quadro escaneado na mesma página. Confira o número, o valor, os juros, o indexador e o prazo em **Ver extração**. Compare a página e a evidência com o PDF. Repita com um contrato que tenha uma página inteiramente digitalizada.
 - No mesmo PDF sintético híbrido, a implementação anterior identificou 1 dos 9 campos esperados. A nova identificou os 9 com a página correta. O teste com uma página inteiramente digitalizada recuperou os dois campos esperados.
 - A solução compilou. Passaram 203 testes unitários e 13 testes HTTP com PostgreSQL descartável e Storage simulado. O Docker local falhou ao ler um blob de imagem. A verificação com contratos reais e a publicação na VPS permanecem pendentes.
 - A leitura aprimorada roda em novas extrações. Resultados já gravados preservam suas evidências.
+
+
+## Conferir e corrigir o espelho
+
+No Dashboard, entre no CRM e abra **Ver extração** em um cartão com contrato. Confira os campos agrupados e localize um que precise de complemento. Use **Editar**, informe o valor e a fonte consultada e salve o campo. Reabra a página e confira a revisão gravada. Em um campo que veio do OCR, expanda **Ver valor original e evidência** depois de editá-lo.
+
+
+A compilação, 203 testes unitários, 13 testes HTTP com PostgreSQL descartável e dois cenários no Edge passaram. A checagem HTTP confirmou a preservação da extração, a versão esperada e a recusa de edição pelo parceiro. O teste de interface percorreu o cartão, a evidência, a edição com fonte e a reabertura em desktop e celular. A verificação na VPS requer a publicação da migração e dos aplicativos.

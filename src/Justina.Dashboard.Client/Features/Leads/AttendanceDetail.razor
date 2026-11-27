@@ -224,65 +224,9 @@
                                 <a href="@DocumentContentUrl(document.DocumentId)" target="_blank" rel="noopener">Abrir PDF <span class="visually-hidden">@document.DocumentId</span></a>
                                 @if (document.IsBankContract)
                                 {
-                                    <button type="button" class="lead-text-button"
-                                            disabled="@_contractLoading"
-                                            @onclick="() => LoadContractExtractionAsync(document.DocumentId)">
-                                        @(_contractDocumentId == document.DocumentId ? "Atualizar dados extraídos" : "Ver dados extraídos")
-                                    </button>
+                                    <a href="@ContractExtractionPage.Url(AttendanceId, document.DocumentId)">Ver extração</a>
                                 }
                             </div>
-                            @if (_contractDocumentId == document.DocumentId)
-                            {
-                                <section class="contract-extraction" aria-label="Dados extraídos do contrato">
-                                    @if (_contractLoading)
-                                    {
-                                        <p role="status">Carregando dados do contrato…</p>
-                                    }
-                                    else if (_contractError is not null)
-                                    {
-                                        <p role="alert">@_contractError</p>
-                                    }
-                                    else if (_contractExtraction?.Fields is { } fields)
-                                    {
-                                        <h3>Dados para conferência</h3>
-                                        @if (fields.Extracted.Count == 0)
-                                        {
-                                            <p>Nenhum campo foi identificado automaticamente. Confira o PDF.</p>
-                                        }
-                                        else
-                                        {
-                                            <dl>
-                                                @foreach (var field in fields.Extracted)
-                                                {
-                                                    <dt @key="field.Key">@ContractFieldLabel(field.Key)</dt>
-                                                    <dd>
-                                                        <strong>@field.Value</strong>
-                                                        <details>
-                                                            <summary>Página @field.Page</summary>
-                                                            <p>@field.Evidence</p>
-                                                        </details>
-                                                    </dd>
-                                                }
-                                            </dl>
-                                        }
-                                        @if (fields.Pending.Count > 0)
-                                        {
-                                            <details>
-                                                <summary>Campos a conferir (@fields.Pending.Count)</summary>
-                                                <p>@string.Join(", ", fields.Pending.Select(ContractFieldLabel))</p>
-                                            </details>
-                                        }
-                                    }
-                                    else if (_contractExtraction?.Status == "failed")
-                                    {
-                                        <p role="status">A extração não foi concluída. Confira se o PDF está legível e sem proteção.</p>
-                                    }
-                                    else
-                                    {
-                                        <p role="status">O contrato está na fila de extração. Atualize os dados para verificar o andamento.</p>
-                                    }
-                                </section>
-                            }
                         </li>
                     }
                 </ul>

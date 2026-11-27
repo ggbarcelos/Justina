@@ -15,3 +15,8 @@ Entregar a extração e o registro contratual da US2 (FR-003, FR-004, FR-009 e F
 ## Melhoria da extração
 
 A leitura por página combina texto nativo e OCR em páginas com imagens relevantes. A identificação usa rótulos e contexto contratual em um segundo passo. Preserva a evidência, mantém divergências para revisão e reaproveita a operação existente no worker e o formato de resposta da API. A transcrição integral é temporária.
+
+
+## Conferência dos dados
+
+A ação do cartão abre a extração do contrato mais recente. O detalhe do atendimento também permite consultar versões anteriores pelo PDF vinculado. A página reúne os campos das duas abas do espelho e grava correções pontuais em revisões com autoria e fonte.

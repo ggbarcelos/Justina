@@ -89,6 +89,35 @@ public sealed class InitialDocumentTests
             Assert.Equal("00042-A", extracted.GetProperty("value").GetString());
             Assert.Equal(2, extracted.GetProperty("page").GetInt32());
 
+            var reviewPath = $"{path}/review";
+            using var denied = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Put,
+                reviewPath, partner.CsrfToken, new { expectedRevision = 0, key = "contract_number", value = "00043-A" }, token);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+            using var corrected = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
+                new { expectedRevision = 0, key = "contract_number", value = "00043-A", source = "Conferência do PDF, página 2" }, token);
+            Assert.Equal(HttpStatusCode.OK, corrected.StatusCode);
+            using var correctedBody = JsonDocument.Parse(await corrected.Content.ReadAsStringAsync(token));
+            Assert.Equal(1, correctedBody.RootElement.GetProperty("revision").GetInt32());
+
+            using var stale = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
+                new { expectedRevision = 0, key = "contract_number", value = "00044-A" }, token);
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+            using var invalid = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
+                new { expectedRevision = 1, key = "unknown_field", value = "Teste" }, token);
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            using var complement = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
+                new { expectedRevision = 1, key = "bacen_interest", value = "15,30%", source = "Série de referência de teste" }, token);
+            Assert.Equal(HttpStatusCode.OK, complement.StatusCode);
+
+            using var reopened = await client.GetAsync(path, token);
+            using var reopenedBody = JsonDocument.Parse(await reopened.Content.ReadAsStringAsync(token));
+            Assert.Equal("00042-A", reopenedBody.RootElement.GetProperty("fields").GetProperty("extracted")[0].GetProperty("value").GetString());
+            Assert.Equal(2, reopenedBody.RootElement.GetProperty("review").GetProperty("revision").GetInt32());
+            var reviewedFields = reopenedBody.RootElement.GetProperty("review").GetProperty("fields").EnumerateArray().ToArray();
+            Assert.Equal(new[] { "00043-A", "15,30%" },
+                reviewedFields.Select(field => field.GetProperty("value").GetString()).ToArray());
+
             var largerPdf = new byte[10 * 1024 * 1024 + 1];
             ValidPdf.CopyTo(largerPdf, 0);
             using var normalUpload = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,
@@ -105,6 +134,8 @@ public sealed class InitialDocumentTests
             {
                 await using var scope = factory.Services.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                var contractIds = db.ContractExtractions.Where(row => row.Document.AttendanceId == id).Select(row => row.DocumentId);
+                await db.ContractReviewRevisions.Where(row => contractIds.Contains(row.DocumentId)).ExecuteDeleteAsync(token);
                 await db.ContractExtractions.Where(row => row.Document.AttendanceId == id).ExecuteDeleteAsync(token);
                 await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, token);
             }

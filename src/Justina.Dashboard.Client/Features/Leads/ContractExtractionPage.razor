@@ -1,0 +1,187 @@
+@page "/attendances/{AttendanceId:guid}/contract-extraction"
+@page "/attendances/{AttendanceId:guid}/documents/{DocumentId:guid}/contract-extraction"
+@namespace Justina.Dashboard.Client.Features.Leads
+
+<PageTitle>Extração do contrato — Justina</PageTitle>
+
+<main class="extraction-page" aria-labelledby="extraction-title">
+    <nav class="extraction-breadcrumb" aria-label="Navegação do atendimento">
+        <a href="/attendances">CRM</a>
+        <span aria-hidden="true">/</span>
+        <a href="/attendances/@AttendanceId">Atendimento</a>
+    </nav>
+
+    <header class="extraction-heading">
+        <div>
+            <h1 id="extraction-title">Extração do contrato</h1>
+            @if (_leadName is not null)
+            {
+                <p>@_leadName</p>
+            }
+        </div>
+        @if (_document is not null)
+        {
+            <a class="extraction-button extraction-button--primary" href="@PdfUrl()" target="_blank" rel="noopener">Abrir contrato original</a>
+        }
+    </header>
+
+    @if (_loading)
+    {
+        <p class="extraction-notice" role="status">Carregando os dados do contrato…</p>
+    }
+    else if (_error is not null)
+    {
+        <div class="extraction-notice" role="alert">
+            <p>@_error</p>
+            <button class="extraction-button" type="button" @onclick="LoadAsync">Tentar novamente</button>
+        </div>
+    }
+    else if (_document is null || _extraction is null)
+    {
+        <section class="extraction-notice" aria-labelledby="no-contract-title">
+            <h2 id="no-contract-title">Aguardando contrato</h2>
+            <p>Os dados aparecerão aqui quando um contrato for vinculado ao atendimento.</p>
+        </section>
+    }
+    else
+    {
+        @if (_extraction.Status is "pending" or "processing")
+        {
+            <div class="extraction-notice" role="status">
+                <p>@(_extraction.Status == "processing" ? "A extração está em andamento." : "O contrato está na fila de extração.")</p>
+                <button class="extraction-button" type="button" @onclick="LoadAsync">Atualizar dados</button>
+            </div>
+        }
+        else if (_extraction.Status == "failed")
+        {
+            <p class="extraction-notice" role="status">A extração automática falhou. Consulte o contrato original para preencher os campos que puder confirmar.</p>
+        }
+
+        <div class="extraction-layout">
+            <aside class="extraction-index" aria-label="Resumo da revisão">
+                <div>
+                    <p class="extraction-count">@(PendingCount == 1 ? "1 campo a conferir" : $"{PendingCount} campos a conferir")</p>
+                    @if (_extraction.Review?.SavedAt is DateTimeOffset savedAt)
+                    {
+                        <p class="extraction-meta">Revisão @_extraction.Review.Revision salva em <time datetime="@savedAt.ToString("O")">@savedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</time></p>
+                    }
+                    <p class="extraction-meta" role="status">@_saveMessage</p>
+                </div>
+                <nav aria-label="Seções do espelho">
+                    <ul>
+                        @foreach (var group in Groups)
+                        {
+                            <li><a href="#@group.Anchor">@group.Title</a></li>
+                        }
+                    </ul>
+                </nav>
+            </aside>
+
+            <div class="extraction-sheet">
+                @foreach (var group in Groups)
+                {
+                    <section id="@group.Anchor" class="extraction-section" aria-labelledby="heading-@group.Anchor">
+                        <h2 id="heading-@group.Anchor">@group.Title</h2>
+                        <dl>
+                            @foreach (var field in group.Fields)
+                            {
+                                var value = FieldValue(field.Key);
+                                var original = _originals.GetValueOrDefault(field.Key);
+                                var correction = _corrections.GetValueOrDefault(field.Key);
+                                <div class="extraction-row" @key="field.Key">
+                                    <dt>@field.Label</dt>
+                                    <dd>
+                                        <div class="extraction-field">
+                                            <div class="extraction-value">
+                                                @if (value is not null)
+                                                {
+                                                    <p>@value</p>
+                                                }
+                                                else
+                                                {
+                                                    <p class="@(field.IsOptional ? "extraction-meta" : "extraction-pending")">
+                                                        @(field.IsOptional ? "Sem registro" : field.IsHumanDecision ? "Preencher na revisão" : "A conferir")
+                                                    </p>
+                                                }
+                                                @if (correction is not null)
+                                                {
+                                                    <p class="extraction-meta">
+                                                        Revisão manual
+                                                        @if (correction.Source is { } source)
+                                                        {
+                                                            <text> · @source</text>
+                                                        }
+                                                    </p>
+                                                }
+                                            </div>
+                                            @if (_extraction.CanEdit && _editingKey is null)
+                                            {
+                                                <button type="button" class="extraction-edit" aria-label="Editar @field.Label"
+                                                        @onclick="() => Edit(field)">Editar</button>
+                                            }
+                                        </div>
+                                        @if (_editingKey == field.Key)
+                                        {
+                                            <form class="extraction-editor" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                                                <label for="review-value">Valor revisado</label>
+                                                <textarea id="review-value" @ref="_valueInput" rows="3" maxlength="4000" @bind="_draftValue" disabled="@_saving"></textarea>
+                                                <label for="review-source">Fonte ou observação <span class="extraction-meta">(opcional)</span></label>
+                                                <input id="review-source" maxlength="500" @bind="_draftSource" placeholder="Ex.: extrato bancário de novembro" disabled="@_saving" />
+                                                @if (_saveError is not null)
+                                                {
+                                                    <p class="extraction-error" role="alert">@_saveError</p>
+                                                    <button class="extraction-edit" type="button" @onclick="LoadAsync">Descartar edição e atualizar</button>
+                                                }
+                                                <div class="extraction-editor__actions">
+                                                    <button class="extraction-button extraction-button--primary" type="submit" disabled="@_saving">
+                                                        @(_saving ? "Salvando…" : "Salvar campo")
+                                                    </button>
+                                                    <button class="extraction-button" type="button" @onclick="CancelEdit" disabled="@_saving">Cancelar</button>
+                                                </div>
+                                            </form>
+                                        }
+                                        @if (original is not null)
+                                        {
+                                            <details class="extraction-evidence">
+                                                <summary>@(correction is null ? "Ver evidência do PDF" : "Ver valor original e evidência") <span>· Página @original.Page</span></summary>
+                                                @if (correction is not null)
+                                                {
+                                                    <p>Valor extraído <strong>@original.Value</strong></p>
+                                                }
+                                                <blockquote>@original.Evidence</blockquote>
+                                                <a href="@PdfUrl(original.Page)" target="_blank" rel="noopener">Abrir página @original.Page do PDF</a>
+                                            </details>
+                                        }
+                                    </dd>
+                                </div>
+                            }
+                        </dl>
+                    </section>
+                }
+
+                @if (AdditionalFields.Any())
+                {
+                    <section class="extraction-section" aria-labelledby="extra-fields-title">
+                        <h2 id="extra-fields-title">Outros dados extraídos</h2>
+                        <dl>
+                            @foreach (var field in AdditionalFields)
+                            {
+                                <div class="extraction-row" @key="field.Key">
+                                    <dt>@field.Key.Replace('_', ' ')</dt>
+                                    <dd>
+                                        <p class="extraction-value">@field.Value</p>
+                                        <details class="extraction-evidence">
+                                            <summary>Ver evidência do PDF <span>· Página @field.Page</span></summary>
+                                            <blockquote>@field.Evidence</blockquote>
+                                            <a href="@PdfUrl(field.Page)" target="_blank" rel="noopener">Abrir página @field.Page do PDF</a>
+                                        </details>
+                                    </dd>
+                                </div>
+                            }
+                        </dl>
+                    </section>
+                }
+            </div>
+        </div>
+    }
+</main>

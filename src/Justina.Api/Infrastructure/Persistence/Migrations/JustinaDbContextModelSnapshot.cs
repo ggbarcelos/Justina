@@ -729,6 +729,38 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Justina.Api.Features.ContractExtraction.ContractReviewRevision", b =>
+            {
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<string>("FieldsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("fields");
+
+                b.Property<DateTimeOffset>("SavedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("saved_at");
+
+                b.HasKey("DocumentId", "Revision")
+                    .HasName("pk_contract_review_revisions");
+
+                b.ToTable("contract_review_revisions", "justina", t =>
+                    {
+                        t.HasCheckConstraint("ck_contract_review_revision_positive", "revision > 0");
+                    });
+            });
+
         modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklist", b =>
             {
                 b.Property<Guid>("AttendanceId")
@@ -4209,6 +4241,15 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Document");
+            });
+
+        modelBuilder.Entity("Justina.Api.Features.ContractExtraction.ContractReviewRevision", b =>
+            {
+                b.HasOne("Justina.Api.Features.ContractExtraction.ContractExtractionEntity", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Justina.Api.Features.Documents.AttendanceChecklist", b =>
