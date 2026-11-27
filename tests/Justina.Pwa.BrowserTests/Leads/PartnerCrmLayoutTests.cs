@@ -43,7 +43,7 @@ public sealed class PartnerCrmLayoutTests
                     user = new { id = Guid.NewGuid(), email = "parceiro@example.test", name = "Parceiro de teste" },
                     audience = "partner",
                     expiresAt = now.AddHours(1),
-                    visibleMenus = new[] { "leads" }
+                    visibleMenus = new[] { "leads", "meetings" }
                 },
                 "/api/v1/attendances" => new
                 {
@@ -88,6 +88,7 @@ public sealed class PartnerCrmLayoutTests
 
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Aguardando contrato" })).ToBeVisibleAsync();
         await Assertions.Expect(card.GetByLabel("Anexar contrato")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Reuniões", Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Solicitar reunião" })).ToHaveCountAsync(0);
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead" }).ClickAsync();
         await Assertions.Expect(page.Locator("#lead-contract")).ToBeVisibleAsync();
