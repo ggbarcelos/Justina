@@ -32,6 +32,7 @@ builder.Services.AddPreContractsFeature();
 builder.Services.AddNotificationMessaging();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<Worker>();
+builder.Services.AddHostedService<ContractOcrWorker>();
 builder.Services.AddHostedService<NotificationDeliveryWorker>();
 
 var host = builder.Build();

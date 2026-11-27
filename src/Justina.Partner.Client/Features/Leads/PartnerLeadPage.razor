@@ -292,7 +292,7 @@
                 <div><dt>Autoria</dt><dd>Sessão parceira ativa</dd></div>
                 @if (_selectedPdf is not null)
                 {
-                    <div><dt>PDF inicial</dt><dd>@(_pdfUploaded ? "Enviado" : "Aguardando envio")</dd></div>
+                    <div><dt>@(_isBankContract ? "Contrato bancário" : "PDF inicial")</dt><dd>@(_pdfUploaded ? "Enviado" : "Aguardando envio")</dd></div>
                 }
             </dl>
             @if (!_pdfUploaded && (_selectedPdf is not null || _canReplacePdf))
@@ -426,8 +426,15 @@
 
             <div class="partner-lead__field">
                 <label for="lead-pdf">PDF inicial <span class="partner-lead__optional">opcional</span></label>
-                <InputFile id="lead-pdf" class="partner-lead__file" accept="application/pdf,.pdf" OnChange="HandlePdfSelected" disabled="@_busy" />
-                <p class="partner-lead__help">PDF de até 10 MB. O arquivo é enviado ao armazenamento privado depois do registro.</p>
+                <label>
+                    <input type="checkbox" @bind="_isBankContract" disabled="@_busy" />
+                    Este PDF é o contrato bancário
+                </label>
+                <InputFile id="lead-pdf" class="partner-lead__file" accept="application/pdf,.pdf" OnChange="HandlePdfSelected" disabled="@_busy" aria-describedby="lead-pdf-help" />
+                <p id="lead-pdf-help" class="partner-lead__help">
+                    PDF de até @(SelectedPdfMaximum / 1024 / 1024) MB.
+                    @(_isBankContract ? "A Justina extrai os dados para conferência pela equipe." : "O arquivo é enviado ao armazenamento privado.")
+                </p>
                 @if (_selectedPdf is not null)
                 {
                     <p class="partner-lead__file-name" role="status">Arquivo selecionado: @_selectedPdf.Name</p>

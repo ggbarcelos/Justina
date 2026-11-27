@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using Justina.AdminCore.Administration;
 using Justina.Api.Features.Access;
+using Justina.Api.Features.ContractExtraction;
 using Justina.Api.Features.Leads;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
@@ -21,7 +23,11 @@ public sealed record InitialDocumentResponse(
     DateTimeOffset UploadedAt,
     string ContentType,
     long SizeBytes,
-    string State);
+    string State,
+    bool IsBankContract = false);
+
+public sealed record ContractExtractionResponse(
+    Guid DocumentId, string Status, string? FailureCode, ContractFields? Fields);
 
 /// <summary>Handles private initial-PDF upload, metadata listing, and authorized streaming.</summary>
 public sealed class InitialDocumentHandler(
@@ -36,6 +42,7 @@ public sealed class InitialDocumentHandler(
     ILogger<InitialDocumentHandler> logger)
 {
     private const long DefaultMaximumUploadBytes = 10 * 1024 * 1024;
+    private const long DefaultMaximumBankContractBytes = 25 * 1024 * 1024;
     private const long MultipartEnvelopeBytes = 64 * 1024;
     private static readonly PermissionGrant DocumentUploadGrant = new(
         JustinaAdministrationCatalog.ModuleKeys.Documents,
@@ -82,7 +89,8 @@ public sealed class InitialDocumentHandler(
         }
 
         if (!TryGetStorageSettings(out var bucketName)
-            || !TryGetMaximumUploadBytes(out var maximumUploadBytes))
+            || !TryGetMaximumUploadBytes("Storage:MaxDocumentUploadBytes", DefaultMaximumUploadBytes, out var documentMaximum)
+            || !TryGetMaximumUploadBytes("Storage:MaxBankContractUploadBytes", DefaultMaximumBankContractBytes, out var contractMaximum))
         {
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
@@ -92,6 +100,7 @@ public sealed class InitialDocumentHandler(
             return InvalidField("file", "Upload a PDF using multipart/form-data.");
         }
 
+        var maximumUploadBytes = Math.Max(documentMaximum, contractMaximum);
         if (context.Request.ContentLength is long requestLength
             && requestLength > maximumUploadBytes + MultipartEnvelopeBytes)
         {
@@ -126,6 +135,13 @@ public sealed class InitialDocumentHandler(
             return InvalidField("file", "Upload a valid multipart PDF file.");
         }
 
+        var kind = form["kind"];
+        var isBankContract = kind.Count == 1 && kind[0] == "bank_contract";
+        if (kind.Count != 0 && !isBankContract)
+            return InvalidField("kind", "The supported document kind is bank_contract.");
+        if (isBankContract && attendance.IsDeleted)
+            return Results.NotFound();
+
         Guid? checklistItemId = null;
         if (!string.IsNullOrWhiteSpace(form["itemId"]))
         {
@@ -137,7 +153,7 @@ public sealed class InitialDocumentHandler(
         }
 
         var file = form.Files.GetFile("file");
-        if (file is null || file.Length <= 0 || file.Length > maximumUploadBytes)
+        if (file is null || file.Length <= 0 || file.Length > (isBankContract ? contractMaximum : documentMaximum))
         {
             return InvalidField("file", "A non-empty PDF within the configured size limit is required.");
         }
@@ -171,6 +187,8 @@ public sealed class InitialDocumentHandler(
             checksum);
         if (checklistItemId.HasValue)
             requestFingerprint = DocumentEntity.HashIdempotencyKey($"{requestFingerprint}:{checklistItemId:N}");
+        if (isBankContract)
+            requestFingerprint = DocumentEntity.HashIdempotencyKey($"{requestFingerprint}:bank_contract");
 
 
         var existing = await dbContext.Documents.AsNoTracking()
@@ -185,7 +203,7 @@ public sealed class InitialDocumentHandler(
             }
 
             return existing.RequestFingerprint == requestFingerprint
-                ? Created(existing)
+                ? Created(existing, isBankContract)
                 : Results.Conflict(new { code = "idempotency_key_reused" });
         }
 
@@ -248,18 +266,44 @@ public sealed class InitialDocumentHandler(
             idempotencyKeyHash,
             requestFingerprint);
         dbContext.Documents.Add(document);
+        if (isBankContract)
+            dbContext.ContractExtractions.Add(new ContractExtractionEntity(documentId));
         cleanupIntent.MarkCompleted();
 
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return Created(document);
+            return Created(document, isBankContract);
         }
         catch (Exception exception) when (IsPersistenceFailure(exception, cancellationToken))
         {
-            return await ReconcileFailedMetadataWriteAsync(document, cancellationToken)
+            return await ReconcileFailedMetadataWriteAsync(document, isBankContract, cancellationToken)
                 .ConfigureAwait(false);
         }
+    }
+
+    public async Task<IResult> GetContractExtractionAsync(
+        HttpContext context, Guid attendanceId, Guid documentId, CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor))
+            return Results.Unauthorized();
+
+        if (actor.Audience != PublicAudience.Internal ||
+            !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser))
+            return Results.Forbid();
+
+        var extraction = await dbContext.ContractExtractions.AsNoTracking()
+            .Where(row => row.DocumentId == documentId && row.Document.AttendanceId == attendanceId &&
+                dbContext.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted))
+            .Select(row => new { row.Status, row.FailureCode, row.ResultJson })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (extraction is null)
+            return Results.NotFound();
+
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new ContractExtractionResponse(documentId, extraction.Status, extraction.FailureCode,
+            extraction.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson)));
     }
 
     public async Task<IResult> ListAsync(HttpContext context, Guid attendanceId, CancellationToken cancellationToken)
@@ -296,7 +340,9 @@ public sealed class InitialDocumentHandler(
             .Where(item => item.AttendanceId == attendanceId)
             .OrderBy(item => item.UploadedAt)
             .ThenBy(item => item.Id)
-            .Select(item => ToResponse(item))
+            .Select(item => new InitialDocumentResponse(item.Id, item.AttendanceId, item.ItemId,
+                item.UploadedAt, item.ContentType, item.SizeBytes, item.State,
+                dbContext.ContractExtractions.Any(extraction => extraction.DocumentId == item.Id)))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
         if (!showChecklist)
@@ -374,6 +420,7 @@ public sealed class InitialDocumentHandler(
 
     private async Task<IResult> ReconcileFailedMetadataWriteAsync(
         DocumentEntity attemptedDocument,
+        bool isBankContract,
         CancellationToken cancellationToken)
     {
         dbContext.ChangeTracker.Clear();
@@ -384,7 +431,7 @@ public sealed class InitialDocumentHandler(
                 .ConfigureAwait(false);
             if (persistedById is not null)
             {
-                return Created(persistedById);
+                return Created(persistedById, isBankContract);
             }
 
             var persistedByKey = await dbContext.Documents.AsNoTracking()
@@ -395,7 +442,7 @@ public sealed class InitialDocumentHandler(
             if (persistedByKey is not null)
             {
                 return persistedByKey.RequestFingerprint == attemptedDocument.RequestFingerprint
-                    ? Created(persistedByKey)
+                    ? Created(persistedByKey, isBankContract)
                     : Results.Conflict(new { code = "idempotency_key_reused" });
             }
         }
@@ -438,10 +485,9 @@ public sealed class InitialDocumentHandler(
             && bucketName.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
     }
 
-    private bool TryGetMaximumUploadBytes(out long maximumUploadBytes)
+    private bool TryGetMaximumUploadBytes(string key, long defaultMaximum, out long maximumUploadBytes)
     {
-        var configured = configuration.GetValue<long?>("Storage:MaxDocumentUploadBytes");
-        maximumUploadBytes = configured ?? DefaultMaximumUploadBytes;
+        maximumUploadBytes = configuration.GetValue<long?>(key) ?? defaultMaximum;
         return maximumUploadBytes > 0 && maximumUploadBytes <= int.MaxValue - MultipartEnvelopeBytes;
     }
 
@@ -509,17 +555,10 @@ public sealed class InitialDocumentHandler(
         !cancellationToken.IsCancellationRequested
         && exception is DbUpdateException or DbUpdateConcurrencyException or NpgsqlException or InvalidOperationException;
 
-    private static IResult Created(DocumentEntity document) =>
-        Results.Json(ToResponse(document), statusCode: StatusCodes.Status201Created, contentType: "application/json");
-
-    private static InitialDocumentResponse ToResponse(DocumentEntity document) => new(
-        document.Id,
-        document.AttendanceId,
-        document.ItemId,
-        document.UploadedAt,
-        document.ContentType,
-        document.SizeBytes,
-        document.State);
+    private static IResult Created(DocumentEntity document, bool isBankContract) =>
+        Results.Json(new InitialDocumentResponse(document.Id, document.AttendanceId, document.ItemId,
+            document.UploadedAt, document.ContentType, document.SizeBytes, document.State, isBankContract),
+            statusCode: StatusCodes.Status201Created, contentType: "application/json");
 
     private static IResult InvalidField(string field, string message) =>
         Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });

@@ -1,0 +1,12 @@
+# Plano de implementação — Diagnóstico de contrato bancário
+
+## Incremento atual
+
+Entregar a extração e o registro contratual da US2 (FR-003, FR-004, FR-009 e FR-010), com identificação do PDF no cadastro parceiro existente e consulta autorizada no detalhe interno. O cadastro obrigatório em uma única operação, a revisão, o PDF e a transição do Kanban pertencem aos incrementos seguintes.
+
+## Contexto técnico e conformidade
+
+- .NET 11, EF Core e PostgreSQL conforme a constituição. A API coordena o envio privativo já existente e a persistência; o worker Docker consome o trabalho da tabela.
+- Poppler e Tesseract em português, instalados apenas na imagem do worker. Cada contrato é processado em segundo plano. A publicação do resultado exige a mesma tentativa que reservou o trabalho.
+- A nova tabela fica no schema `justina`. Os arquivos permanecem no Storage privado. O resultado é consultável pela API interna, com as mesmas concessões de leitura dos documentos.
+- O plano respeita os limites, segurança e testes da [constituição](../../.specify/memory/constitution.md). Veja a [arquitetura](architecture.md), [validação](quickstart.md) e [contrato HTTP](contracts/contract-extraction.md).

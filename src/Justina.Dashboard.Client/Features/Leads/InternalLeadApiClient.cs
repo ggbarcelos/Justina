@@ -101,6 +101,11 @@ internal sealed class InternalLeadApiClient(HttpClient http)
         CancellationToken cancellationToken) =>
         SendAsync<IReadOnlyList<AttendanceDocument>>($"{Api}/attendances/{attendanceId:D}/documents", cancellationToken);
 
+    public Task<LeadApiResponse<AttendanceContractExtraction>> GetContractExtractionAsync(
+        Guid attendanceId, Guid documentId, CancellationToken cancellationToken) =>
+        SendAsync<AttendanceContractExtraction>(
+            $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction", cancellationToken);
+
     public async Task<LeadApiResponse<AttendanceDocument>> UploadInitialPdfAsync(
         Guid attendanceId,
         IBrowserFile file,
@@ -348,4 +353,8 @@ internal sealed record AttendanceDocument(
     DateTimeOffset UploadedAt,
     string ContentType,
     long SizeBytes,
-    string State);
+    string State,
+    bool IsBankContract);
+internal sealed record AttendanceContractExtraction(Guid DocumentId, string Status, string? FailureCode, AttendanceContractFields? Fields);
+internal sealed record AttendanceContractFields(IReadOnlyList<AttendanceContractField> Extracted, IReadOnlyList<string> Pending);
+internal sealed record AttendanceContractField(string Key, string Value, int Page, string Evidence);
