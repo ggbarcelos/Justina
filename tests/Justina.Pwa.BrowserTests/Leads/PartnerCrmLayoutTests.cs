@@ -7,7 +7,7 @@ public sealed class PartnerCrmLayoutTests
     [Theory]
     [InlineData(1440)]
     [InlineData(390)]
-    public async Task Lead_card_exposes_contact_details_and_meeting_form_on_demand(int viewportWidth)
+    public async Task Lead_card_shows_contract_stage_and_registration_requires_a_contract(int viewportWidth)
     {
         var url = Environment.GetEnvironmentVariable("JUSTINA_TEST_PARTNER_URL");
         var endpoint = Environment.GetEnvironmentVariable("JUSTINA_TEST_PLAYWRIGHT_WS_ENDPOINT");
@@ -76,7 +76,6 @@ public sealed class PartnerCrmLayoutTests
         var card = page.GetByRole(AriaRole.Article, new() { Name = leadName });
         var details = card.Locator("summary");
         var contact = card.GetByRole(AriaRole.Link, new() { Name = email });
-        var form = card.GetByRole(AriaRole.Group, new() { Name = "Opções de data e horário" });
 
         await Assertions.Expect(card).ToBeVisibleAsync();
         await Assertions.Expect(contact).ToBeHiddenAsync();
@@ -87,9 +86,27 @@ public sealed class PartnerCrmLayoutTests
         await details.ClickAsync();
         await Assertions.Expect(contact).ToBeHiddenAsync();
 
-        await card.GetByRole(AriaRole.Button, new() { Name = "Solicitar reunião" }).ClickAsync();
-        await Assertions.Expect(form).ToBeVisibleAsync();
-        await card.GetByRole(AriaRole.Button, new() { Name = "Recolher horários" }).ClickAsync();
-        await Assertions.Expect(form).ToBeHiddenAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Aguardando contrato" })).ToBeVisibleAsync();
+        await Assertions.Expect(card.GetByLabel("Anexar contrato")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Solicitar reunião" })).ToHaveCountAsync(0);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead" }).ClickAsync();
+        await Assertions.Expect(page.Locator("#lead-contract")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#lead-statements")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#lead-other-documents")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#lead-contract")).ToHaveAttributeAsync("aria-required", "true");
+        await page.Locator("#lead-name").FillAsync("Contato sintético");
+        await page.Locator("#lead-contact").FillAsync("(11) 5555-0100");
+        await page.Locator("#lead-email").FillAsync("contato@example.test");
+        await page.Locator("#lead-party-kind").SelectOptionAsync("individual");
+        await page.Locator("#lead-tax-identifier").FillAsync("52998224725");
+        await page.Locator("#lead-temperature").SelectOptionAsync("warm");
+        await page.Locator("#lead-reason").FillAsync("Análise contratual");
+        await page.Locator("#lead-statements").SetInputFilesAsync(new FilePayload
+        {
+            Name = "extrato.pdf", MimeType = "application/pdf", Buffer = "%PDF-1.4"u8.ToArray()
+        });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator("#lead-contract-error")).ToContainTextAsync("Anexe o contrato bancário");
+        await Assertions.Expect(page.Locator("#lead-name")).ToHaveValueAsync("Contato sintético");
     }
 }

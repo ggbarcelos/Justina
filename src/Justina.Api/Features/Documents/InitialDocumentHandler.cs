@@ -24,7 +24,8 @@ public sealed record InitialDocumentResponse(
     string ContentType,
     long SizeBytes,
     string State,
-    bool IsBankContract = false);
+    bool IsBankContract = false,
+    string Category = "other");
 
 public sealed record ContractExtractionResponse(
     Guid DocumentId, string Status, string? FailureCode, ContractFields? Fields);
@@ -264,7 +265,8 @@ public sealed class InitialDocumentHandler(
             file.Length,
             checksum,
             idempotencyKeyHash,
-            requestFingerprint);
+            requestFingerprint,
+            isBankContract ? "bank_contract" : "other");
         dbContext.Documents.Add(document);
         if (isBankContract)
             dbContext.ContractExtractions.Add(new ContractExtractionEntity(documentId));
@@ -273,6 +275,11 @@ public sealed class InitialDocumentHandler(
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (isBankContract && context.RequestServices.GetService<LeadCrmRealtimePublisher>() is { } realtime)
+            {
+                await realtime.PublishChangedAsync(cancellationToken);
+                await realtime.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken);
+            }
             return Created(document, isBankContract);
         }
         catch (Exception exception) when (IsPersistenceFailure(exception, cancellationToken))
@@ -342,7 +349,7 @@ public sealed class InitialDocumentHandler(
             .ThenBy(item => item.Id)
             .Select(item => new InitialDocumentResponse(item.Id, item.AttendanceId, item.ItemId,
                 item.UploadedAt, item.ContentType, item.SizeBytes, item.State,
-                dbContext.ContractExtractions.Any(extraction => extraction.DocumentId == item.Id)))
+                dbContext.ContractExtractions.Any(extraction => extraction.DocumentId == item.Id), item.Category))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
         if (!showChecklist)
@@ -557,7 +564,7 @@ public sealed class InitialDocumentHandler(
 
     private static IResult Created(DocumentEntity document, bool isBankContract) =>
         Results.Json(new InitialDocumentResponse(document.Id, document.AttendanceId, document.ItemId,
-            document.UploadedAt, document.ContentType, document.SizeBytes, document.State, isBankContract),
+            document.UploadedAt, document.ContentType, document.SizeBytes, document.State, isBankContract, document.Category),
             statusCode: StatusCodes.Status201Created, contentType: "application/json");
 
     private static IResult InvalidField(string field, string message) =>

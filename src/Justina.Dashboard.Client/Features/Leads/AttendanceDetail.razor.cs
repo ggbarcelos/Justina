@@ -53,7 +53,7 @@ public partial class AttendanceDetail : ComponentBase
 
             _attendance = response.Value;
             _temperature = _attendance.Temperature;
-            _nextAction = _attendance.NextAction;
+            _nextAction = _attendance.NextAction == "schedule_meeting" ? "none" : _attendance.NextAction;
             _nextActionLocal = _attendance.NextActionAt?.ToLocalTime().DateTime ?? DateTime.Now.AddHours(1);
             await LoadDocumentsAsync();
         }

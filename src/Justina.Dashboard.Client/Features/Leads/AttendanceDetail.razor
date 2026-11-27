@@ -1,3 +1,4 @@
+@using Justina.Ui.Shared.Leads
 @page "/attendances/{AttendanceId:guid}"
 @namespace Justina.Dashboard.Client.Features.Leads
 
@@ -84,23 +85,26 @@
                     <dt>Responsável</dt>
                     <dd>@(_attendance.AssignedTo?.ToString() ?? "Não atribuído")</dd>
                 </div>
-                <div>
-                    <dt>Solicitação de reunião</dt>
-                    <dd>@MeetingRequestLabel(_attendance.MeetingRequestStatus)</dd>
-                </div>
-                @if (_attendance.MeetingScheduledAt is DateTimeOffset scheduledAt)
+                @if (_attendance.MeetingRequestStatus != "none")
                 {
                     <div>
-                        <dt>Reunião agendada</dt>
-                        <dd>@scheduledAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</dd>
+                        <dt>Solicitação de reunião anterior</dt>
+                        <dd>@MeetingRequestLabel(_attendance.MeetingRequestStatus)</dd>
                     </div>
-                }
-                @if (!string.IsNullOrWhiteSpace(_attendance.MeetingUrl))
-                {
-                    <div>
-                        <dt>Link da reunião</dt>
-                        <dd><a href="@_attendance.MeetingUrl" target="_blank" rel="noopener noreferrer">Abrir reunião</a></dd>
-                    </div>
+                    @if (_attendance.MeetingScheduledAt is DateTimeOffset scheduledAt)
+                    {
+                        <div>
+                            <dt>Reunião agendada</dt>
+                            <dd>@scheduledAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</dd>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_attendance.MeetingUrl))
+                    {
+                        <div>
+                            <dt>Link da reunião</dt>
+                            <dd>@_attendance.MeetingUrl</dd>
+                        </div>
+                    }
                 }
                 <div>
                     <dt>Temperatura</dt>
@@ -166,7 +170,6 @@
                     <select id="lead-next-action" @bind="_nextAction" disabled="@_isSavingFollowUp">
                         <option value="none">Sem próxima ação</option>
                         <option value="contact">Entrar em contato</option>
-                        <option value="schedule_meeting">Agendar reunião</option>
                         <option value="request_documents">Solicitar documentos</option>
                         <option value="follow_up">Retomar contato</option>
                     </select>
@@ -214,7 +217,7 @@
                     {
                         <li @key="document.DocumentId">
                             <div>
-                                <strong>@(document.IsBankContract ? "Contrato bancário" : $"PDF · {document.State}")</strong>
+                                <strong>@DiagnosisBoard.DocumentLabel(document.Category, document.IsBankContract)</strong>
                                 <span>@FormatFileSize(document.SizeBytes) · enviado em @document.UploadedAt.ToLocalTime().ToString("g")</span>
                             </div>
                             <div class="lead-document-actions">

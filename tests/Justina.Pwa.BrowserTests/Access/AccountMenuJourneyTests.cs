@@ -23,7 +23,7 @@ public sealed class AccountMenuJourneyTests
                 : new { configured = true, connected = false, account = (string?)null };
             await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(body) });
         });
-        await page.GotoAsync(new Uri(new Uri(url!), "/alerts/meetings").AbsoluteUri);
+        await page.GotoAsync(new Uri(new Uri(url!), "/attendances").AbsoluteUri);
         var account = page.GetByLabel("Abrir menu da conta");
         await account.ClickAsync();
         Assert.False(await page.GetByRole(AriaRole.Link, new() { Name = "Minha agenda Conectar Outlook e criar convites" }).IsVisibleAsync());

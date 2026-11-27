@@ -1,3 +1,4 @@
+using Justina.Api.Features.Documents;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,7 @@ public static class LeadEndpoints
         services.TryAddScoped<IAssignmentAuthorizationPolicy, IdentityAssignmentAuthorizationPolicy>();
         services.AddScoped<IResourceAccessPolicy, LeadAttendanceResourceAccessPolicy>();
         services.AddScoped<LeadCommandHandler>();
+        services.AddScoped<LeadRegistrationDocuments>();
         return services;
     }
 
@@ -21,10 +23,9 @@ public static class LeadEndpoints
 
         group.MapPost("/leads", async (
                 HttpContext context,
-                [FromBody] RegisterLeadRequest request,
                 [FromServices] LeadCommandHandler handler,
                 CancellationToken cancellationToken) =>
-                await handler.RegisterAsync(context, request, cancellationToken))
+                await handler.RegisterRequestAsync(context, cancellationToken))
             .RequireAuthorization()
             .AddEndpointFilter<CsrfEndpointFilter>();
 
@@ -45,60 +46,6 @@ public static class LeadEndpoints
                 [FromServices] LeadCommandHandler handler,
                 CancellationToken cancellationToken) =>
                 await handler.DeletePartnerLeadAsync(context, attendanceId, expectedVersion, cancellationToken))
-            .RequireAuthorization()
-            .AddEndpointFilter<CsrfEndpointFilter>();
-
-        group.MapPost("/attendances/{attendanceId:guid}/meeting-request", async (
-                Guid attendanceId,
-                HttpContext context,
-                [FromBody] MeetingRequestCreateRequest request,
-                [FromServices] LeadCommandHandler handler,
-                CancellationToken cancellationToken) =>
-                await handler.RequestMeetingAsync(context, attendanceId, request, cancellationToken))
-            .RequireAuthorization()
-            .AddEndpointFilter<CsrfEndpointFilter>();
-
-        group.MapGet("/meeting-requests", async (
-                HttpContext context,
-                [FromServices] LeadCommandHandler handler,
-                CancellationToken cancellationToken) =>
-                await handler.ListMeetingRequestsAsync(context, cancellationToken))
-            .RequireAuthorization();
-
-        group.MapGet("/meeting-request-participants", async (
-                HttpContext context,
-                [FromServices] LeadCommandHandler handler,
-                CancellationToken cancellationToken) =>
-                await handler.ListMeetingRequestParticipantsAsync(context, cancellationToken))
-            .RequireAuthorization();
-
-        group.MapPut("/attendances/{attendanceId:guid}/meeting-request/forward", async (
-                Guid attendanceId,
-                HttpContext context,
-                [FromBody] MeetingRequestForwardRequest request,
-                [FromServices] LeadCommandHandler handler,
-                CancellationToken cancellationToken) =>
-                await handler.ForwardMeetingRequestAsync(context, attendanceId, request, cancellationToken))
-            .RequireAuthorization()
-            .AddEndpointFilter<CsrfEndpointFilter>();
-
-        group.MapPut("/attendances/{attendanceId:guid}/meeting-request/more-options", async (
-                Guid attendanceId,
-                HttpContext context,
-                [FromBody] MeetingRequestVersionRequest request,
-                [FromServices] LeadCommandHandler handler,
-                CancellationToken cancellationToken) =>
-                await handler.RequestMoreMeetingOptionsAsync(context, attendanceId, request, cancellationToken))
-            .RequireAuthorization()
-            .AddEndpointFilter<CsrfEndpointFilter>();
-
-        group.MapPut("/attendances/{attendanceId:guid}/meeting-request/schedule", async (
-                Guid attendanceId,
-                HttpContext context,
-                [FromBody] MeetingRequestScheduleRequest request,
-                [FromServices] LeadCommandHandler handler,
-                CancellationToken cancellationToken) =>
-                await handler.ScheduleMeetingRequestAsync(context, attendanceId, request, cancellationToken))
             .RequireAuthorization()
             .AddEndpointFilter<CsrfEndpointFilter>();
 
@@ -154,6 +101,69 @@ public static class LeadEndpoints
             .RequireAuthorization()
             .AddEndpointFilter<CsrfEndpointFilter>();
 
+        if (endpoints.ServiceProvider.GetService<HistoricalCrmFixtures>() is not null)
+            MapHistoricalMeetingEndpoints(group);
+
         return endpoints;
     }
+
+    // The isolated integration host still verifies the pre-transition behavior.
+    private static void MapHistoricalMeetingEndpoints(RouteGroupBuilder group)
+    {
+        group.MapPost("/attendances/{attendanceId:guid}/meeting-request", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromBody] MeetingRequestCreateRequest request,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.RequestMeetingAsync(context, attendanceId, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapGet("/meeting-requests", async (
+                HttpContext context,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.ListMeetingRequestsAsync(context, cancellationToken))
+            .RequireAuthorization();
+
+        group.MapGet("/meeting-request-participants", async (
+                HttpContext context,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.ListMeetingRequestParticipantsAsync(context, cancellationToken))
+            .RequireAuthorization();
+
+        group.MapPut("/attendances/{attendanceId:guid}/meeting-request/forward", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromBody] MeetingRequestForwardRequest request,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.ForwardMeetingRequestAsync(context, attendanceId, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapPut("/attendances/{attendanceId:guid}/meeting-request/more-options", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromBody] MeetingRequestVersionRequest request,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.RequestMoreMeetingOptionsAsync(context, attendanceId, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapPut("/attendances/{attendanceId:guid}/meeting-request/schedule", async (
+                Guid attendanceId,
+                HttpContext context,
+                [FromBody] MeetingRequestScheduleRequest request,
+                [FromServices] LeadCommandHandler handler,
+                CancellationToken cancellationToken) =>
+                await handler.ScheduleMeetingRequestAsync(context, attendanceId, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+    }
 }
+
+public sealed class HistoricalCrmFixtures;

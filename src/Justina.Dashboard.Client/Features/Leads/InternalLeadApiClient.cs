@@ -62,29 +62,6 @@ internal sealed class InternalLeadApiClient(HttpClient http)
         CancellationToken cancellationToken) =>
         SendAsync<AttendanceDetailResponse>($"{Api}/attendances/{attendanceId:D}", cancellationToken);
 
-    public Task<LeadApiResponse<IReadOnlyList<MeetingRequestSummary>>> GetMeetingRequestsAsync(CancellationToken cancellationToken) =>
-        SendAsync<IReadOnlyList<MeetingRequestSummary>>($"{Api}/meeting-requests", cancellationToken);
-
-    public Task<LeadApiResponse<IReadOnlyList<MeetingRequestParticipantSummary>>> GetMeetingRequestParticipantsAsync(CancellationToken cancellationToken) =>
-        SendAsync<IReadOnlyList<MeetingRequestParticipantSummary>>($"{Api}/meeting-request-participants", cancellationToken);
-
-    public Task<LeadApiResponse<LeadEditResponse>> ForwardMeetingRequestAsync(
-        Guid attendanceId,
-        Guid participantUserId,
-        long expectedVersion,
-        CancellationToken cancellationToken) =>
-        SendJsonAsync<MeetingRequestForwardRequest, LeadEditResponse>(HttpMethod.Put,
-            $"{Api}/attendances/{attendanceId:D}/meeting-request/forward",
-            new(participantUserId, expectedVersion), null, cancellationToken);
-
-    public Task<LeadApiResponse<LeadEditResponse>> RequestMoreMeetingOptionsAsync(Guid attendanceId, long expectedVersion, CancellationToken cancellationToken) =>
-        SendJsonAsync<MeetingRequestVersionRequest, LeadEditResponse>(HttpMethod.Put,
-            $"{Api}/attendances/{attendanceId:D}/meeting-request/more-options", new(expectedVersion), null, cancellationToken);
-
-    public Task<LeadApiResponse<LeadEditResponse>> ScheduleMeetingRequestAsync(Guid attendanceId, MeetingRequestScheduleRequest request, CancellationToken cancellationToken) =>
-        SendJsonAsync<MeetingRequestScheduleRequest, LeadEditResponse>(HttpMethod.Put,
-            $"{Api}/attendances/{attendanceId:D}/meeting-request/schedule", request, null, cancellationToken);
-
     public Task<LeadApiResponse<CommercialFollowUpResponse>> UpdateCommercialFollowUpAsync(
         Guid attendanceId,
         CommercialFollowUpRequest requestBody,
@@ -281,16 +258,6 @@ internal sealed record RegisterLeadRequest(Guid? PartnerId, string? Name, string
 internal sealed record RegisterLeadResponse(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
 internal sealed record CommercialFollowUpRequest(string Temperature, string NextAction, DateTimeOffset? NextActionAt, long ExpectedVersion);
 internal sealed record CommercialFollowUpResponse(Guid AttendanceId, string Temperature, string NextAction, DateTimeOffset? NextActionAt, long Version);
-internal sealed record MeetingRequestSummary(Guid AttendanceId, string LeadName, string LeadEmail, string PartnerName,
-    string? RequesterContactName, string? RequesterContactEmail, string MeetingRequestStatus, DateTimeOffset MeetingRequestedAt,
-    Guid? AssignedTo, Guid? MeetingParticipantUserId, string? MeetingParticipantName,
-    long Version, IReadOnlyList<MeetingRequestOptionSummary> Suggestions, bool CanManageParticipant = false, bool CanSchedule = false);
-internal sealed record MeetingRequestOptionSummary(Guid Id, int Position, DateTimeOffset ProposedAt, string TimeZoneId, bool IsSelected);
-internal sealed record MeetingRequestParticipantSummary(Guid ParticipantUserId, string Name);
-internal sealed record MeetingRequestForwardRequest(Guid ParticipantUserId, long ExpectedVersion);
-internal sealed record MeetingRequestVersionRequest(long ExpectedVersion);
-internal sealed record MeetingRequestScheduleRequest(Guid SelectedOptionId, string? MeetingUrl, long ExpectedVersion);
-internal sealed record LeadEditResponse(Guid AttendanceId, long Version);
 internal sealed record PagedLeadResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 internal sealed record LeadPartnerOption(Guid Id, string Kind, string Name, string State);
 internal sealed record AttendanceQueueResponse(IReadOnlyList<AttendanceQueueItem> Items, int Page, int PageSize, int TotalCount);
@@ -298,7 +265,7 @@ internal sealed record AttendanceQueueItem(Guid Id, string Stage, string Status,
     Guid? MeetingParticipantUserId, string? MeetingParticipantName,
     string Temperature, string LeadName, string PartnerName, string MeetingRequestStatus,
     DateTimeOffset? MeetingRequestedAt, DateTimeOffset? MeetingScheduledAt, string? MeetingUrl,
-    DateTimeOffset CreatedAt, long Version);
+    DateTimeOffset CreatedAt, long Version, string DiagnosisStatus = "awaiting_contract");
 internal sealed record AttendanceDetailResponse(
     Guid Id,
     string Stage,
@@ -354,7 +321,8 @@ internal sealed record AttendanceDocument(
     string ContentType,
     long SizeBytes,
     string State,
-    bool IsBankContract);
+    bool IsBankContract,
+    string Category = "other");
 internal sealed record AttendanceContractExtraction(Guid DocumentId, string Status, string? FailureCode, AttendanceContractFields? Fields);
 internal sealed record AttendanceContractFields(IReadOnlyList<AttendanceContractField> Extracted, IReadOnlyList<string> Pending);
 internal sealed record AttendanceContractField(string Key, string Value, int Page, string Evidence);

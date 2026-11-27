@@ -989,7 +989,8 @@ internal sealed class InitialDocumentTestFactory : JustinaWebApplicationFactory
     private readonly HttpClient storageHttpClient;
     private readonly IPrivateStorageClient storageClient;
 
-    public InitialDocumentTestFactory(bool failDocumentSaveAfterUpload = false)
+    public InitialDocumentTestFactory(bool failDocumentSaveAfterUpload = false, bool useHistoricalCrmFixtures = true)
+        : base(useHistoricalCrmFixtures)
     {
         StorageState = new PrivateStorageTestState();
         storageHttpClient = CreateExternalHttpClient();

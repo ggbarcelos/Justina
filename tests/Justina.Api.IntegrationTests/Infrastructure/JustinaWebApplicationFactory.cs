@@ -39,16 +39,19 @@ internal class JustinaWebApplicationFactory : WebApplicationFactory<Program>
         "JUSTINA_TEST_MAILPIT_PORT", "Mail__Port", "MAILPIT_SMTP_PORT"));
     private Dictionary<string, string?>? originalApplicationConfiguration;
 
-    public JustinaWebApplicationFactory()
+    public JustinaWebApplicationFactory(bool useHistoricalCrmFixtures = true)
     {
         certificatePath = Path.Combine(Path.GetTempPath(), $"justina-api-tests-{Guid.NewGuid():N}.pfx");
         ExternalTransport = new DeterministicExternalTransport();
+        UseHistoricalCrmFixtures = useHistoricalCrmFixtures;
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
             CreateCertificate();
             SetEarlyApplicationConfiguration();
         }
     }
+
+    private bool UseHistoricalCrmFixtures { get; }
 
     public bool HasDatabase => !string.IsNullOrWhiteSpace(connectionString);
     public bool HasSupabaseStorage => Uri.TryCreate(storageServiceUrl, UriKind.Absolute, out _)
@@ -269,7 +272,11 @@ internal class JustinaWebApplicationFactory : WebApplicationFactory<Program>
             configuration.AddInMemoryCollection(values);
         });
         builder.ConfigureServices(services =>
-            services.AddSingleton<IStartupFilter>(new TestProxyPeerFilter()));
+        {
+            services.AddSingleton<IStartupFilter>(new TestProxyPeerFilter());
+            if (UseHistoricalCrmFixtures)
+                services.AddSingleton<Justina.Api.Features.Leads.HistoricalCrmFixtures>();
+        });
     }
 
     protected override void Dispose(bool disposing)
