@@ -15,6 +15,7 @@
 - [x] Os cenários cobrem cadastro com contrato obrigatório e anexos complementares opcionais.
 - [x] Os cenários distinguem PDFs textuais, digitalizados e mistos, e cobrem erros e dados pendentes.
 - [x] Todos os cabeçalhos das duas abas do espelho têm correspondência na especificação, com a respectiva origem ou decisão esperada na revisão.
+- [x] A especificação cobre o registro dos campos no banco, a consulta do resultado e o uso dos dados corrigidos no diagnóstico sem depender do Excel.
 - [x] Os requisitos cobrem revisão com e sem edição, autoria, aprovação explícita e emissão do PDF com a logo da Justina.
 - [x] Os requisitos cobrem acompanhamento em ambas as áreas, acesso por vínculo e retirada do agendamento no CRM.
 - [x] Os critérios de sucesso são verificáveis sem conhecer a implementação.

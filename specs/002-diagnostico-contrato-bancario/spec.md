@@ -33,6 +33,7 @@ Como integrante autorizado da equipe interna, quero receber um diagnóstico pree
 4. Se o contrato informar juros anuais acrescidos de um indexador, a revisão mostra a taxa, sua periodicidade e o indexador em campos distintos. Se a periodicidade estiver ausente, ela fica pendente.
 5. Se o contrato mostrar apenas o valor original ou um saldo em data anterior, o saldo devedor vigente fica pendente. Se a taxa de referência do BACEN não estiver documentada, ela também fica pendente.
 6. Os campos de encaminhamento do espelho ficam disponíveis à equipe interna para decisão e registro. A extração não preenche automaticamente essas decisões.
+7. Após a extração, a equipe reabre o atendimento e encontra os dados registrados no sistema, com as respectivas evidências ou pendências. O fluxo completo funciona sem importar, preencher ou consultar uma planilha.
 
 ### US3 — Revisar e aprovar o diagnóstico · P1
 
@@ -83,6 +84,7 @@ Como parceiro comercial, quero acompanhar o andamento do diagnóstico dos meus l
 - **FR-007** — Exibir os estados e ações autorizadas nos Kanbans do parceiro e da equipe interna, com atualização conforme o fluxo e indicação textual das pendências.
 - **FR-008** — Desativar a abertura e o avanço de agendamentos originados pelo CRM também nos acessos diretos. A transição deve preservar dados históricos e tratar operações de convite ainda pendentes.
 - **FR-009** — Controlar acesso por perfil e vínculo a contratos, anexos, rascunhos, dados extraídos e PDFs. Preservar autoria, versões e histórico sem expor conteúdo bancário em registros técnicos ou mensagens de erro.
+- **FR-010** — Usar uma tabela do banco de dados da Justina como registro operacional dos dados estruturados do contrato. Vincular os dados ao atendimento e à versão do PDF que os originou, preservar o valor extraído e sua evidência quando houver correção humana e usar a revisão vigente como base do diagnóstico. O arquivo Excel serve como referência de campos.
 
 ### Mapeamento do espelho de contratos
 
@@ -116,6 +118,7 @@ Os valores de exemplo da aba `Banco 02` servem apenas para interpretar o modelo.
 
 - **Lead** — Atendimento vinculado a um parceiro, com autoria, estado do CRM e documentos associados.
 - **Contrato bancário** — PDF identificado como fonte, com versão e resultado de extração. Extratos e demais anexos são documentos complementares.
+- **Registro de dados contratuais** — Campos do espelho armazenados no banco, com vínculo à versão do contrato, evidências, pendências e histórico de correções.
 - **Diagnóstico** — Resultado da extração organizado para revisão, com campos, referências, pendências e versões editáveis até a aprovação.
 - **PDF aprovado** — Arquivo que representa uma versão aprovada, vinculado ao atendimento e controlado pelas permissões de acesso.
 
@@ -126,6 +129,7 @@ Os valores de exemplo da aba `Banco 02` servem apenas para interpretar o modelo.
 - **SC-003** — A aprovação com edição e a aprovação direta emitem uma cópia da versão aprovada em PDF. As duas amostras exibem a logo, ficam legíveis em tela e impressão e apresentam seções completas sem cortes ou sobreposições.
 - **SC-004** — O mesmo atendimento percorre os estados do Kanban com mensagens coerentes em ambas as áreas. Os testes de acesso cruzado entre parceiros recusam a leitura do cartão e dos arquivos.
 - **SC-005** — O percurso de cadastro até PDF aprovado pode ser concluído nas telas internas e do parceiro sem qualquer etapa de reunião, inclusive quando se tenta acessar diretamente as ações antigas do CRM.
+- **SC-006** — Uma extração pode ser revisada, corrigida, reaberta e usada para gerar o diagnóstico sem acesso ao Excel. Na reabertura, os dados, suas referências e as correções ficam disponíveis à equipe autorizada.
 
 ## Premissas e limites
 
