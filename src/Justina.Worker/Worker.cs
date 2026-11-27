@@ -2,7 +2,6 @@ using Justina.Api.Features.Access;
 using Justina.Api.Features.Documents;
 using Justina.Api.Features.Minutes;
 using Justina.Api.Features.PreContracts;
-using Justina.Api.Features.Leads;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Justina.Worker;
@@ -14,22 +13,6 @@ public class Worker(IServiceScopeFactory scopeFactory, ILogger<Worker> logger) :
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
-            try
-            {
-                await using var scope = scopeFactory.CreateAsyncScope();
-                var meetingEmails = scope.ServiceProvider.GetRequiredService<MeetingEmailOutboxHandler>();
-                await meetingEmails.ProcessPendingAsync(stoppingToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception)
-            {
-                logger.LogError("Meeting email worker iteration failed with category {FailureCategory}.",
-                    "meeting_email.worker_failure");
-            }
-
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();

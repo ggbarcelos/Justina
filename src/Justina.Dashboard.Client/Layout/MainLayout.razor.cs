@@ -19,7 +19,6 @@ public partial class MainLayout : LayoutComponentBase
     [
         new("Início", "/", NavLinkMatch.All),
         new("CRM", "/attendances", NavLinkMatch.Prefix),
-        new("Alertas de reunião", "/alerts/meetings", NavLinkMatch.All),
         new("Novo atendimento", "/leads/internal", NavLinkMatch.All),
         new("Parceiros e acessos", "/administration", NavLinkMatch.All),
         new("Equipe interna", "/administration/users", NavLinkMatch.All),

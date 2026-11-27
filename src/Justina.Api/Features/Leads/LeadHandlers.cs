@@ -1,5 +1,8 @@
 using Justina.AdminCore.Administration;
 using Justina.Api.Features.Access;
+using Justina.Api.Features.Documents;
+using Microsoft.AspNetCore.Http.Features;
+using System.Security.Cryptography;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Messaging;
@@ -30,7 +33,7 @@ public sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, i
     Guid? MeetingParticipantUserId, string? MeetingParticipantName,
     string Temperature, string LeadName, string PartnerName, string MeetingRequestStatus,
     DateTimeOffset? MeetingRequestedAt, DateTimeOffset? MeetingScheduledAt, string? MeetingUrl,
-    DateTimeOffset CreatedAt, long Version);
+    DateTimeOffset CreatedAt, long Version, string DiagnosisStatus = "awaiting_contract");
 
 public sealed record AttendanceQueueResponse(
     IReadOnlyList<AttendanceQueueItem> Items,
@@ -86,7 +89,8 @@ public sealed record AttendanceDetailResponse(
     DateTimeOffset? MeetingScheduledAt,
     string? MeetingTimeZoneId,
     string? MeetingUrl,
-    bool IsDeleted);
+    bool IsDeleted,
+    string DiagnosisStatus = "awaiting_contract");
 
 public sealed record AssignmentRequest(Guid? CommercialUserId, long ExpectedVersion);
 
@@ -136,7 +140,8 @@ public sealed class LeadCommandHandler(
     NotificationDispatcher notificationDispatcher,
     LeadCrmRealtimePublisher realtimePublisher,
     IdentityMessageEnvelopeProtector messageEnvelopeProtector,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    LeadRegistrationDocuments registrationDocuments)
 {
     private static readonly TimeSpan MeetingRequestDuration = TimeSpan.FromMinutes(60);
     private static readonly PermissionGrant LeadCreateGrant = new(
@@ -148,10 +153,59 @@ public sealed class LeadCommandHandler(
         JustinaAdministrationCatalog.ResourceKeys.Lead,
         JustinaAdministrationCatalog.ActionKeys.ReadLead);
 
-    public async Task<IResult> RegisterAsync(
+    private const long MaximumRegistrationBytes = 48 * 1024 * 1024;
+    private static readonly JsonSerializerOptions RegistrationJson = new(JsonSerializerDefaults.Web);
+
+    public async Task<IResult> RegisterRequestAsync(HttpContext context, CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor))
+            return Results.Unauthorized();
+
+        if (actor.Audience == PublicAudience.Partner && !context.Request.HasFormContentType
+            && context.RequestServices.GetService<HistoricalCrmFixtures>() is null)
+            return InvalidField("contract", "Anexe o contrato bancário para cadastrar o lead.");
+
+        try
+        {
+            if (!context.Request.HasFormContentType)
+            {
+                if (!context.Request.HasJsonContentType())
+                    return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+                var request = await context.Request.ReadFromJsonAsync<RegisterLeadRequest>(cancellationToken);
+                return await RegisterAsync(context, request, cancellationToken);
+            }
+
+            if (!Guid.TryParseExact(context.Request.Headers["Idempotency-Key"].ToString(), "N", out var key))
+                return InvalidField("Idempotency-Key", "A chave de envio é obrigatória.");
+            if (context.Request.ContentLength > MaximumRegistrationBytes)
+                return InvalidField("other", "O tamanho total dos documentos ultrapassa o limite de 47 MB.");
+            if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+                limit.MaxRequestBodySize = MaximumRegistrationBytes;
+
+            var form = await context.Request.ReadFormAsync(cancellationToken);
+            var requestData = JsonSerializer.Deserialize<RegisterLeadRequest>(form["lead"].ToString(), RegistrationJson);
+            var documents = await LeadRegistrationDocuments.ValidateAsync(form.Files, configuration, cancellationToken);
+            if (documents.Error is not null)
+                return documents.Error;
+
+            return await RegisterAsync(context, requestData, cancellationToken, documents.Files, key);
+        }
+        catch (JsonException)
+        {
+            return InvalidField("lead", "Os dados do lead são inválidos.");
+        }
+        catch (Exception exception) when (exception is InvalidDataException or BadHttpRequestException or EndOfStreamException)
+        {
+            return InvalidField("contract", "Não foi possível ler os arquivos. Confira os PDFs e o limite total de 47 MB.");
+        }
+    }
+
+    private async Task<IResult> RegisterAsync(
         HttpContext context,
         RegisterLeadRequest? request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<LeadRegistrationFile>? files = null,
+        Guid registrationKey = default)
     {
         if (!TryGetActor(context, out var actor))
         {
@@ -192,6 +246,15 @@ public sealed class LeadCommandHandler(
             }
         }
 
+        if (files is not null && actor.Audience == PublicAudience.Partner)
+        {
+            var uploadGrant = new PermissionGrant(JustinaAdministrationCatalog.ModuleKeys.Documents,
+                JustinaAdministrationCatalog.ResourceKeys.Document, JustinaAdministrationCatalog.ActionKeys.UploadDocument);
+            if (!catalog.CanGrantToPartner(uploadGrant)
+                || !await partnerAccessPolicy.IsAllowedAsync(actor.AdminUserId, uploadGrant, cancellationToken))
+                return Results.Forbid();
+        }
+
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -212,6 +275,28 @@ public sealed class LeadCommandHandler(
         if (policy is null)
         {
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        string? keyHash = null;
+        string? fingerprint = null;
+        if (files is not null)
+        {
+            keyHash = DocumentEntity.HashIdempotencyKey($"lead-registration:{registrationKey:N}");
+            fingerprint = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                Lead = validRequest,
+                Files = files.Select(file => new { file.Category, file.Checksum })
+            }, RegistrationJson)));
+            var previous = await (from document in dbContext.Documents.AsNoTracking()
+                join existing in dbContext.Attendances.AsNoTracking() on document.AttendanceId equals existing.Id
+                where document.UploadedByUserId == actor.AdminUserId && document.IdempotencyKeyHash == keyHash
+                select new { document.RequestFingerprint, Attendance = existing })
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (previous is not null)
+                return previous.RequestFingerprint == fingerprint && previous.Attendance.PartnerId == partnerId
+                    ? RegistrationCreated(previous.Attendance)
+                    : Results.Conflict(new { code = "idempotency_key_reused" });
         }
 
         var now = timeProvider.GetUtcNow();
@@ -288,6 +373,14 @@ public sealed class LeadCommandHandler(
             newState: attendance.Status);
         dbContext.AttendanceEvents.Add(registrationEvent);
 
+        if (files is not null)
+        {
+            var uploadError = await registrationDocuments.StoreAsync(attendance.Id, actor.AdminUserId, files,
+                keyHash!, fingerprint!, cancellationToken);
+            if (uploadError is not null)
+                return uploadError;
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         var registrationRecipients = assignedTo is Guid assignedUser
             ? new[] { assignedUser }
@@ -298,11 +391,20 @@ public sealed class LeadCommandHandler(
         await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
         await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);
 
-        return Results.Json(
-            new RegisterLeadResponse(attendance.Id, attendance.Status, attendance.Stage, attendance.AssignedToUserId, attendance.Revision),
-            statusCode: StatusCodes.Status201Created,
-            contentType: "application/json");
+        return RegistrationCreated(attendance);
     }
+
+    private static IResult RegistrationCreated(AttendanceEntity attendance) =>
+        Results.Json(new RegisterLeadResponse(attendance.Id, attendance.Status, attendance.Stage,
+            attendance.AssignedToUserId, attendance.Revision), statusCode: StatusCodes.Status201Created);
+
+    private IQueryable<string> DiagnosisStatuses(Guid attendanceId) =>
+        from document in dbContext.Documents
+        join extraction in dbContext.ContractExtractions on document.Id equals extraction.DocumentId
+        where document.AttendanceId == attendanceId
+        orderby document.UploadedAt descending, document.Id descending
+        select extraction.Status;
+
 
     public async Task<IResult> ListAsync(HttpContext context, CancellationToken cancellationToken)
     {
@@ -422,7 +524,12 @@ public sealed class LeadCommandHandler(
                 attendance.MeetingScheduledAt,
                 attendance.MeetingUrl,
                 attendance.CreatedAt,
-                attendance.Revision))
+                attendance.Revision,
+                (from document in dbContext.Documents
+                 join extraction in dbContext.ContractExtractions on document.Id equals extraction.DocumentId
+                 where document.AttendanceId == attendance.Id
+                 orderby document.UploadedAt descending, document.Id descending
+                 select extraction.Status).FirstOrDefault() ?? "awaiting_contract"))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(new AttendanceQueueResponse(items, page, pageSize, totalCount));
@@ -509,7 +616,8 @@ public sealed class LeadCommandHandler(
             attendance.MeetingScheduledAt,
             attendance.MeetingTimeZoneId,
             attendance.MeetingUrl,
-            attendance.IsDeleted));
+            attendance.IsDeleted,
+            await DiagnosisStatuses(attendance.Id).FirstOrDefaultAsync(cancellationToken) ?? "awaiting_contract"));
     }
 
     public async Task<IResult> UpdatePartnerLeadAsync(HttpContext context, Guid attendanceId, LeadEditRequest? request, CancellationToken cancellationToken)
@@ -1246,6 +1354,7 @@ public sealed class LeadCommandHandler(
         if (!assignmentAuthorizationPolicy.IsConfigured
             || request is null
             || !LeadTemperatures.IsValid(request.Temperature)
+            || (request.NextAction == "schedule_meeting" && context.RequestServices.GetService<HistoricalCrmFixtures>() is null)
             || !LeadNextActions.IsValid(request.NextAction)
             || request.ExpectedVersion < 1
             || ((request.NextAction == LeadNextActions.None) != (request.NextActionAt is null)))

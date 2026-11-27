@@ -1,5 +1,5 @@
 @page "/leads"
-@using System.Globalization
+@using Justina.Ui.Shared.Leads
 @using Microsoft.AspNetCore.Components.Forms
 
 <PageTitle>CRM — Justina</PageTitle>
@@ -8,7 +8,7 @@
     @if (!_showForm)
     {
         <header class="crm-header">
-            <div><h1 id="partner-lead-title">CRM</h1><p class="partner-lead__intro">Acompanhe seus leads e reuniões.</p></div>
+            <div><h1 id="partner-lead-title">CRM</h1><p class="partner-lead__intro">Acompanhe a análise dos contratos dos seus leads.</p></div>
             <button class="partner-lead__submit" type="button" @onclick="OpenForm">Cadastrar lead</button>
         </header>
         <nav class="crm-tabs" aria-label="Visões do CRM">
@@ -54,198 +54,82 @@
             }
             <p id="crm-board-scroll-help" class="crm-board__scroll-help">Deslize o quadro para ver mais etapas.</p>
             <div class="crm-board crm-board--pipeline" role="region" tabindex="0" aria-label="Etapas dos leads da página atual" aria-describedby="crm-board-scroll-help">
-                <section class="crm-column" aria-labelledby="crm-stage-new">
-                    <header><h2 id="crm-stage-new">Novos leads</h2><span>@FilteredLeads.Count(CanRequestMeeting)</span></header>
-                    @foreach (var lead in FilteredLeads.Where(CanRequestMeeting))
-                    {
-                        <article class="crm-card" draggable="true" aria-labelledby="partner-lead-@lead.Id" @ondragstart="() => BeginLeadDrag(lead.Id)" @ondragend="EndLeadDrag" @key="lead.Id">
-                            <div class="crm-card__meta">
-                                <span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span>
-                                <time datetime="@lead.Lead.CreatedAt.ToString("O")">@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</time>
-                            </div>
-                            <h3 id="partner-lead-@lead.Id">@lead.Lead.Name</h3>
-                            <p class="crm-card__kind">@PartyKindLabel(lead.Lead.PartyKind)</p>
-                            @if (lead.MeetingRequestStatus == "needs_options")
-                            {
-                                <p class="crm-meeting-request__legacy">Envie novos horários para seguir com o pedido.</p>
-                            }
-                            <div class="crm-card__actions">
-                                @if (_meetingRequestAttendanceId == lead.Id)
+                @foreach (var lane in DiagnosisBoard.Lanes)
+                {
+                    var leads = FilteredLeads.Where(lead => DiagnosisBoard.LaneFor(lead.DiagnosisStatus) == lane.Status).ToArray();
+                    <section class="crm-column" aria-labelledby="crm-stage-@lane.Status">
+                        <header><h2 id="crm-stage-@lane.Status">@lane.Title</h2><span>@leads.Length</span></header>
+                        @foreach (var lead in leads)
+                        {
+                            <article class="crm-card" aria-labelledby="partner-lead-@lead.Id" @key="lead.Id">
+                                <div class="crm-card__meta">
+                                    <span class="crm-temperature crm-temperature--@lead.Temperature">@TemperatureLabel(lead.Temperature)</span>
+                                    <time datetime="@lead.Lead.CreatedAt.ToString("O")">@lead.Lead.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</time>
+                                </div>
+                                <h3 id="partner-lead-@lead.Id">@lead.Lead.Name</h3>
+                                <p class="crm-card__kind">@PartyKindLabel(lead.Lead.PartyKind)</p>
+                                @if (lane.Status is "awaiting_contract" or "failed")
                                 {
-                                    <button type="button" class="crm-action" @onclick="CloseMeetingRequestForm" disabled="@_busy">Recolher horários</button>
-                                }
-                                else
-                                {
-                                    <button type="button" class="crm-action crm-action--primary" @onclick="() => OpenMeetingRequestForm(lead)" disabled="@_busy">
-                                        @(lead.MeetingRequestStatus == "needs_options" ? "Sugerir horários" : "Solicitar reunião")
-                                    </button>
-                                }
-                            </div>
-                            <details class="crm-details">
-                                <summary>Detalhes</summary>
-                                <dl>
-                                    <div><dt>Status</dt><dd>@StateLabel(lead.Status)</dd></div>
-                                    <div><dt>E-mail</dt><dd><a href="mailto:@lead.Lead.Email">@lead.Lead.Email</a></dd></div>
-                                    <div><dt>Contato</dt><dd>@lead.Lead.Contact</dd></div>
-                                    <div><dt>Motivo</dt><dd class="crm-details__reason">@lead.Lead.Reason</dd></div>
-                                </dl>
-                                @if (lead.MeetingRequestStatus == "none")
-                                {
-                                    <div class="crm-card__actions crm-card__actions--secondary">
-                                        <button type="button" class="crm-action" @onclick="() => OpenEditForm(lead)" disabled="@_busy">Editar</button>
-                                        <button type="button" class="crm-action crm-action--quiet" @onclick="() => AskToDeleteLead(lead)" disabled="@_busy">Excluir</button>
+                                    <div class="partner-lead__field">
+                                        <label for="lead-contract-@lead.Id">@(lane.Status == "failed" ? "Enviar outro contrato" : "Anexar contrato")</label>
+                                        <InputFile id="@($"lead-contract-{lead.Id}")" class="partner-lead__file" accept="application/pdf,.pdf"
+                                                   OnChange="args => SendContractAsync(lead.Id, args)" disabled="@_busy" />
                                     </div>
                                 }
-                            </details>
-                            @if (_meetingRequestAttendanceId == lead.Id)
-                            {
-                                <form class="crm-meeting-request" @onsubmit="() => SubmitMeetingRequestAsync(lead)" @onsubmit:preventDefault>
-                                    <fieldset disabled="@_busy">
-                                        <legend>Opções de data e horário</legend>
-                                        <p>Sugira de 1 a 12 horários no fuso @LocalTimeZoneLabel.</p>
-                                        @for (var index = 0; index < _meetingSuggestionValues.Count; index++)
+                                <details class="crm-details">
+                                    <summary>Detalhes</summary>
+                                    <dl>
+                                        <div><dt>E-mail</dt><dd><a href="mailto:@lead.Lead.Email">@lead.Lead.Email</a></dd></div>
+                                        <div><dt>Contato</dt><dd>@lead.Lead.Contact</dd></div>
+                                        <div><dt>Motivo</dt><dd class="crm-details__reason">@lead.Lead.Reason</dd></div>
+                                    </dl>
+                                    @if (_documents.TryGetValue(lead.Id, out var documents))
+                                    {
+                                        @if (documents.Count == 0)
                                         {
-                                            var suggestionIndex = index;
-                                            var draft = _meetingSuggestionValues[suggestionIndex];
-                                            var pickerId = $"meeting-picker-{draft.Id:N}";
-                                            <div @key="draft.Id" class="crm-meeting-request__option">
-                                                <span class="crm-meeting-request__option-label">Opção @(suggestionIndex + 1)</span>
-                                                <button type="button" class="crm-meeting-request__picker-trigger" popovertarget="@pickerId" aria-haspopup="dialog" aria-controls="@pickerId" @onclick="() => OpenMeetingPicker(draft)">
-                                                    <span class="crm-meeting-request__picker-icon" aria-hidden="true">
-                                                        <svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9h17M8 12.5h2m4 0h2M8 16h2" /></svg>
-                                                    </span>
-                                                    <span class="crm-meeting-request__picker-summary">@MeetingSuggestionSummary(draft)</span>
-                                                    <span class="crm-meeting-request__picker-chevron" aria-hidden="true">›</span>
-                                                </button>
-                                                <button type="button" class="crm-meeting-request__remove" @onclick="() => RemoveMeetingSuggestion(suggestionIndex)" disabled="@(_busy || _meetingSuggestionValues.Count <= 1)" aria-label="Remover opção @(suggestionIndex + 1)">
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14M9 7V4.5h6V7m-8 0 .8 13h8.4L17 7m-6 3v6m2 0v-6" /></svg>
-                                                </button>
-                                                <div @key="draft.Id" id="@pickerId" class="crm-meeting-picker" popover="auto" role="dialog" aria-labelledby="@($"{pickerId}-title")">
-                                                    <header class="crm-meeting-picker__header">
-                                                        <div>
-                                                            <p>Opção @(suggestionIndex + 1)</p>
-                                                            <h3 id="@($"{pickerId}-title")">Escolher data e horário</h3>
-                                                        </div>
-                                                        <button type="button" class="crm-meeting-picker__close" popovertarget="@pickerId" popovertargetaction="hide" aria-label="Fechar seletor">
-                                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" /></svg>
-                                                        </button>
-                                                    </header>
-                                                    <div class="crm-meeting-picker__content">
-                                                        <section class="crm-meeting-calendar" aria-label="Seleção da data">
-                                                            <div class="crm-meeting-calendar__navigation">
-                                                                <button type="button" class="crm-meeting-calendar__nav" aria-label="Mês anterior" disabled="@IsFirstMeetingCalendarMonth(draft)" @onclick="() => ChangeMeetingCalendarMonth(draft, -1)">
-                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg>
-                                                                </button>
-                                                                <strong aria-live="polite">@MeetingCalendarMonthLabel(draft)</strong>
-                                                                <button type="button" class="crm-meeting-calendar__nav" aria-label="Próximo mês" @onclick="() => ChangeMeetingCalendarMonth(draft, 1)">
-                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg>
-                                                                </button>
-                                                            </div>
-                                                            <div class="crm-meeting-calendar__weekdays" aria-hidden="true">
-                                                                @foreach (var weekday in MeetingWeekDays)
-                                                                {
-                                                                    <span>@weekday</span>
-                                                                }
-                                                            </div>
-                                                            <div class="crm-meeting-calendar__days">
-                                                                @foreach (var day in GetMeetingCalendarDays(draft))
-                                                                {
-                                                                    var isSelected = IsMeetingSuggestionDateSelected(draft, day);
-                                                                    <button @key="day" type="button" class="crm-meeting-calendar__day @(IsMeetingCalendarOutsideMonth(draft, day) ? "crm-meeting-calendar__day--outside" : string.Empty) @(isSelected ? "crm-meeting-calendar__day--selected" : string.Empty) @(day.Date == DateTime.Today ? "crm-meeting-calendar__day--today" : string.Empty)" aria-label="@day.ToString("dddd, d 'de' MMMM 'de' yyyy", MeetingCulture)" aria-pressed="@isSelected" disabled="@(day.Date < DateTime.Today || IsMeetingCalendarOutsideMonth(draft, day))" @onclick="() => SelectMeetingSuggestionDate(draft, day)">@day.Day</button>
-                                                                }
-                                                            </div>
-                                                        </section>
-                                                        <section class="crm-meeting-picker__time" aria-label="Seleção do horário">
-                                                            <label for="@($"{pickerId}-time")">Horário</label>
-                                                            <div class="crm-meeting-time-control">
-                                                                <select id="@($"{pickerId}-time")" aria-label="Hora" @bind="draft.Hour">
-                                                                    <option value="">Hora</option>
-                                                                    @for (var hour = 0; hour < 24; hour++)
-                                                                    {
-                                                                        var hourValue = hour.ToString("D2", CultureInfo.InvariantCulture);
-                                                                        <option value="@hourValue">@hourValue</option>
-                                                                    }
-                                                                </select>
-                                                                <span aria-hidden="true">:</span>
-                                                                <select aria-label="Minutos" @bind="draft.Minute">
-                                                                    <option value="">Min</option>
-                                                                    @for (var minute = 0; minute < 60; minute++)
-                                                                    {
-                                                                        var minuteValue = minute.ToString("D2", CultureInfo.InvariantCulture);
-                                                                        <option value="@minuteValue">@minuteValue</option>
-                                                                    }
-                                                                </select>
-                                                            </div>
-                                                            <p>Horário local da reunião (24 horas).</p>
-                                                        </section>
-                                                    </div>
-                                                    <footer class="crm-meeting-picker__footer">
-                                                        <p>@MeetingSuggestionSummary(draft)</p>
-                                                        <button type="button" class="crm-action crm-action--primary" popovertarget="@pickerId" popovertargetaction="hide">Concluir seleção</button>
-                                                    </footer>
-                                                </div>
-                                            </div>
+                                            <p>Nenhum documento enviado.</p>
                                         }
-                                        @if (!string.IsNullOrWhiteSpace(_meetingRequestError))
+                                        else
                                         {
-                                            <p class="crm-action-notice crm-action-notice--error" role="alert">@_meetingRequestError</p>
+                                            <ul aria-label="Documentos enviados">
+                                                @foreach (var document in documents)
+                                                {
+                                                    <li>
+                                                        @DiagnosisBoard.DocumentLabel(document.Category, document.IsBankContract)
+                                                        <time datetime="@document.UploadedAt.ToString("O")">@document.UploadedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</time>
+                                                    </li>
+                                                }
+                                            </ul>
                                         }
-                                        <div class="crm-card__actions">
-                                            <button type="button" class="crm-action" @onclick="AddMeetingSuggestion" disabled="@(_busy || _meetingSuggestionValues.Count >= MaximumMeetingSuggestions)">Adicionar horário</button>
-                                            <button type="submit" class="crm-action crm-action--primary" disabled="@_busy">@(_busy ? "Enviando…" : "Enviar solicitação")</button>
-                                            <button type="button" class="crm-action crm-action--quiet" @onclick="CloseMeetingRequestForm" disabled="@_busy">Cancelar</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="crm-action" @onclick="() => ShowDocumentsAsync(lead.Id)">Ver documentos</button>
+                                    }
+                                    @if (lead.MeetingRequestStatus == "none")
+                                    {
+                                        <div class="crm-card__actions crm-card__actions--secondary">
+                                            <button type="button" class="crm-action" @onclick="() => OpenEditForm(lead)" disabled="@_busy">Editar</button>
+                                            @if (_leadIdPendingDeletion == lead.Id)
+                                            {
+                                                <button type="button" class="crm-action" @onclick="() => ConfirmDeleteLeadAsync(lead)" disabled="@_busy">Confirmar exclusão</button>
+                                                <button type="button" class="crm-action" @onclick="CancelDeleteLead">Cancelar</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="crm-action" @onclick="() => AskToDeleteLead(lead)" disabled="@_busy">Excluir</button>
+                                            }
                                         </div>
-                                    </fieldset>
-                                </form>
-                            }
-                            @if (_leadIdPendingDeletion == lead.Id)
-                            {
-                                <div class="crm-delete-confirm" role="group" aria-label="Confirmar exclusão">
-                                    <p>Remover este lead do seu CRM?</p>
-                                    <button type="button" class="crm-action crm-action--danger" @onclick="() => ConfirmDeleteLeadAsync(lead)" disabled="@_busy">Confirmar exclusão</button>
-                                    <button type="button" class="crm-action crm-action--quiet" @onclick="CancelDeleteLead" disabled="@_busy">Cancelar</button>
-                                </div>
-                            }
-                        </article>
-                    }
-                    @if (!FilteredLeads.Any(CanRequestMeeting)) { <p class="crm-column__unavailable">Nenhum lead aguardando sua ação.</p> }
-                </section>
-                <section class="crm-column crm-column--requested @(_draggingLeadId.HasValue ? "crm-column--drop-active" : string.Empty)" aria-labelledby="crm-stage-requested" @ondragover:preventDefault @ondrop="DropLeadIntoMeetingRequestAsync">
-                    <header><h2 id="crm-stage-requested">Pedido de reunião</h2><span>@FilteredLeads.Count(lead => lead.MeetingRequestStatus is "requested" or "forwarded")</span></header>
-                    @foreach (var lead in FilteredLeads.Where(lead => lead.MeetingRequestStatus is "requested" or "forwarded"))
-                    {
-                        <article class="crm-card crm-card--meeting" @key="lead.Id">
-                            <div class="crm-card__meta"><span class="crm-badge crm-badge--pending">@MeetingRequestLabel(lead.MeetingRequestStatus)</span></div>
-                            <h3>@lead.Lead.Name</h3>
-                            @if (lead.MeetingRequestedAt is DateTimeOffset requestedAt)
-                            {
-                                <time class="crm-card__kind" datetime="@requestedAt.ToString("O")">Pedido em @requestedAt.ToLocalTime().ToString("dd/MM/yyyy")</time>
-                            }
-                        </article>
-                    }
-                    @if (!FilteredLeads.Any(lead => lead.MeetingRequestStatus is "requested" or "forwarded")) { <p class="crm-column__unavailable">Nenhum pedido em aberto.</p> }
-                </section>
-                <section class="crm-column crm-column--scheduled" aria-labelledby="crm-stage-scheduled">
-                    <header><h2 id="crm-stage-scheduled">Reunião agendada</h2><span>@FilteredLeads.Count(lead => lead.MeetingRequestStatus == "scheduled")</span></header>
-                    @foreach (var lead in FilteredLeads.Where(lead => lead.MeetingRequestStatus == "scheduled"))
-                    {
-                        <article class="crm-card" @key="lead.Id">
-                            <div class="crm-card__meta"><span class="crm-badge">Confirmada</span></div>
-                            <h3>@lead.Lead.Name</h3>
-                            @if (lead.MeetingScheduledAt is DateTimeOffset scheduledAt)
-                            {
-                                <time class="crm-card__kind" datetime="@scheduledAt.ToString("O")">@scheduledAt.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm")</time>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(lead.MeetingUrl))
-                            {
-                                <div class="crm-card__actions">
-                                    <a class="crm-action crm-action--primary" href="@lead.MeetingUrl" target="_blank" rel="noopener noreferrer">Abrir reunião</a>
-                                </div>
-                            }
-                        </article>
-                    }
-                    @if (!FilteredLeads.Any(lead => lead.MeetingRequestStatus == "scheduled")) { <p class="crm-column__unavailable">Nenhuma reunião agendada.</p> }
-                </section>
+                                    }
+                                </details>
+                            </article>
+                        }
+                        @if (leads.Length == 0)
+                        {
+                            <p class="crm-column__unavailable">Nenhum lead nesta etapa.</p>
+                        }
+                    </section>
+                }
             </div>
             @if (TotalPages > 1)
             {
@@ -269,7 +153,7 @@
 
     <div class="partner-lead__scope" role="note">
         <span class="partner-lead__scope-mark" aria-hidden="true">✓</span>
-        <p>@(_model.IsEditing ? "Os dados de identificação fiscal ficam preservados. Após solicitar uma reunião, este lead não poderá mais ser editado ou removido." : "Este registro será feito no vínculo parceiro desta sessão. O contato informado não recebe uma conta ou acesso à Justina.")</p>
+        <p>@(_model.IsEditing ? "Os dados de identificação fiscal ficam preservados." : "Este registro será feito no vínculo parceiro desta sessão. O contato informado não recebe uma conta ou acesso à Justina.")</p>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(_message))
@@ -290,34 +174,8 @@
                 <div><dt>Etapa</dt><dd>@StateLabel(_createdLead.Stage)</dd></div>
                 <div><dt>Status</dt><dd>@StateLabel(_createdLead.Status)</dd></div>
                 <div><dt>Autoria</dt><dd>Sessão parceira ativa</dd></div>
-                @if (_selectedPdf is not null)
-                {
-                    <div><dt>@(_isBankContract ? "Contrato bancário" : "PDF inicial")</dt><dd>@(_pdfUploaded ? "Enviado" : "Aguardando envio")</dd></div>
-                }
+                <div><dt>Contrato bancário</dt><dd>Recebido para extração</dd></div>
             </dl>
-            @if (!_pdfUploaded && (_selectedPdf is not null || _canReplacePdf))
-            {
-                <div class="partner-lead__upload-actions">
-                    @if (_selectedPdf is not null)
-                    {
-                        <button type="button" class="partner-lead__retry" @onclick="RetryPdfUploadAsync" disabled="@_busy">
-                            @(_busy ? "Enviando PDF…" : "Tentar enviar o PDF novamente")
-                        </button>
-                    }
-                    @if (_canReplacePdf)
-                    {
-                        <div class="partner-lead__replacement">
-                            <label for="lead-replacement-pdf">Escolher outro PDF</label>
-                            <InputFile id="lead-replacement-pdf" class="partner-lead__file" accept="application/pdf,.pdf" OnChange="HandlePdfSelected" disabled="@_busy" />
-                            <p class="partner-lead__help">O arquivo anterior foi recusado. Selecione um PDF válido para iniciar um novo envio.</p>
-                            @if (FieldError("file") is { } fileError)
-                            {
-                                <p class="partner-lead__field-error" role="alert">@fileError</p>
-                            }
-                        </div>
-                    }
-                </div>
-            }
             <button type="button" class="partner-lead__retry" @onclick="ReturnToListAsync" disabled="@_busy">Voltar para CRM</button>
         </section>
     }
@@ -424,24 +282,56 @@
                 @if (FieldError("reason") is { } reasonError) { <p id="lead-reason-error" class="partner-lead__field-error">@reasonError</p> }
             </div>
 
-            <div class="partner-lead__field">
-                <label for="lead-pdf">PDF inicial <span class="partner-lead__optional">opcional</span></label>
-                <label>
-                    <input type="checkbox" @bind="_isBankContract" disabled="@_busy" />
-                    Este PDF é o contrato bancário
-                </label>
-                <InputFile id="lead-pdf" class="partner-lead__file" accept="application/pdf,.pdf" OnChange="HandlePdfSelected" disabled="@_busy" aria-describedby="lead-pdf-help" />
-                <p id="lead-pdf-help" class="partner-lead__help">
-                    PDF de até @(SelectedPdfMaximum / 1024 / 1024) MB.
-                    @(_isBankContract ? "A Justina extrai os dados para conferência pela equipe." : "O arquivo é enviado ao armazenamento privado.")
-                </p>
-                @if (_selectedPdf is not null)
-                {
-                    <p class="partner-lead__file-name" role="status">Arquivo selecionado: @_selectedPdf.Name</p>
-                }
-                @if (FieldError("file") is { } fileError) { <p class="partner-lead__field-error" role="alert">@fileError</p> }
-            </div>
             </section>
+
+            @if (!_model.IsEditing)
+            {
+                <section class="partner-lead__form-section" aria-labelledby="lead-documents-heading">
+                    <div class="partner-lead__section-heading">
+                        <h2 id="lead-documents-heading">Documentos para análise</h2>
+                        <p>Envie até dez PDFs, com até 47 MB no total.</p>
+                    </div>
+                    <div class="partner-lead__field">
+                        <label for="lead-contract">Contrato bancário <span aria-hidden="true">*</span></label>
+                        <InputFile id="lead-contract" class="partner-lead__file" accept="application/pdf,.pdf"
+                                   OnChange="SelectContract" disabled="@_busy"
+                                   aria-required="true" aria-describedby="lead-contract-help lead-contract-error" />
+                        <p id="lead-contract-help" class="partner-lead__help">Obrigatório. PDF de até 25 MB usado na extração.</p>
+                        @if (FieldError("contract") is { } contractError)
+                        {
+                            <p id="lead-contract-error" class="partner-lead__field-error" role="alert">@contractError</p>
+                        }
+                    </div>
+                    <div class="partner-lead__field">
+                        <label for="lead-statements">Extratos bancários <span class="partner-lead__optional">opcional</span></label>
+                        <InputFile @key="_statementsInputVersion" id="lead-statements" class="partner-lead__file" accept="application/pdf,.pdf" multiple
+                                   OnChange="SelectStatements" disabled="@_busy" aria-describedby="lead-statements-help" />
+                        <p id="lead-statements-help" class="partner-lead__help">PDFs de até 10 MB por arquivo.</p>
+                        @if (_statements.Count > 0 || _tooManyStatements)
+                        {
+                            <button type="button" class="crm-action" disabled="@_busy" @onclick="ClearStatements">Remover extratos</button>
+                        }
+                        @if (FieldError("statement") is { } statementError)
+                        {
+                            <p class="partner-lead__field-error" role="alert">@statementError</p>
+                        }
+                    </div>
+                    <div class="partner-lead__field">
+                        <label for="lead-other-documents">Outros documentos <span class="partner-lead__optional">opcional</span></label>
+                        <InputFile @key="_otherInputVersion" id="lead-other-documents" class="partner-lead__file" accept="application/pdf,.pdf" multiple
+                                   OnChange="SelectOtherDocuments" disabled="@_busy" aria-describedby="lead-other-documents-help" />
+                        <p id="lead-other-documents-help" class="partner-lead__help">PDFs de até 10 MB por arquivo.</p>
+                        @if (_otherDocuments.Count > 0 || _tooManyOtherDocuments)
+                        {
+                            <button type="button" class="crm-action" disabled="@_busy" @onclick="ClearOtherDocuments">Remover documentos</button>
+                        }
+                        @if (FieldError("other") is { } otherError)
+                        {
+                            <p class="partner-lead__field-error" role="alert">@otherError</p>
+                        }
+                    </div>
+                </section>
+            }
 
             <div class="partner-lead__actions">
                 <button type="submit" class="partner-lead__submit" disabled="@_busy">

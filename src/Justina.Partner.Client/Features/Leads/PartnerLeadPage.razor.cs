@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.SignalR.Client;
+using Justina.Ui.Shared.Leads;
 
 namespace Justina.Partner.Client.Features.Leads;
 
@@ -12,7 +12,15 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 {
     internal const long MaximumPdfBytes = 10 * 1024 * 1024;
     internal const long MaximumBankContractBytes = 25 * 1024 * 1024;
-    private long SelectedPdfMaximum => _isBankContract ? MaximumBankContractBytes : MaximumPdfBytes;
+    private const long MaximumTotalBytes = 47 * 1024 * 1024;
+    private IReadOnlyList<IBrowserFile> _statements = [];
+    private IReadOnlyList<IBrowserFile> _otherDocuments = [];
+    private readonly Dictionary<Guid, IReadOnlyList<PartnerDocument>> _documents = [];
+    private int _statementsInputVersion;
+    private int _otherInputVersion;
+    private bool _tooManyStatements;
+    private bool _tooManyOtherDocuments;
+    private string _registrationKey = Guid.NewGuid().ToString("N");
 
     [Inject] private HttpClient Http { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
@@ -25,12 +33,8 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private PartnerLeadCreated? _createdLead;
     private bool _busy;
     private bool _leadCreated;
-    private bool _pdfUploaded;
-    private bool _isBankContract;
     private bool _messageIsError;
     private string? _message;
-    private string? _uploadIdempotencyKey;
-    private bool _canReplacePdf;
     private IReadOnlyDictionary<string, string[]> _serverErrors = new Dictionary<string, string[]>();
 
     protected override void OnInitialized()
@@ -44,7 +48,6 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private bool _showForm;
     private Guid? _editingAttendanceId;
     private Guid? _leadIdPendingDeletion;
-    private Guid? _draggingLeadId;
     private long _editingVersion;
     private bool _loadingList = true;
     private bool _hasLoadedList;
@@ -54,25 +57,32 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private int _totalCount;
     private long _listLoadGeneration;
     private const int PageSize = 10;
-    private const int MaximumMeetingSuggestions = 12;
-    private const int InitialMeetingSuggestions = 3;
     private IReadOnlyList<PartnerAttendanceDetail> _leads = [];
     private int TotalPages => Math.Max(1, (int)Math.Ceiling((double)_totalCount / PageSize));
     private HubConnection? _crmHubConnection;
     private Task? _crmHubConnectTask;
+    private Task? _diagnosisRefreshTask;
     private Task? _crmHubReconnectTask;
     private readonly CancellationTokenSource _crmHubLifetime = new();
     private IEnumerable<PartnerAttendanceDetail> FilteredLeads => _leads.Where(lead =>
         string.IsNullOrWhiteSpace(_search) || lead.Lead.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
         || lead.Lead.Contact.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
         || lead.Lead.Email.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase));
-    private static bool CanRequestMeeting(PartnerAttendanceDetail lead) =>
-        !lead.IsDeleted && lead.MeetingRequestStatus is "none" or "needs_options";
-
     protected override async Task OnInitializedAsync()
     {
         await LoadListAsync();
         _crmHubConnectTask = ConnectRealtimeAsync(_crmHubLifetime.Token);
+        _diagnosisRefreshTask = RefreshProcessingLeadsAsync(_crmHubLifetime.Token);
+    }
+
+    private async Task RefreshProcessingLeadsAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        while (await timer.WaitForNextTickAsync(cancellationToken))
+        {
+            if (!_showForm && !_loadingList && _leads.Any(lead => DiagnosisBoard.LaneFor(lead.DiagnosisStatus) == "pending"))
+                await HandleRealtimeChangeAsync();
+        }
     }
 
     private async Task LoadListAsync(bool showLoading = true)
@@ -214,6 +224,11 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
             try { await _crmHubReconnectTask; }
             catch (OperationCanceledException) { }
         }
+        if (_diagnosisRefreshTask is not null)
+        {
+            try { await _diagnosisRefreshTask; }
+            catch (OperationCanceledException) { }
+        }
         if (_crmHubConnection is not null)
             await _crmHubConnection.DisposeAsync();
         _crmHubLifetime.Dispose();
@@ -229,8 +244,11 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _editContext = new EditContext(_model);
         _selectedPdf = null;
         _createdLead = null;
-        _leadCreated = _pdfUploaded = _canReplacePdf = _messageIsError = _isBankContract = false;
-        _message = _uploadIdempotencyKey = null;
+        _leadCreated = _messageIsError = false;
+        _statements = _otherDocuments = [];
+        _tooManyStatements = _tooManyOtherDocuments = false;
+        _message = null;
+        _registrationKey = Guid.NewGuid().ToString("N");
         _serverErrors = new Dictionary<string, string[]>();
         _showForm = true;
     }
@@ -253,220 +271,59 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _editContext = new EditContext(_model);
         _selectedPdf = null;
         _createdLead = null;
-        _leadCreated = _pdfUploaded = _canReplacePdf = _messageIsError = _isBankContract = false;
+        _leadCreated = _messageIsError = false;
+        _statements = _otherDocuments = [];
+        _tooManyStatements = _tooManyOtherDocuments = false;
         _message = null;
         _serverErrors = new Dictionary<string, string[]>();
         _showForm = true;
     }
 
-    private Guid? _meetingRequestAttendanceId;
-    private long _meetingRequestExpectedVersion;
-    private readonly List<MeetingSuggestionDraft> _meetingSuggestionValues = [];
-    private string? _meetingRequestError;
-    private static readonly CultureInfo MeetingCulture = CultureInfo.GetCultureInfo("pt-BR");
-    private static readonly string[] MeetingWeekDays = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
-
-    private string LocalTimeZoneLabel => TimeZoneInfo.Local.Id;
-
-    private void OpenMeetingRequestForm(PartnerAttendanceDetail attendance)
+    private async Task ShowDocumentsAsync(Guid attendanceId)
     {
-        _meetingRequestAttendanceId = attendance.Id;
-        _meetingRequestExpectedVersion = attendance.Version;
-        _meetingSuggestionValues.Clear();
-        _meetingSuggestionValues.AddRange(Enumerable.Range(0, InitialMeetingSuggestions).Select(_ => new MeetingSuggestionDraft()));
-        _meetingRequestError = null;
-        _message = null;
-    }
-
-    private void CloseMeetingRequestForm()
-    {
-        _meetingRequestAttendanceId = null;
-        _meetingRequestError = null;
-    }
-
-    private void AddMeetingSuggestion()
-    {
-        if (_meetingSuggestionValues.Count < MaximumMeetingSuggestions)
-            _meetingSuggestionValues.Add(new MeetingSuggestionDraft());
-    }
-
-    private void RemoveMeetingSuggestion(int index)
-    {
-        if (_meetingSuggestionValues.Count > 1 && index >= 0 && index < _meetingSuggestionValues.Count)
-            _meetingSuggestionValues.RemoveAt(index);
-    }
-
-    private void OpenMeetingPicker(MeetingSuggestionDraft draft)
-    {
-        var selectedDate = TryParseMeetingSuggestionDate(draft.Date, out var parsedDate) ? parsedDate : DateTime.Today;
-        draft.CalendarMonth = new DateTime(selectedDate.Year, selectedDate.Month, 1);
-    }
-
-    private string MeetingCalendarMonthLabel(MeetingSuggestionDraft draft)
-    {
-        var month = draft.CalendarMonth.ToString("MMMM", MeetingCulture);
-        return $"{char.ToUpper(month[0], MeetingCulture)}{month[1..]} de {draft.CalendarMonth.ToString("yyyy", MeetingCulture)}";
-    }
-
-    private bool IsFirstMeetingCalendarMonth(MeetingSuggestionDraft draft) =>
-        draft.CalendarMonth <= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-
-    private IReadOnlyList<DateTime> GetMeetingCalendarDays(MeetingSuggestionDraft draft)
-    {
-        var firstDay = draft.CalendarMonth.AddDays(-(((int)draft.CalendarMonth.DayOfWeek + 6) % 7));
-        return Enumerable.Range(0, 42).Select(offset => firstDay.AddDays(offset)).ToArray();
-    }
-
-    private void ChangeMeetingCalendarMonth(MeetingSuggestionDraft draft, int offset)
-    {
-        var nextMonth = draft.CalendarMonth.AddMonths(offset);
-        var firstAllowedMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-        if (nextMonth >= firstAllowedMonth)
-            draft.CalendarMonth = nextMonth;
-    }
-
-    private void SelectMeetingSuggestionDate(MeetingSuggestionDraft draft, DateTime date)
-    {
-        if (date.Date < DateTime.Today)
-            return;
-
-        draft.Date = date.ToString("dd/MM/yyyy", MeetingCulture);
-        draft.CalendarMonth = new DateTime(date.Year, date.Month, 1);
-    }
-
-    private bool IsMeetingSuggestionDateSelected(MeetingSuggestionDraft draft, DateTime date) =>
-        TryParseMeetingSuggestionDate(draft.Date, out var selectedDate)
-        && selectedDate.Date == date.Date;
-
-    private bool IsMeetingCalendarOutsideMonth(MeetingSuggestionDraft draft, DateTime date) =>
-        date.Month != draft.CalendarMonth.Month || date.Year != draft.CalendarMonth.Year;
-
-    private string MeetingSuggestionSummary(MeetingSuggestionDraft draft)
-    {
-        var hasDate = TryParseMeetingSuggestionDate(draft.Date, out var date);
-        var hasTime = TryParseMeetingSuggestionTime(draft, out var selectedTime);
-        var time = hasTime ? selectedTime.ToString("HH:mm", CultureInfo.InvariantCulture) : string.Empty;
-        if (hasDate && hasTime)
-            return $"{date.ToString("dd/MM/yyyy", MeetingCulture)} · {time}";
-        if (hasDate)
-            return $"{date.ToString("dd/MM/yyyy", MeetingCulture)} · {(string.IsNullOrEmpty(draft.Hour) ? "Escolha o horário" : "Escolha os minutos")}";
-        if (hasTime)
-            return $"Escolha uma data · {time}";
-        if (!string.IsNullOrEmpty(draft.Hour) || !string.IsNullOrEmpty(draft.Minute))
-            return $"Escolha a { (string.IsNullOrEmpty(draft.Hour) ? "hora" : "data e os minutos")}";
-        return "Escolher data e horário";
-    }
-
-    private static bool TryParseMeetingSuggestionDate(string value, out DateTime date) =>
-        DateTime.TryParseExact(value.Trim(), "dd/MM/yyyy", MeetingCulture, DateTimeStyles.None, out date);
-
-    private static bool TryParseMeetingSuggestionTime(MeetingSuggestionDraft draft, out TimeOnly time)
-    {
-        if (int.TryParse(draft.Hour, NumberStyles.None, CultureInfo.InvariantCulture, out var hour)
-            && int.TryParse(draft.Minute, NumberStyles.None, CultureInfo.InvariantCulture, out var minute)
-            && hour is >= 0 and <= 23
-            && minute is >= 0 and <= 59)
-        {
-            time = new TimeOnly(hour, minute);
-            return true;
-        }
-
-        time = default;
-        return false;
-    }
-
-    private sealed class MeetingSuggestionDraft
-    {
-        public Guid Id { get; } = Guid.NewGuid();
-        public string Date { get; set; } = string.Empty;
-        public string Hour { get; set; } = string.Empty;
-        public string Minute { get; set; } = string.Empty;
-        public DateTime CalendarMonth { get; set; } = new(DateTime.Today.Year, DateTime.Today.Month, 1);
-    }
-
-    private async Task SubmitMeetingRequestAsync(PartnerAttendanceDetail attendance)
-    {
-        var enteredValues = _meetingSuggestionValues.Select((draft, index) => (Draft: draft, Index: index))
-            .Where(item => !string.IsNullOrWhiteSpace(item.Draft.Date)
-                || !string.IsNullOrEmpty(item.Draft.Hour)
-                || !string.IsNullOrEmpty(item.Draft.Minute)).ToArray();
-        if (_meetingRequestAttendanceId != attendance.Id || enteredValues.Length is < 1 or > MaximumMeetingSuggestions)
-        {
-            _meetingRequestError = "Informe pelo menos um horário futuro (até 12 opções).";
-            return;
-        }
-
-        var timeZone = TimeZoneInfo.Local;
-        var suggestions = new List<PartnerMeetingSuggestion>(enteredValues.Length);
-        var instants = new HashSet<DateTimeOffset>();
-        foreach (var (draft, index) in enteredValues)
-        {
-            if (string.IsNullOrWhiteSpace(draft.Date) || !TryParseMeetingSuggestionTime(draft, out var selectedTime))
-            {
-                _meetingRequestError = $"Informe a data e o horário completos da opção {index + 1}.";
-                return;
-            }
-
-            if (!TryParseMeetingSuggestionDate(draft.Date, out var selectedDate))
-            {
-                _meetingRequestError = $"Revise a opção {index + 1}. Use o formato dd/mm/aaaa e horário HH:mm.";
-                return;
-            }
-
-            var localDateTime = selectedDate.Date.Add(selectedTime.ToTimeSpan());
-            var localTime = DateTime.SpecifyKind(localDateTime, DateTimeKind.Unspecified);
-            if (timeZone.IsInvalidTime(localTime))
-            {
-                _meetingRequestError = $"A opção {index + 1} não existe devido à mudança de fuso horário.";
-                return;
-            }
-
-            var proposedAt = new DateTimeOffset(DateTime.SpecifyKind(localDateTime, DateTimeKind.Local));
-            if (proposedAt <= DateTimeOffset.UtcNow)
-            {
-                _meetingRequestError = $"A opção {index + 1} precisa estar no futuro.";
-                return;
-            }
-            if (!instants.Add(proposedAt.ToUniversalTime()))
-            {
-                _meetingRequestError = "As opções precisam ter datas e horários diferentes.";
-                return;
-            }
-            suggestions.Add(new PartnerMeetingSuggestion(proposedAt));
-        }
-
-        _busy = true;
-        _meetingRequestError = null;
         try
         {
-            var request = new PartnerMeetingRequest(suggestions, timeZone.Id, _meetingRequestExpectedVersion);
-            var result = await Api.RequestMeetingAsync(attendance.Id, request, CancellationToken.None);
-            if (!result.IsSuccess)
+            var documents = await Api.ListDocumentsAsync(attendanceId, _crmHubLifetime.Token);
+            if (documents is not null)
             {
-                _meetingRequestError = result.StatusCode == HttpStatusCode.Conflict
-                    ? "Este lead mudou desde que você abriu o formulário. Atualize o CRM e tente novamente."
-                    : "Não foi possível solicitar a reunião. Revise os horários e tente novamente.";
+                _documents[attendanceId] = documents;
                 return;
             }
-            _message = $"Solicitação de reunião enviada para {attendance.Lead.Name}. A equipe comercial entrará em contato para agendar.";
-            _messageIsError = false;
-            CloseMeetingRequestForm();
-            await LoadListAsync();
         }
-        catch (HttpRequestException) { _meetingRequestError = "Não foi possível conectar à Justina. Tente novamente."; }
-        finally { _busy = false; }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+        }
+        _message = "Não foi possível consultar os documentos deste lead.";
+        _messageIsError = true;
     }
 
-    private void BeginLeadDrag(Guid attendanceId) => _draggingLeadId = attendanceId;
-    private void EndLeadDrag() => _draggingLeadId = null;
-
-    private async Task DropLeadIntoMeetingRequestAsync()
+    private async Task SendContractAsync(Guid attendanceId, InputFileChangeEventArgs args)
     {
-        var attendance = _leads.FirstOrDefault(item => item.Id == _draggingLeadId && CanRequestMeeting(item));
-        _draggingLeadId = null;
-        if (attendance is not null)
+        _busy = true;
+        _message = null;
+        try
         {
-            OpenMeetingRequestForm(attendance);
+            var result = await Api.UploadInitialPdfAsync(attendanceId, args.File, Guid.NewGuid().ToString("N"),
+                isBankContract: true, _crmHubLifetime.Token);
+            if (!result.IsSuccess)
+            {
+                ShowApiError(result.StatusCode, result.Errors, "Selecione um contrato válido em PDF de até 25 MB.");
+                return;
+            }
+            _message = "Contrato bancário enviado para extração.";
+            _messageIsError = false;
+            await LoadListAsync(showLoading: false);
+            if (_documents.ContainsKey(attendanceId))
+                await ShowDocumentsAsync(attendanceId);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or IOException)
+        {
+            _message = "Não foi possível enviar o contrato. Confira o arquivo e tente novamente.";
+            _messageIsError = true;
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -516,11 +373,8 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
             return;
         }
 
-        if (_isBankContract && _selectedPdf is null || _selectedPdf is not null && _selectedPdf.Size > SelectedPdfMaximum)
-        {
-            ShowPdfSizeError();
+        if (!_model.IsEditing && !ValidateDocuments())
             return;
-        }
 
         _busy = true;
         try
@@ -542,7 +396,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 
             var result = await Api.CreateAsync(
                 new PartnerLeadRequest(_model.Name.Trim(), _model.Contact.Trim(), _model.Email.Trim(), _model.Reason.Trim(), _model.Source, _model.PartyKind, _model.TaxIdentifier.Trim(), _model.PartyKind == "company" && !string.IsNullOrWhiteSpace(_model.LegalName) ? _model.LegalName.Trim() : null, _model.Temperature),
-                CancellationToken.None);
+                _selectedPdf!, _statements, _otherDocuments, _registrationKey, _crmHubLifetime.Token);
             if (!result.IsSuccess || result.Value is null)
             {
                 ShowApiError(result.StatusCode, result.Errors, "Não foi possível cadastrar o lead. Confira os dados e tente novamente.");
@@ -551,22 +405,18 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 
             _createdLead = result.Value;
             _leadCreated = true;
-            _message = $"Lead cadastrado e encaminhado à fila comercial.";
+            _message = "Contrato bancário enviado para extração.";
             _messageIsError = false;
 
-            if (_selectedPdf is not null)
-            {
-                await UploadSelectedPdfAsync();
-            }
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
-            _message = "Não foi possível conectar à Justina. Verifique sua conexão e tente novamente.";
+            _message = "Não foi possível enviar o cadastro. Verifique sua conexão e tente novamente.";
             _messageIsError = true;
         }
         catch (TaskCanceledException)
         {
-            _message = "A solicitação demorou mais que o esperado. Confira a fila antes de tentar novamente.";
+            _message = "A solicitação demorou mais que o esperado. Tente enviar novamente com os mesmos dados e arquivos.";
             _messageIsError = true;
         }
         finally
@@ -575,102 +425,64 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         }
     }
 
-    private void HandlePdfSelected(InputFileChangeEventArgs args)
+    private void SelectContract(InputFileChangeEventArgs args) => _selectedPdf = args.File;
+
+    private void SelectStatements(InputFileChangeEventArgs args)
     {
-        _serverErrors = new Dictionary<string, string[]>();
-        _message = null;
-        _selectedPdf = args.File;
-        _uploadIdempotencyKey = null;
-        if (_selectedPdf.Size <= 0 || _selectedPdf.Size > SelectedPdfMaximum)
-        {
-            _selectedPdf = null;
-            _canReplacePdf = _leadCreated;
-            ShowPdfSizeError();
-        }
-        else if (!string.Equals(_selectedPdf.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase)
-                 && !Path.GetExtension(_selectedPdf.Name).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-        {
-            _selectedPdf = null;
-            _canReplacePdf = _leadCreated;
-            _serverErrors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["file"] = ["Selecione um arquivo PDF."]
-            };
-        }
-        else
-        {
-            _canReplacePdf = false;
-        }
+        _tooManyStatements = args.FileCount > 9;
+        _statements = _tooManyStatements ? [] : args.GetMultipleFiles(9);
+        if (_tooManyStatements) ValidateDocuments();
     }
 
-    private void ShowPdfSizeError()
+    private void SelectOtherDocuments(InputFileChangeEventArgs args)
     {
-        _serverErrors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["file"] = [$"Selecione um PDF de até {SelectedPdfMaximum / 1024 / 1024} MB."]
-        };
+        _tooManyOtherDocuments = args.FileCount > 9;
+        _otherDocuments = _tooManyOtherDocuments ? [] : args.GetMultipleFiles(9);
+        if (_tooManyOtherDocuments) ValidateDocuments();
     }
 
-    private async Task RetryPdfUploadAsync()
+    private void ClearStatements()
     {
-        if (_selectedPdf is null || _createdLead is null || _busy || _pdfUploaded)
-        {
-            return;
-        }
-
-        _busy = true;
-        try
-        {
-            await UploadSelectedPdfAsync();
-        }
-        catch (HttpRequestException)
-        {
-            _message = "Não foi possível conectar para enviar o PDF. O atendimento continua registrado; tente novamente.";
-            _messageIsError = true;
-        }
-        catch (TaskCanceledException)
-        {
-            _message = "O envio demorou mais que o esperado. O atendimento continua registrado; confira antes de tentar novamente.";
-            _messageIsError = true;
-        }
-        finally
-        {
-            _busy = false;
-        }
+        _statements = [];
+        _tooManyStatements = false;
+        _statementsInputVersion++;
     }
 
-    private async Task UploadSelectedPdfAsync()
+    private void ClearOtherDocuments()
     {
-        if (_selectedPdf is null || _createdLead is null)
-        {
-            return;
-        }
-
-        _uploadIdempotencyKey ??= Guid.NewGuid().ToString("N");
-        var result = await Api.UploadInitialPdfAsync(
-            _createdLead.AttendanceId,
-            _selectedPdf,
-            _uploadIdempotencyKey,
-            _isBankContract,
-            CancellationToken.None);
-        if (result.IsSuccess)
-        {
-            _pdfUploaded = true;
-            _canReplacePdf = false;
-            _uploadIdempotencyKey = null;
-            _message = _isBankContract
-                ? "Contrato bancário enviado para extração."
-                : "Lead cadastrado e PDF inicial enviado com segurança.";
-            _messageIsError = false;
-            return;
-        }
-
-        _canReplacePdf = result.StatusCode == HttpStatusCode.BadRequest;
-        ShowApiError(result.StatusCode, result.Errors,
-            "O atendimento foi registrado, mas o PDF não foi enviado. Tente reenviar o arquivo.");
-        _message = "O atendimento continua registrado. " + _message;
-        _messageIsError = true;
+        _otherDocuments = [];
+        _tooManyOtherDocuments = false;
+        _otherInputVersion++;
     }
+
+    private bool ValidateDocuments()
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (_selectedPdf is null)
+            errors["contract"] = ["Anexe o contrato bancário em PDF para cadastrar o lead."];
+        else if (!IsPdf(_selectedPdf, MaximumBankContractBytes))
+            errors["contract"] = ["Selecione um contrato em PDF de até 25 MB."];
+
+        if (_tooManyStatements)
+            errors["statement"] = ["Selecione até nove anexos complementares."];
+        else if (_statements.Any(file => !IsPdf(file, MaximumPdfBytes)))
+            errors["statement"] = ["Selecione extratos em PDF de até 10 MB cada."];
+        if (_tooManyOtherDocuments)
+            errors["other"] = ["Selecione até nove anexos complementares."];
+        else if (_otherDocuments.Any(file => !IsPdf(file, MaximumPdfBytes)))
+            errors["other"] = ["Selecione documentos em PDF de até 10 MB cada."];
+        if (_statements.Count + _otherDocuments.Count > 9 ||
+            (_selectedPdf?.Size ?? 0) + _statements.Sum(file => file.Size) + _otherDocuments.Sum(file => file.Size) > MaximumTotalBytes)
+            errors["other"] = ["Envie até dez arquivos, com até 47 MB no total."];
+
+        _serverErrors = errors;
+        return errors.Count == 0;
+    }
+
+    private static bool IsPdf(IBrowserFile file, long maximum) =>
+        file.Size > 0 && file.Size <= maximum &&
+        (string.Equals(file.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase)
+          || Path.GetExtension(file.Name).Equals(".pdf", StringComparison.OrdinalIgnoreCase));
 
     private void ShowApiError(HttpStatusCode statusCode, IReadOnlyDictionary<string, string[]> errors, string fallback)
     {
@@ -717,15 +529,6 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         "individual" => "Pessoa física",
         "company" => "Pessoa jurídica",
         _ => "Não informado"
-    };
-
-    private static string MeetingRequestLabel(string value) => value switch
-    {
-        "needs_options" => "A equipe precisa de novas opções de horário",
-        "requested" => "A equipe recebeu seu pedido",
-        "forwarded" => "Em contato para definir o horário",
-        "scheduled" => "Reunião agendada",
-        _ => "Ainda sem pedido de reunião"
     };
 
     private string? FieldError(string field) =>

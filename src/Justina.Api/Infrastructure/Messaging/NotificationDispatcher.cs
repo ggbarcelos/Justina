@@ -85,7 +85,8 @@ public sealed class NotificationDeliveryWorker(IServiceScopeFactory scopes, ILog
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<NotificationDeliveryProcessor>().ProcessPendingAsync(stoppingToken).ConfigureAwait(false);
+                await scope.ServiceProvider.GetRequiredService<NotificationDeliveryProcessor>()
+                    .ProcessPendingAsync(stoppingToken, skipRetiredCrmEvents: true).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception exception)
@@ -123,12 +124,21 @@ public sealed class NotificationDeliveryProcessor(
     private readonly IDataProtector protector = protection.CreateProtector("Justina.PushSubscription.v1");
     private const int BatchSize = 25;
 
-    public async Task ProcessPendingAsync(CancellationToken cancellationToken)
+    public async Task ProcessPendingAsync(CancellationToken cancellationToken, bool skipRetiredCrmEvents = false)
     {
+        var queue = db.Notifications.AsQueryable();
+        if (skipRetiredCrmEvents)
+        {
+            string[] retiredActions = ["meeting.requested", "meeting.options.resubmitted", "meeting.forwarded",
+                "meeting.participant.assigned", "meeting.options.requested", "meeting.scheduled"];
+            queue = queue.Where(notification => !db.AttendanceEvents.Any(item =>
+                item.Id == notification.EventId && item.ResourceType == "attendance" && retiredActions.Contains(item.Action)));
+        }
+
         var now = clock.GetUtcNow();
         db.ChangeTracker.Clear();
         var leaseCutoff = now - NotificationRules.AttemptLease;
-        var interrupted = await db.Notifications.Where(x => x.Status == NotificationStates.Processing && x.UpdatedAt <= leaseCutoff)
+        var interrupted = await queue.Where(x => x.Status == NotificationStates.Processing && x.UpdatedAt <= leaseCutoff)
             .OrderBy(x => x.UpdatedAt).Take(BatchSize).ToArrayAsync(cancellationToken);
         foreach (var item in interrupted)
         {
@@ -144,11 +154,11 @@ public sealed class NotificationDeliveryProcessor(
         }
         try { await db.SaveChangesAsync(cancellationToken); }
         catch (DbUpdateConcurrencyException) { db.ChangeTracker.Clear(); }
-        var expired = await db.Notifications.Where(x => (x.Status == NotificationStates.Pending || x.Status == NotificationStates.Unknown)
+        var expired = await queue.Where(x => (x.Status == NotificationStates.Pending || x.Status == NotificationStates.Unknown)
             && x.ExpiresAt <= now).Take(BatchSize).ToArrayAsync(cancellationToken);
         foreach (var item in expired) item.MarkExpired(now);
         await db.SaveChangesAsync(cancellationToken);
-        var due = await db.Notifications.AsNoTracking().Where(x => (x.Status == NotificationStates.Pending || x.Status == NotificationStates.Unknown)
+        var due = await queue.AsNoTracking().Where(x => (x.Status == NotificationStates.Pending || x.Status == NotificationStates.Unknown)
                 && x.ExpiresAt > now && x.NextAttemptAt <= now)
             .OrderBy(x => x.NextAttemptAt).Select(x => x.Id).Take(BatchSize).ToArrayAsync(cancellationToken);
         foreach (var id in due)

@@ -834,6 +834,14 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(128)")
                     .HasColumnName("bucket_name");
 
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasDefaultValue("other")
+                    .HasColumnName("category");
+
                 b.Property<string>("ContentType")
                     .IsRequired()
                     .HasMaxLength(128)

@@ -28,7 +28,8 @@ public sealed class DocumentEntity
         long sizeBytes,
         string sha256Checksum,
         string idempotencyKeyHash,
-        string requestFingerprint)
+        string requestFingerprint,
+        string category = "other")
     {
         Id = PersistenceValue.RequiredId(id, nameof(id));
         AttendanceId = PersistenceValue.RequiredId(attendanceId, nameof(attendanceId));
@@ -54,6 +55,7 @@ public sealed class DocumentEntity
         Sha256Checksum = ValidateSha256(sha256Checksum, nameof(sha256Checksum));
         IdempotencyKeyHash = ValidateSha256(idempotencyKeyHash, nameof(idempotencyKeyHash));
         RequestFingerprint = ValidateSha256(requestFingerprint, nameof(requestFingerprint));
+        Category = category;
         State = ReceivedState;
         UploadedAt = uploadedAt.ToUniversalTime();
         Revision = 1;
@@ -71,6 +73,7 @@ public sealed class DocumentEntity
     public string Sha256Checksum { get; private set; } = string.Empty;
     public string IdempotencyKeyHash { get; private set; } = string.Empty;
     public string RequestFingerprint { get; private set; } = string.Empty;
+    public string Category { get; private set; } = "other";
     public string State { get; private set; } = ReceivedState;
     public long Revision { get; private set; }
 
@@ -154,6 +157,7 @@ internal sealed class DocumentEntityConfiguration : IEntityTypeConfiguration<Doc
         builder.Property(item => item.Sha256Checksum).HasColumnName("sha256_checksum").HasMaxLength(64).IsRequired();
         builder.Property(item => item.IdempotencyKeyHash).HasColumnName("idempotency_key_hash").HasMaxLength(64).IsRequired();
         builder.Property(item => item.RequestFingerprint).HasColumnName("request_fingerprint").HasMaxLength(64).IsRequired();
+        builder.Property(item => item.Category).HasColumnName("category").HasMaxLength(24).HasDefaultValue("other").IsRequired();
         builder.Property(item => item.State).HasColumnName("state").HasMaxLength(24).IsRequired();
         builder.Property(item => item.Revision).HasColumnName("revision").IsConcurrencyToken().ValueGeneratedNever();
         builder.HasIndex(item => new { item.UploadedByUserId, item.IdempotencyKeyHash })
