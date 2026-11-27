@@ -20,17 +20,8 @@ public partial class AttendanceDetail : ComponentBase
     private bool _isLoading = true;
     private bool _documentsLoading;
     private bool _isSavingFollowUp;
-    private Guid? _contractDocumentId;
-    private AttendanceContractExtraction? _contractExtraction;
-    private string? _contractError;
-    private bool _contractLoading;
-
     protected override async Task OnParametersSetAsync()
     {
-        _contractDocumentId = null;
-        _contractExtraction = null;
-        _contractError = null;
-        _contractLoading = false;
         _api = new InternalLeadApiClient(Http);
         await LoadAttendanceAsync();
     }
@@ -163,59 +154,6 @@ public partial class AttendanceDetail : ComponentBase
 
     private string DocumentContentUrl(Guid documentId) =>
         $"/api/v1/attendances/{AttendanceId:D}/documents/{documentId:D}/content";
-
-    private async Task LoadContractExtractionAsync(Guid documentId)
-    {
-        var attendanceId = AttendanceId;
-        _contractDocumentId = documentId;
-        _contractExtraction = null;
-        _contractError = null;
-        _contractLoading = true;
-        try
-        {
-            var result = await _api.GetContractExtractionAsync(attendanceId, documentId, CancellationToken.None);
-            if (AttendanceId != attendanceId || _contractDocumentId != documentId) return;
-            _contractExtraction = result.Value;
-            if (!result.IsSuccess || result.Value is null)
-                _contractError = "Não foi possível consultar os dados deste contrato.";
-        }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
-        {
-            if (AttendanceId == attendanceId && _contractDocumentId == documentId)
-                _contractError = "A consulta falhou. Tente carregar os dados novamente.";
-        }
-        finally
-        {
-            if (AttendanceId == attendanceId && _contractDocumentId == documentId)
-                _contractLoading = false;
-        }
-    }
-
-    private static string ContractFieldLabel(string key) => key switch
-    {
-        "institution" => "Instituição financeira",
-        "borrower" => "Mutuário",
-        "contract_number" => "Número do contrato",
-        "operation_title" => "Título da operação",
-        "purpose" => "Finalidade da operação",
-        "funding_source" => "Origem dos recursos",
-        "issue_date" => "Data de emissão",
-        "contract_amount" => "Valor contratado",
-        "collateral" => "Garantias",
-        "guarantor" => "Avalistas",
-        "contract_interest" => "Juros contratados",
-        "contract_interest_period" => "Periodicidade dos juros",
-        "variable_index" => "Indexador variável",
-        "payment_term" => "Prazo de pagamento",
-        "current_balance" => "Saldo devedor vigente",
-        "bacen_interest" => "Taxa BACEN",
-        "renegotiation" => "Renegociação",
-        "mcr_extension" => "Alongamento pelo MCR",
-        "judicial_defense" => "Defesa judicial",
-        "revision_action" => "Ação revisional",
-        "notes" => "Observações",
-        _ => key
-    };
 
     private static string FormatFileSize(long size) => size < 1024 * 1024
         ? $"{size / 1024d:N0} KB"

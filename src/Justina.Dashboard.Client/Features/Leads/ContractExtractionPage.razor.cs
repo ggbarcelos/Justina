@@ -1,0 +1,232 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.AspNetCore.Components;
+
+namespace Justina.Dashboard.Client.Features.Leads;
+
+public partial class ContractExtractionPage : ComponentBase, IDisposable
+{
+    [Parameter] public Guid AttendanceId { get; set; }
+    [Parameter] public Guid? DocumentId { get; set; }
+    [Inject] private HttpClient Http { get; set; } = default!;
+
+    private static readonly FieldGroup[] Groups =
+    [
+        new("identificacao", "Identificação do contrato",
+        [
+            new("institution", "Instituição financeira"),
+            new("borrower", "Mutuário"),
+            new("contract_number", "Número do contrato"),
+            new("operation_title", "Título da operação"),
+            new("issue_date", "Data de emissão"),
+            new("purpose", "Finalidade da operação"),
+            new("funding_source", "Origem dos recursos")
+        ]),
+        new("condicoes", "Condições financeiras",
+        [
+            new("contract_amount", "Valor contratado"),
+            new("current_balance", "Saldo devedor vigente"),
+            new("balance_reference_date", "Data-base do saldo vigente"),
+            new("contract_interest", "Taxa de juros contratada"),
+            new("contract_interest_period", "Periodicidade dos juros"),
+            new("annual_interest", "Taxa de juros anual"),
+            new("variable_index", "Indexador variável"),
+            new("bacen_interest", "Taxa de juros BACEN"),
+            new("payment_term", "Prazo de pagamento"),
+            new("final_due_date", "Vencimento final", IsOptional: true),
+            new("historical_balance", "Saldo devedor histórico", IsOptional: true),
+            new("historical_balance_reference_date", "Data-base do saldo histórico", IsOptional: true)
+        ]),
+        new("garantias", "Garantias e avalistas",
+        [
+            new("collateral", "Garantias"),
+            new("guarantor", "Avalistas (nome completo, CPF ou CNPJ)")
+        ]),
+        new("encaminhamentos", "Encaminhamentos e observações",
+        [
+            new("renegotiation", "Renegociação administrativa", true),
+            new("mcr_extension", "Alongamento pelo MCR", true),
+            new("judicial_defense", "Defesa judicial", true),
+            new("revision_action", "Ação revisional", true),
+            new("notes", "Observações", true)
+        ])
+    ];
+
+    private InternalLeadApiClient _api = default!;
+    private CancellationTokenSource? _request;
+    private AttendanceDocument? _document;
+    private AttendanceContractExtraction? _extraction;
+    private IReadOnlyDictionary<string, AttendanceContractField> _originals = new Dictionary<string, AttendanceContractField>();
+    private IReadOnlyDictionary<string, ContractReviewField> _corrections = new Dictionary<string, ContractReviewField>();
+    private string? _leadName;
+    private string? _error;
+    private bool _loading = true;
+    private bool _saving;
+    private string? _editingKey;
+    private string? _draftValue;
+    private string? _draftSource;
+    private string? _saveMessage;
+    private string? _saveError;
+    private ElementReference _valueInput;
+    private bool _focusEditor;
+    private int PendingCount => Groups.SelectMany(group => group.Fields)
+        .Count(definition => !definition.IsOptional && FieldValue(definition.Key) is null);
+
+    internal static string Url(Guid attendanceId, Guid? documentId = null) => documentId is Guid id
+        ? $"/attendances/{attendanceId:D}/documents/{id:D}/contract-extraction"
+        : $"/attendances/{attendanceId:D}/contract-extraction";
+
+    private string PdfUrl(int? page = null) => _document is { } document
+        ? $"/api/v1/attendances/{AttendanceId:D}/documents/{document.DocumentId:D}/content" +
+            (page is > 0 ? $"#page={page}" : "")
+        : string.Empty;
+
+    protected override void OnInitialized() => _api = new InternalLeadApiClient(Http);
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusEditor) return;
+        _focusEditor = false;
+        await _valueInput.FocusAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        Dispose();
+        _request = new CancellationTokenSource();
+        var token = _request.Token;
+        var attendanceId = AttendanceId;
+        var documentId = DocumentId;
+        _document = null;
+        _extraction = null;
+        _leadName = _error = _saveMessage = _saveError = _editingKey = null;
+        _loading = true;
+        _saving = false;
+        try
+        {
+            var attendanceTask = _api.GetAttendanceAsync(attendanceId, token);
+            var documentsTask = _api.GetDocumentsAsync(attendanceId, token);
+            await Task.WhenAll(attendanceTask, documentsTask);
+            token.ThrowIfCancellationRequested();
+            var attendance = await attendanceTask;
+            var documents = await documentsTask;
+            if (!attendance.IsSuccess || attendance.Value is null)
+            {
+                _error = attendance.UserMessage;
+                return;
+            }
+            _leadName = attendance.Value.Lead.Name;
+            if (!documents.IsSuccess || documents.Value is null)
+            {
+                _error = documents.UserMessage;
+                return;
+            }
+
+            var contract = documents.Value.Where(item => item.IsBankContract &&
+                    (documentId is null || item.DocumentId == documentId))
+                .OrderByDescending(item => item.UploadedAt).ThenByDescending(item => item.DocumentId).FirstOrDefault();
+            if (contract is null)
+            {
+                if (documentId.HasValue) _error = "Este contrato não está disponível neste atendimento.";
+                return;
+            }
+
+            var response = await _api.GetContractExtractionAsync(attendanceId, contract.DocumentId, token);
+            token.ThrowIfCancellationRequested();
+            if (!response.IsSuccess || response.Value is null)
+            {
+                _error = response.UserMessage;
+                return;
+            }
+
+            _document = contract;
+            _extraction = response.Value;
+            var originals = response.Value.Fields?.Extracted.ToDictionary(item => item.Key) ?? [];
+            if (!originals.ContainsKey("annual_interest") && originals.TryGetValue("contract_interest", out var interest) &&
+                originals.TryGetValue("contract_interest_period", out var period) &&
+                period.Value.ToLowerInvariant().Replace(".", "").Replace(" ", "") is "aa" or "aoano" or "anual")
+                originals["annual_interest"] = interest with { Key = "annual_interest" };
+            _originals = originals;
+            ReadCorrections(response.Value.Review);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            if (!token.IsCancellationRequested) _error = "Não foi possível carregar a extração. Tente novamente.";
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested) _loading = false;
+        }
+    }
+
+    private string? FieldValue(string key) => _corrections.TryGetValue(key, out var correction)
+        ? correction.Value : _originals.GetValueOrDefault(key)?.Value;
+
+    private void Edit(FieldDefinition field)
+    {
+        _saveMessage = _saveError = null;
+        _editingKey = field.Key;
+        _focusEditor = true;
+        _draftValue = FieldValue(field.Key);
+        _draftSource = _corrections.GetValueOrDefault(field.Key)?.Source;
+    }
+
+    private void CancelEdit() => _editingKey = _saveError = null;
+
+    private async Task SaveAsync()
+    {
+        if (_editingKey is not { } key || _document is not { } document ||
+            _extraction is not { CanEdit: true } extraction || _request is null || _saving)
+            return;
+
+        var token = _request.Token;
+        _saveError = null;
+        _saving = true;
+        try
+        {
+            var response = await _api.SaveContractReviewFieldAsync(AttendanceId, document.DocumentId,
+                new(extraction.Review?.Revision ?? 0, key, _draftValue, _draftSource), token);
+            if (token.IsCancellationRequested) return;
+            if (!response.IsSuccess || response.Value is null)
+            {
+                _saveError = response.StatusCode == HttpStatusCode.Conflict
+                    ? "A revisão mudou. Atualize os dados para conferir a versão mais recente."
+                    : response.UserMessage;
+                return;
+            }
+
+            _extraction = extraction with { Review = response.Value };
+            ReadCorrections(response.Value);
+            _editingKey = null;
+            _saveMessage = "Campo salvo na revisão.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            if (!token.IsCancellationRequested) _saveError = "Não foi possível salvar o campo. Tente novamente.";
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested) _saving = false;
+        }
+    }
+
+    private void ReadCorrections(ContractReview? review) =>
+        _corrections = review?.Fields.ToDictionary(item => item.Key) ?? new Dictionary<string, ContractReviewField>();
+
+    private IEnumerable<AttendanceContractField> AdditionalFields => _originals.Values.Where(original =>
+        !Groups.SelectMany(group => group.Fields).Any(definition => definition.Key == original.Key));
+
+    public void Dispose()
+    {
+        _request?.Cancel();
+        _request?.Dispose();
+        _request = null;
+    }
+
+    private sealed record FieldDefinition(string Key, string Label, bool IsHumanDecision = false, bool IsOptional = false);
+    private sealed record FieldGroup(string Anchor, string Title, IReadOnlyList<FieldDefinition> Fields);
+}

@@ -15,10 +15,11 @@ internal sealed class ContractOcrException(string code) : Exception
 internal static partial class LocalContractOcr
 {
     private const int MaximumPages = 100;
+    private const int MaximumImageSide = 3508;
     private const long MaximumTextBytesPerPage = 256_000;
 
     public static async Task<ContractFields> ReadAsync(
-        Stream content, long expectedLength, string checksum, CancellationToken cancellationToken)
+        Stream content, long expectedLength, string checksum, DateOnly asOf, CancellationToken cancellationToken)
     {
         var directory = Directory.CreateTempSubdirectory("justina-ocr-");
         try
@@ -32,7 +33,9 @@ internal static partial class LocalContractOcr
             if (pageCount > MaximumPages)
                 throw new ContractOcrException("page_limit_exceeded");
 
-            var pages = new string[pageCount];
+            var images = await RunAsync("pdfimages", ["-list", pdf], "pdf_image_inspection_failed", cancellationToken);
+            var rasterPages = ReadRasterPages(images);
+            var pages = new ContractPageText[pageCount];
             var textPath = Path.Combine(directory.FullName, "page.txt");
             var imagePrefix = Path.Combine(directory.FullName, "render");
             for (var page = 1; page <= pageCount; page++)
@@ -42,28 +45,74 @@ internal static partial class LocalContractOcr
                     ["-f", pageNumber, "-l", pageNumber, "-layout", "-enc", "UTF-8", pdf, textPath],
                     "pdf_text_failed", cancellationToken);
                 var text = await ReadPageAsync(textPath, cancellationToken);
-                if (!ContractFieldExtractor.HasUsefulText(text))
-                {
-                    await RunAsync("pdftoppm",
-                        ["-f", pageNumber, "-l", pageNumber, "-scale-to", "2600", "-singlefile", "-png", pdf, imagePrefix],
-                        "pdf_render_failed", cancellationToken);
-                    var image = imagePrefix + ".png";
-                    await RunAsync("tesseract", [image, Path.Combine(directory.FullName, "page"), "-l", "por"],
-                        "ocr_failed", cancellationToken);
-                    text = await ReadPageAsync(textPath, cancellationToken);
-                    File.Delete(image);
-                }
-
-                pages[page - 1] = text;
+                var recognized = rasterPages.Contains(page) || !ContractFieldExtractor.HasUsefulText(text)
+                    ? await RecognizePageAsync(pdf, pageNumber, imagePrefix, cancellationToken)
+                    : null;
+                pages[page - 1] = new ContractPageText(text, recognized);
             }
 
-            if (!pages.Any(ContractFieldExtractor.HasUsefulText))
+            var fields = ContractFieldExtractor.ExtractDocument(pages, asOf);
+            if (fields.Extracted.Length == 0 && !pages.Any(page => ContractFieldExtractor.HasUsefulText(page.Text)
+                || page.RecognizedText is { } recognized && ContractFieldExtractor.HasUsefulText(recognized)))
                 throw new ContractOcrException("no_readable_text");
-            return ContractFieldExtractor.Extract(pages);
+            return fields;
         }
         finally
         {
             directory.Delete(recursive: true);
+        }
+    }
+
+    private static HashSet<int> ReadRasterPages(string images)
+    {
+        var areas = new Dictionary<int, double>();
+        foreach (var line in images.Split('\n'))
+        {
+            var columns = line.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (columns.Length < 15 || columns[2] != "image"
+                || !int.TryParse(columns[0], CultureInfo.InvariantCulture, out var page)
+                || !int.TryParse(columns[3], CultureInfo.InvariantCulture, out var width)
+                || !int.TryParse(columns[4], CultureInfo.InvariantCulture, out var height)
+                || !int.TryParse(columns[^4], CultureInfo.InvariantCulture, out var horizontalDpi)
+                || !int.TryParse(columns[^3], CultureInfo.InvariantCulture, out var verticalDpi)
+                || horizontalDpi <= 0 || verticalDpi <= 0)
+                continue;
+
+            // Estimate the placed image area in inches, not its stored pixel count.
+            // Ignore masks and small graphics while also detecting a page split into scan strips.
+            var widthInches = (double)width / horizontalDpi;
+            var heightInches = (double)height / verticalDpi;
+            if (widthInches >= 2 && heightInches >= 0.35 && width >= 240 && height >= 55)
+                areas[page] = areas.GetValueOrDefault(page) + widthInches * heightInches;
+        }
+
+        return areas.Where(entry => entry.Value >= 4).Select(entry => entry.Key).ToHashSet();
+    }
+
+    private static async Task<string> RecognizePageAsync(
+        string pdf, string pageNumber, string imagePrefix, CancellationToken cancellationToken)
+    {
+        await RunAsync("pdftoppm",
+            ["-f", pageNumber, "-l", pageNumber, "-scale-to", MaximumImageSide.ToString(CultureInfo.InvariantCulture),
+                "-singlefile", "-gray", "-png", pdf, imagePrefix], "pdf_render_failed", cancellationToken);
+        var image = imagePrefix + ".png";
+        var output = imagePrefix + ".txt";
+        var text = await RunOcrAsync("1");
+        if (!ContractFieldExtractor.HasUsefulText(text))
+        {
+            var sparseText = await RunOcrAsync("11");
+            if (ContractFieldExtractor.HasUsefulText(sparseText) || string.IsNullOrWhiteSpace(text))
+                text = sparseText;
+        }
+        File.Delete(image);
+        File.Delete(output);
+        return text;
+
+        async Task<string> RunOcrAsync(string segmentation)
+        {
+            await RunAsync("tesseract", [image, imagePrefix, "-l", "por", "--psm", segmentation,
+                "-c", "preserve_interword_spaces=1"], "ocr_failed", cancellationToken);
+            return await ReadPageAsync(output, cancellationToken);
         }
     }
 

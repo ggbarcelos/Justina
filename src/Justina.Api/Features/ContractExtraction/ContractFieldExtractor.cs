@@ -1,81 +1,308 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Justina.Api.Features.ContractExtraction;
 
 public sealed record ExtractedContractField(string Key, string Value, int Page, string Evidence);
 public sealed record ContractFields(ExtractedContractField[] Extracted, string[] Pending);
+public sealed record ContractPageText(string Text, string? RecognizedText = null);
 
 public static partial class ContractFieldExtractor
 {
-    private static readonly (string Key, string Label, string Value)[] Fields =
+    private static readonly CultureInfo BrazilianCulture = CultureInfo.GetCultureInfo("pt-BR");
+    private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
+    private const string MoneyPattern = @"(?:R\$\s*(?:\d{1,3}(?:[. ]\d{3})+|\d+)(?:,\d{2})?|(?:\d{1,3}(?:[. ]\d{3})+|\d+),\d{2})";
+    private const string CalendarDatePattern = @"\d{1,2}(?:[/.-]\d{1,2}[/.-]|\s+de\s+\p{L}{3,12}\s+de\s+)\d{4}";
+    private const string PercentagePattern = @"\d{1,3}(?:[,.]\d{1,5})?\s*%";
+    private const string PeriodPattern = @"a\s*\.\s*[am]\s*\.?|ao (?:ano|m[eê]s)|mensal|anual";
+    private const string IndexPattern = @"CDI|SELIC|IPCA(?:-E)?|IGP-M|INPC|TR|TJLP|TLP|Taxa DI";
+
+    private static readonly FieldRule[] Fields =
     [
-        ("institution", "instituição (?:financeira|credora)|banco credor", @"\S.{1,180}"),
-        ("borrower", @"mutuári[oa]|emitente|tomador(?: do crédito)?", @"\S.{1,180}"),
-        ("contract_number", @"n(?:[.°º]|úmero)?\s*(?:do )?(?:contrato|cédula)|contrato n[.°º]", @"[\p{L}\d][\p{L}\d./-]{2,49}"),
-        ("operation_title", @"título da operação|denominação da operação", @"\S.{1,180}"),
-        ("purpose", @"finalidade(?: da operação| do crédito)?|destinação do crédito", @"\S.{1,180}"),
-        ("funding_source", @"origem dos recursos|fonte dos recursos", @"\S.{1,180}"),
-        ("issue_date", @"data (?:da|de) emissão", @"\d{1,2}[/.-]\d{1,2}[/.-]\d{4}"),
-        ("contract_amount", @"valor (?:do contrato|contratado|da operação)", @"(?:R\$\s*)?\d[\d.]*,\d{2}"),
-        ("collateral", @"garantias?(?: oferecidas?)?", @"\S.{1,180}"),
-        ("guarantor", @"avalista(?:s)?", @"\S.{1,180}"),
-        ("contract_interest", @"taxa de juros(?: contratada)?(?:\s+(?:a\.\s*[am]\.|anual|mensal))?", @"\d+(?:[,.]\d+)?\s*%"),
-        ("contract_interest_period", @"taxa de juros(?: contratada)?(?:\s*:\s*\d+(?:[,.]\d+)?\s*%)?", @"a\.\s*[am]\.|ao (?:ano|mês)|anual|mensal"),
-        ("variable_index", @"indexador(?: variável)?", @"\S.{1,100}"),
-        ("bacen_interest", @"taxa(?: de juros)?(?: do)? BACEN", @"\d+(?:[,.]\d+)?\s*%"),
-        ("payment_term", @"prazo(?: de pagamento| da operação)?", @"\d+\s*(?:dias?|meses|mês|anos?|parcelas?)")
+        new("institution", @"institui[cç][aã]o (?:financeira|credora)|agente financeiro|banco credor|credor(?:a)?", TextValue()),
+        new("borrower", @"mutu[aá]ri[oa]|emitente(?:/devedor)?|tomador(?: do cr[eé]dito)?|devedor(?: principal)?", TextValue()),
+        new("contract_number", @"(?:n[uú]mero|n[.°ºo]*)\s*(?:(?:do|da|de)\s+)?(?:contrato|c[eé]dula|CCB)|(?:contrato|c[eé]dula|CCB)\s+n[.°ºo]*",
+            Pattern(@"^(?<value>[\p{L}\d][\p{L}\d./-]{1,49})(?:\s|$)")),
+        new("operation_title", @"t[ií]tulo da opera[cç][aã]o|denomina[cç][aã]o da opera[cç][aã]o|modalidade (?:da opera[cç][aã]o|do cr[eé]dito)", TextValue()),
+        new("purpose", @"finalidade(?: da opera[cç][aã]o| do cr[eé]dito)?|destina[cç][aã]o (?:do cr[eé]dito|dos recursos)|destina-se (?:a|à|ao)", TextValue()),
+        new("funding_source", @"origem (?:dos recursos|do cr[eé]dito)|fonte (?:dos recursos|de recursos)", TextValue()),
+        new("issue_date", @"data (?:da|de) emiss[aã]o|emitid[oa] em|emiss[aã]o", DateValue()),
+        new("contract_amount", @"valor (?:do contrato|contratado|financiado|da opera[cç][aã]o|do cr[eé]dito|principal(?: contratado)?)|principal contratado", MoneyValue()),
+        new("collateral", @"garantias?(?: oferecidas?| constitu[ií]das?)?", TextValue()),
+        new("guarantor", @"avalista(?:s)?(?: solid[aá]ri[oa]s?)?", TextValue()),
+        new("bacen_interest", @"taxa(?: m[eé]dia)?(?: de juros)?(?: do| de refer[eê]ncia do)?\s+BACEN|taxa de refer[eê]ncia do Banco Central",
+            Pattern($@"^(?<value>{PercentagePattern})(?:\s|$|[.;])")),
+        new("contract_interest", $@"taxa(?: nominal| efetiva| anual| mensal)? de juros(?: remunerat[oó]rios| contratada)?(?:\s+(?:{PeriodPattern}))?|juros remunerat[oó]rios(?: de)?", null),
+        new("variable_index", @"indexador(?: vari[aá]vel)?|referencial de remunera[cç][aã]o", TextValue()),
+        new("payment_term", @"prazo(?: total)?(?: de pagamento| da opera[cç][aã]o| de amortiza[cç][aã]o)?|quantidade de parcelas|n[úu]mero de parcelas",
+            Pattern(@"^(?<value>\d{1,4}(?:\s*\([^)]{1,35}\))?(?:\s+(?:dias?|meses|m[eê]s|anos?|parcelas?)(?:\s+(?:mensais|anuais|quinzenais|semanais))?)?)(?:\s|[.,]|$)")),
+        new("payment_term", @"vencimento (?:final|da opera[cç][aã]o)|data de vencimento final", DateValue()),
+        new("current_balance", @"saldo devedor (?:vigente|atual|atualizado)(?:\s+(?:em|na data-base))?", null),
+        new("historical_balance", @"saldo devedor (?:em|na data-base)|saldo devedor hist[oó]rico", null)
     ];
 
-    private static readonly (string Key, Regex Pattern)[] Labels = Fields
-        .Select(field => (field.Key, new Regex(
-            $@"^\s*(?:{field.Label})\s*(?:[:–-]\s*|\s+)(?<value>{field.Value})(?:\s|:|$)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)))
-        .ToArray();
-
-    private static readonly string[] ReviewFields =
+    private static readonly string[] ExpectedFields =
     [
-        "current_balance", "renegotiation", "mcr_extension",
-        "judicial_defense", "revision_action", "notes"
+        .. Fields.Select(field => field.Key).Where(key => key != "historical_balance").Distinct(),
+        "contract_interest_period", "renegotiation", "mcr_extension", "judicial_defense", "revision_action", "notes"
     ];
 
-    public static ContractFields Extract(IReadOnlyList<string> pages)
+    private static readonly Regex TermUnit = Pattern(@"dias?|meses|m[eê]s|anos?|parcelas?");
+    private static readonly Regex Period = Pattern(PeriodPattern);
+    private static readonly Regex Rate = Pattern(PercentagePattern);
+    private static readonly Regex InitialPeriod = Pattern($@"^\s*(?<period>{PeriodPattern})(?:\s*\.|\s|$|[),+/])");
+    private static readonly Regex InterestFormula = Pattern(
+        $@"^\s*(?:(?:{PercentagePattern}\s+d[oa]\s+)?(?<index>{IndexPattern})\s*(?:\+|mais|acrescid[oa] de)\s*)?(?<rate>{PercentagePattern})(?<tail>.*)$");
+    private static readonly Regex IndexSuffix = Pattern(
+        $@"^\s*(?:\+|mais|acrescid[oa] d[eoa])\s*(?:{PercentagePattern}\s+d[oa]\s+)?(?<index>{IndexPattern})(?:\s|$|[.,;])");
+    private static readonly Regex AlternateInterest = Pattern(
+        $@"^\s*(?:,|/|\(|e)\s*(?<rate>{PercentagePattern})\s*(?<period>{PeriodPattern})\s*\)?[.]?$");
+    private static readonly Regex BalanceDate = Pattern(CalendarDatePattern);
+    private static readonly Regex BalanceMoney = Pattern($@"(?:^|\s|:)\s*(?<value>{MoneyPattern})(?:\s|$|;|\.(?:\s|$))");
+    private static readonly Regex KnownTitle = Pattern(@"^c[eé]dula (?:de cr[eé]dito (?:banc[aá]rio|rural|industrial|comercial)|rural (?:pignorat[ií]cia|hipotec[aá]ria))(?:\s*\([A-Z]+\))?$");
+
+    public static bool IsReviewField(string key) => ExpectedFields.Contains(key, StringComparer.Ordinal) ||
+        key is "annual_interest" or "balance_reference_date" or "historical_balance" or
+            "historical_balance_reference_date" or "final_due_date";
+
+    public static ContractFields Extract(IReadOnlyList<string> pages) =>
+        ExtractDocument(pages.Select(text => new ContractPageText(text)).ToArray(), null);
+
+    public static ContractFields ExtractDocument(IReadOnlyList<ContractPageText> pages, DateOnly? asOf)
     {
         var candidates = new Dictionary<string, List<ExtractedContractField>>(StringComparer.Ordinal);
+        var interest = new List<(ExtractedContractField Rate, string? Period)>();
         for (var page = 0; page < pages.Count; page++)
         {
-            foreach (var rawLine in pages[page].Split('\n'))
-            {
-                var line = rawLine.Trim();
-                if (line.Length is 0 or > 350) continue;
-                foreach (var (key, pattern) in Labels)
-                {
-                    var match = pattern.Match(line);
-                    if (!match.Success) continue;
-                    if (!candidates.TryGetValue(key, out var values))
-                        candidates[key] = values = [];
-                    values.Add(new(key, match.Groups["value"].Value.Trim(), page + 1, line));
-                }
-            }
+            ReadText(pages[page].Text, page + 1, asOf, candidates, interest);
+            if (pages[page].RecognizedText is { } recognized)
+                ReadText(recognized, page + 1, asOf, candidates, interest);
         }
 
-        var extracted = candidates.Values
-            .Where(values => values.Select(field => field.Value).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
-            .Select(values => values[0])
-            .OrderBy(field => field.Key, StringComparer.Ordinal)
-            .ToArray();
+        var extracted = candidates.Values.Select(Resolve).OfType<ExtractedContractField>().ToList();
+        AddInterest(interest, extracted);
+        if (!extracted.Any(field => field.Key == "current_balance"))
+            extracted.RemoveAll(field => field.Key == "balance_reference_date");
+        if (!extracted.Any(field => field.Key == "historical_balance"))
+            extracted.RemoveAll(field => field.Key == "historical_balance_reference_date");
+        var hasExplicitTitle = candidates.ContainsKey("operation_title");
+        var documentTitle = extracted.FindIndex(field => field.Key == "document_title");
+        if (documentTitle >= 0)
+        {
+            if (hasExplicitTitle) extracted.RemoveAt(documentTitle);
+            else extracted[documentTitle] = extracted[documentTitle] with { Key = "operation_title" };
+        }
 
-        return new ContractFields(extracted, Fields.Select(field => field.Key)
-            .Except(extracted.Select(field => field.Key), StringComparer.Ordinal)
-            .Concat(ReviewFields).ToArray());
+        var covered = extracted.Select(field => field.Key == "final_due_date" ? "payment_term" : field.Key);
+        return new ContractFields(extracted.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(),
+            ExpectedFields.Except(covered, StringComparer.Ordinal).ToArray());
     }
 
-    public static bool HasUsefulText(string text)
+    private static void ReadText(string text, int page, DateOnly? asOf,
+        Dictionary<string, List<ExtractedContractField>> candidates,
+        List<(ExtractedContractField Rate, string? Period)> interest)
     {
-        var words = Words().Matches(text).Select(match => match.Value)
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-        return words.Take(8).Count() == 8;
+        var lines = text.Replace("\f", "", StringComparison.Ordinal).Split('\n').Select(line => line.Trim()).ToArray();
+        for (var row = 0; row < lines.Length; row++)
+        {
+            var line = lines[row];
+            if (line.Length is 0 or > 1000) continue;
+            if (KnownTitle.IsMatch(line))
+                Add(candidates, new("document_title", line, page, line));
+
+            var cells = Columns().Split(line);
+            var nextRow = row + 1;
+            if (nextRow < lines.Length && lines[nextRow].Length == 0) nextRow++;
+            var next = nextRow < lines.Length && lines[nextRow].Length <= 350 ? lines[nextRow] : string.Empty;
+            var nextCells = Columns().Split(next);
+            var matched = cells.Select(MatchCell).ToArray();
+            var hasPairedRow = matched.Length == nextCells.Length && matched.All(cell => cell is { Value: "" })
+                && nextCells.All(value => !string.IsNullOrWhiteSpace(value) && MatchCell(value) is null);
+
+            for (var column = 0; column < matched.Length; column++)
+            {
+                if (matched[column] is not { } cell) continue;
+                if (cell.Value.Length > 0)
+                {
+                    Capture(cell, cell.Value, cells[column], page, asOf, candidates, interest);
+                    continue;
+                }
+                if (column + 1 < cells.Length && matched[column + 1] is null && cells[column + 1].Length > 0)
+                    Capture(cell, cells[column + 1], $"{cells[column]}  {cells[column + 1]}", page, asOf, candidates, interest);
+                else if (hasPairedRow)
+                    Capture(cell, nextCells[column], $"{cells[column]}\n{nextCells[column]}", page, asOf, candidates, interest);
+            }
+
+            // A labelled clause can occur within a paragraph after a sentence or section delimiter.
+            if (cells.Length == 1 && matched[0] is null)
+            {
+                foreach (var clause in Clauses().Split(line))
+                    if (MatchCell(clause) is { Value.Length: > 0 } found)
+                        Capture(found, found.Value, clause, page, asOf, candidates, interest);
+            }
+        }
     }
 
+    private static FieldCell? MatchCell(string cell)
+    {
+        foreach (var field in Fields)
+        {
+            var match = field.Label.Match(cell.Trim());
+            if (match.Success)
+                return new(field, match.Groups["label"].Value, match.Groups["body"].Value.Trim());
+        }
+        return null;
+    }
+
+    private static void Capture(FieldCell cell, string value, string evidence, int page, DateOnly? asOf,
+        Dictionary<string, List<ExtractedContractField>> candidates,
+        List<(ExtractedContractField Rate, string? Period)> interest)
+    {
+        if (value.Trim().Length is 0 or > 350 || evidence.Length > 500) return;
+        if (cell.Rule.Key == "contract_interest")
+        {
+            CaptureInterest(cell.Label, value, evidence, page, candidates, interest);
+            return;
+        }
+
+        if (cell.Rule.Key is "current_balance" or "historical_balance")
+        {
+            var dateText = BalanceDate.Match(value).Value;
+            var amount = BalanceMoney.Match(value).Groups["value"].Value;
+            if (amount.Length == 0 || !TryDate(dateText, out var date) || date > asOf) return;
+            var current = cell.Rule.Key == "current_balance" && date == asOf;
+            Add(candidates, new(current ? "current_balance" : "historical_balance", amount, page, evidence));
+            Add(candidates, new(current ? "balance_reference_date" : "historical_balance_reference_date", dateText, page, evidence));
+            return;
+        }
+
+        var extracted = cell.Rule.Value!.Match(value.Trim()).Groups["value"].Value.Trim();
+        if (extracted.Length == 0 || NonValueProse().IsMatch(extracted)) return;
+        var key = cell.Rule.Key;
+        if (key == "issue_date" && !TryDate(extracted, out _)) return;
+        if (key == "payment_term" && TryDate(extracted, out _)) key = "final_due_date";
+        if (key == "payment_term" && !TermUnit.IsMatch(extracted))
+        {
+            if (!cell.Label.Contains("parcelas", StringComparison.OrdinalIgnoreCase)) return;
+            extracted += " parcelas";
+        }
+        Add(candidates, new(key, extracted, page, evidence));
+    }
+
+    private static void CaptureInterest(string label, string value, string evidence, int page,
+        Dictionary<string, List<ExtractedContractField>> candidates,
+        List<(ExtractedContractField Rate, string? Period)> interest)
+    {
+        var match = InterestFormula.Match(value);
+        if (!match.Success) return;
+        var tail = match.Groups["tail"].Value;
+        var headerPeriod = Period.Match(label).Value;
+        var initialPeriod = InitialPeriod.Match(tail);
+        var valuePeriod = initialPeriod.Groups["period"].Value;
+        if (headerPeriod.Length > 0 && valuePeriod.Length > 0 && PeriodKey(headerPeriod) != PeriodKey(valuePeriod))
+            return;
+
+        var period = valuePeriod.Length > 0 ? valuePeriod : headerPeriod;
+        var periodCapture = initialPeriod.Groups["period"];
+        var remainder = tail[(periodCapture.Index + periodCapture.Length)..];
+        var suffix = IndexSuffix.Match(remainder);
+        var alternate = AlternateInterest.Match(remainder);
+        if (Rate.IsMatch(remainder[suffix.Length..]) && (!alternate.Success || period.Length == 0))
+            return;
+
+        interest.Add((new("contract_interest", match.Groups["rate"].Value.Trim(), page, evidence),
+            period.Length == 0 ? null : period));
+        if (alternate.Success && period.Length > 0)
+            interest.Add((new("contract_interest", alternate.Groups["rate"].Value.Trim(), page, evidence),
+                alternate.Groups["period"].Value));
+
+        var index = match.Groups["index"].Value;
+        if (index.Length == 0) index = suffix.Groups["index"].Value;
+        if (index.Length > 0) Add(candidates, new("variable_index", index, page, evidence));
+    }
+
+    private static void AddInterest(List<(ExtractedContractField Rate, string? Period)> interest,
+        List<ExtractedContractField> fields)
+    {
+        var annual = interest.Where(item => item.Period is not null && PeriodKey(item.Period) == "annual").ToArray();
+        var monthly = interest.Where(item => item.Period is not null && PeriodKey(item.Period) == "monthly").ToArray();
+        var source = annual.Length > 0 && monthly.Length > 0 && interest.All(item => item.Period is not null)
+            ? annual : interest.ToArray();
+        var rate = Resolve(source.Select(item => item.Rate).ToList());
+        if (rate is null) return;
+        fields.Add(rate);
+        var periods = source.Where(item => item.Period is not null).ToArray();
+        if (periods.Select(item => PeriodKey(item.Period!)).Distinct().Count() == 1)
+            fields.Add(periods[0].Rate with { Key = "contract_interest_period", Value = periods[0].Period! });
+    }
+
+    private static bool TryDate(string text, out DateOnly date) => DateOnly.TryParseExact(
+        text, ["d/M/yyyy", "d.M.yyyy", "d-M-yyyy", "d 'de' MMMM 'de' yyyy"], BrazilianCulture,
+        DateTimeStyles.None, out date);
+
+    private static string PeriodKey(string period)
+    {
+        var clean = period.Trim().ToLowerInvariant().Replace(" ", "").Replace(".", "");
+        return clean is "aa" or "aoano" or "anual" ? "annual" : "monthly";
+    }
+
+    private static string Canonical(ExtractedContractField field)
+    {
+        var value = Regex.Replace(field.Value, @"\s+", " ").Trim();
+        return field.Key switch
+        {
+            "contract_amount" or "current_balance" or "historical_balance" =>
+                NormalizeNumber(value.Replace("R$", "").Replace(".", "").Replace(",", ".").Replace(" ", "")),
+            "contract_interest" or "bacen_interest" => NormalizeNumber(value.Replace("%", "").Replace(",", ".").Trim()),
+            "issue_date" or "final_due_date" or "balance_reference_date" when TryDate(value, out var date) =>
+                date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            "institution" or "borrower" or "operation_title" or "purpose" or "funding_source" or "collateral" or "guarantor" =>
+                string.Concat(value.Normalize(NormalizationForm.FormD)
+                    .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)),
+            _ => value
+        };
+    }
+
+    private static string NormalizeNumber(string text) =>
+        decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
+            ? number.ToString("G29", CultureInfo.InvariantCulture) : text;
+
+    private static ExtractedContractField? Resolve(List<ExtractedContractField> fields) =>
+        fields.Select(Canonical).Distinct(StringComparer.OrdinalIgnoreCase).Take(2).Count() == 1 ? fields[0] : null;
+
+    private static void Add(Dictionary<string, List<ExtractedContractField>> candidates, ExtractedContractField field)
+    {
+        if (!candidates.TryGetValue(field.Key, out var fields))
+            candidates[field.Key] = fields = [];
+        fields.Add(field);
+    }
+
+    public static bool HasUsefulText(string text) =>
+        Words().Matches(text).Select(match => match.Value).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).Count() == 8
+        && text.Count(character => character is '\uFFFD' or '\0') <= text.Length / 50;
+
+    private static Regex Pattern(string pattern) => new(pattern, Options);
+    private static Regex TextValue() => Pattern(@"^(?<value>[\p{L}\d][^;]{0,179})(?:\s|[.;]|$)");
+    private static Regex DateValue() => Pattern($@"^(?<value>{CalendarDatePattern})(?:\s|$|[.;])");
+    private static Regex MoneyValue() => Pattern($@"^(?<value>{MoneyPattern})(?:\s|$|;|\.(?:\s|$))");
+
+    private sealed class FieldRule(string key, string label, Regex? value)
+    {
+        public string Key { get; } = key;
+        public Regex Label { get; } = Pattern(
+            $@"^\s*(?:\d{{1,2}}[.)]\s*)?(?<label>{label})(?:\s*[:=–—]\s*|\s+-\s+|\s+|$)(?<body>.*)$");
+        public Regex? Value { get; } = value;
+    }
+
+    private sealed record FieldCell(FieldRule Rule, string Label, string Value);
+
+    [GeneratedRegex(@"[ \t\u00A0]{2,}|\t|\s*[|;]\s*", Options)]
+    private static partial Regex Columns();
+    [GeneratedRegex(@"(?:[.!?]\s+|\s+(?:fica estipulado que|a presente c[eé]dula foi)\s+)", Options)]
+    private static partial Regex Clauses();
+    [GeneratedRegex(@"^(?:dever[aá]|poder[aá]|ser[aá]|responde|responder[aá]|obriga-se|declara|autoriza|assume)\b", Options)]
+    private static partial Regex NonValueProse();
     [GeneratedRegex(@"\p{L}{2,}", RegexOptions.NonBacktracking)]
     private static partial Regex Words();
 }

@@ -289,49 +289,6 @@
     gap: 0.5rem 1rem;
 }
 
-.contract-extraction {
-    border-top: 1px solid var(--lead-line);
-    display: grid;
-    gap: 0.75rem;
-    padding: 1rem 0 0.3rem;
-    width: 100%;
-    overflow-wrap: anywhere;
-}
-
-.contract-extraction :is(h3, p, dl, dd) {
-    margin: 0;
-}
-
-.contract-extraction h3 {
-    font-size: 1rem;
-}
-
-.contract-extraction dl {
-    display: grid;
-    grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
-    gap: 0.55rem 1rem;
-}
-
-.contract-extraction dt,
-.contract-extraction summary {
-    color: var(--lead-muted);
-}
-
-.contract-extraction summary {
-    cursor: pointer;
-    width: fit-content;
-}
-
-@media (max-width: 36rem) {
-    .contract-extraction dl {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .contract-extraction dd {
-        padding-bottom: 0.45rem;
-    }
-}
-
 .lead-history {
     border-left: 1px solid var(--lead-line);
     display: grid;

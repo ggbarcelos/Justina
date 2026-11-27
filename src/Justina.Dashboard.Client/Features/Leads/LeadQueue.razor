@@ -85,7 +85,17 @@
                                 <h4 id="lead-card-@item.Id">@item.LeadName</h4>
                                 <p class="lead-crm-card__partner">@item.PartnerName</p>
                             </header>
-                            <a class="lead-crm-card__action" href="/attendances/@item.Id">@(lane.Status == "ready_for_review" ? "Conferir dados extraídos" : "Abrir atendimento")</a>
+                            <div class="lead-crm-card__actions">
+                                @if (lane.Status != "awaiting_contract")
+                                {
+                                    <a class="lead-crm-card__action" href="@ContractExtractionPage.Url(item.Id)">Ver extração</a>
+                                    <a class="lead-crm-card__control" href="/attendances/@item.Id">Abrir atendimento</a>
+                                }
+                                else
+                                {
+                                    <a class="lead-crm-card__action" href="/attendances/@item.Id">Abrir atendimento</a>
+                                }
+                            </div>
                         </article>
                     }
                     @if (items.Length == 0)

@@ -28,7 +28,7 @@ public sealed record InitialDocumentResponse(
     string Category = "other");
 
 public sealed record ContractExtractionResponse(
-    Guid DocumentId, string Status, string? FailureCode, ContractFields? Fields);
+    Guid DocumentId, string Status, string? FailureCode, ContractFields? Fields, ContractReviewView Review, bool CanEdit);
 
 /// <summary>Handles private initial-PDF upload, metadata listing, and authorized streaming.</summary>
 public sealed class InitialDocumentHandler(
@@ -299,18 +299,23 @@ public sealed class InitialDocumentHandler(
             !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser))
             return Results.Forbid();
 
-        var extraction = await dbContext.ContractExtractions.AsNoTracking()
-            .Where(row => row.DocumentId == documentId && row.Document.AttendanceId == attendanceId &&
-                dbContext.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted))
-            .Select(row => new { row.Status, row.FailureCode, row.ResultJson })
-            .SingleOrDefaultAsync(cancellationToken);
+        var extractions = dbContext.ContractExtractions.AsNoTracking()
+            .Where(row => row.Document.AttendanceId == attendanceId &&
+                dbContext.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted));
+        var extraction = await extractions.Where(row => row.DocumentId == documentId)
+            .Select(row => new { row.Status, row.FailureCode, row.ResultJson }).SingleOrDefaultAsync(cancellationToken);
+        if (extraction is null) return Results.NotFound();
 
-        if (extraction is null)
-            return Results.NotFound();
+        var currentDocument = await extractions.OrderByDescending(row => row.Document.UploadedAt)
+            .ThenByDescending(row => row.DocumentId).Select(row => row.DocumentId).FirstOrDefaultAsync(cancellationToken);
+        var review = await dbContext.ContractReviewRevisions.AsNoTracking().Where(row => row.DocumentId == documentId)
+            .OrderByDescending(row => row.Revision).FirstOrDefaultAsync(cancellationToken);
 
         context.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new ContractExtractionResponse(documentId, extraction.Status, extraction.FailureCode,
-            extraction.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson)));
+            extraction.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson),
+            ContractReviewView.From(review), currentDocument == documentId &&
+            extraction.Status is ContractExtractionEntity.Ready or ContractExtractionEntity.Failed));
     }
 
     public async Task<IResult> ListAsync(HttpContext context, Guid attendanceId, CancellationToken cancellationToken)
