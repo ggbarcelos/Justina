@@ -117,7 +117,6 @@
 .lead-detail__summary {
     background: var(--lead-surface);
     border: 1px solid var(--lead-line);
-    border-left: 3px solid var(--lead-teal);
     display: grid;
     gap: 0.75rem 1rem;
     grid-template-columns: minmax(14rem, 2fr) repeat(3, minmax(7rem, 1fr));
