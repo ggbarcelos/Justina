@@ -77,7 +77,8 @@ public sealed class PartnerCrmLayoutTests
         var details = card.Locator("summary");
         var contact = card.GetByRole(AriaRole.Link, new() { Name = email });
 
-        await Assertions.Expect(card).ToBeVisibleAsync();
+        // WebAssembly startup can take longer than the default assertion timeout on CI runners.
+        await Assertions.Expect(card).ToBeVisibleAsync(new() { Timeout = 30000 });
         await Assertions.Expect(contact).ToBeHiddenAsync();
         await details.ClickAsync();
         await Assertions.Expect(contact).ToHaveAttributeAsync("href", $"mailto:{email}");

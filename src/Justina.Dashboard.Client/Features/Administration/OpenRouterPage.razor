@@ -19,7 +19,7 @@
         <section class="router-balance" aria-labelledby="router-balance-title">
             <div class="router-balance__main">
                 <h2 id="router-balance-title">Créditos disponíveis</h2>
-                <p class="router-balance__amount">@(data.Balance is null ? "Indisponível" : Usd(data.Balance.RemainingUsd))</p>
+                <p class="router-balance__amount">@(data.Balance is null ? "Indisponível" : $"US$ {data.Balance.RemainingUsd.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}")</p>
                 <p class="router-balance__detail">Saldo atual da conta OpenRouter, em dólares americanos.</p>
                 @if (data.Low)
                 {

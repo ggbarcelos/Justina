@@ -14,30 +14,21 @@ public static class AiEvidenceValidator
             Contains(field.Evidence, field.Value) &&
             (Contains(pages[field.Page - 1].Text, field.Evidence) ||
              Contains(pages[field.Page - 1].RecognizedText, field.Evidence)))
-            .GroupBy(field => field.Key, StringComparer.Ordinal).ToArray();
-        var conflicts = candidates
-            .Where(group => group.Select(field => field.Value.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
-            .Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
-        var accepted = candidates
-            .Where(group => group.Select(field => field.Value.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
-            .Select(group => group.First())
-            .ToDictionary(field => field.Key, StringComparer.Ordinal);
+            .GroupBy(field => field.Key, StringComparer.Ordinal);
 
         var localByKey = local.Extracted.ToDictionary(field => field.Key, StringComparer.Ordinal);
-        foreach (var key in conflicts) localByKey.Remove(key);
-        foreach (var (key, proposal) in accepted)
+        var conflicts = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in candidates)
         {
-            if (localByKey.TryGetValue(key, out var existing))
+            var proposal = group.First();
+            var hasLocal = localByKey.TryGetValue(group.Key, out var existing);
+            if (group.Any(field => !Equivalent(field.Value, proposal.Value)) ||
+                (hasLocal && !Equivalent(existing!.Value, proposal.Value)))
             {
-                if (!string.Equals(existing.Value.Trim(), proposal.Value.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    localByKey.Remove(key);
-                    conflicts.Add(key);
-                }
+                localByKey.Remove(group.Key);
+                conflicts.Add(group.Key);
             }
-            else localByKey[key] = proposal;
+            else if (!hasLocal) localByKey.Add(group.Key, proposal);
         }
 
         var pending = local.Pending.Where(key => !localByKey.ContainsKey(key))
@@ -50,6 +41,9 @@ public static class AiEvidenceValidator
         if (source is null) return false;
         return Normalize(source).Contains(Normalize(evidence), StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool Equivalent(string left, string right) =>
+        string.Equals(Normalize(left), Normalize(right), StringComparison.OrdinalIgnoreCase);
 
     private static string Normalize(string text) => string.Join(' ',
         text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

@@ -87,4 +87,16 @@ public sealed class AiEvidenceValidatorTests
 
         Assert.Equal("Banco Exemplo", Assert.Single(result.Extracted).Value);
     }
+
+    [Fact]
+    public void PreservesLocalValueWhenOcrAndAiDifferOnlyInSpacing()
+    {
+        var local = new ContractFields([new("borrower", "Maria    Silva", 1, "Emitente: Maria    Silva")], []);
+        var result = AiEvidenceValidator.Merge(local,
+            [new ContractPageText("Emitente: Maria    Silva")],
+            [new("borrower", "Maria Silva", 1, "Emitente: Maria Silva")]);
+
+        Assert.Equal(local.Extracted[0], Assert.Single(result.Extracted));
+        Assert.Empty(result.Pending);
+    }
 }
