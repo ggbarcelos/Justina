@@ -1,5 +1,6 @@
 @page "/"
 @using Justina.Ui.Shared.Branding
+@inject HttpClient Http
 
 <PageTitle>Visão geral — Justina</PageTitle>
 <div class="home-page">
@@ -17,6 +18,15 @@
         <a class="home-action" href="/attendances"><span class="home-action__icon"><NavigationIcon Name="/attendances" /></span><h3>CRM</h3><p>Acompanhe leads, pedidos de reunião e agendamentos.</p><span class="home-action__link">Abrir CRM <span aria-hidden="true">↗</span></span></a>
         <a class="home-action" href="/leads/internal"><span class="home-action__icon"><NavigationIcon Name="/leads/internal" /></span><h3>Novo atendimento</h3><p>Registre uma nova demanda vinculada ao parceiro responsável.</p><span class="home-action__link">Registrar demanda <span aria-hidden="true">↗</span></span></a>
         <a class="home-action" href="/administration/templates"><span class="home-action__icon"><NavigationIcon Name="/administration/templates" /></span><h3>Modelos do escritório</h3><p>Organize os modelos de contratos e pareceres utilizados pela equipe.</p><span class="home-action__link">Consultar modelos <span aria-hidden="true">↗</span></span></a>
+        @if (_canManageOpenRouter)
+        {
+            <a class="home-action" href="/openrouter">
+                <span class="home-action__icon"><NavigationIcon Name="/administration" /></span>
+                <h3>Gestão do OpenRouter</h3>
+                <p>Gerencie prompts e modelos e acompanhe créditos e custos.</p>
+                <span class="home-action__link">Abrir gestão <span aria-hidden="true">↗</span></span>
+            </a>
+        }
     </div>
     <div class="home-section-title"><h2>Do cadastro ao primeiro acesso</h2><span>Uma sequência simples</span></div>
     <ol class="home-steps">
@@ -25,3 +35,20 @@
         <li><strong>Conecte a parceria</strong><p>O contato solicita um código por e-mail para entrar no portal parceiro.</p></li>
     </ol>
 </div>
+
+@code {
+    private bool _canManageOpenRouter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var response = await Http.GetAsync("/api/v1/openrouter/access");
+            _canManageOpenRouter = response.StatusCode == System.Net.HttpStatusCode.NoContent;
+        }
+        catch (HttpRequestException)
+        {
+            _canManageOpenRouter = false;
+        }
+    }
+}

@@ -1,0 +1,141 @@
+@page "/openrouter"
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<PageTitle>OpenRouter — Justina</PageTitle>
+<main class="container py-4">
+    <a href="/">Visão geral</a>
+    <h1>OpenRouter</h1>
+    @if (_status is not null) { <p role="status">@_status</p> }
+    @if (_data is { } data)
+    {
+        <section class="border rounded p-3 mb-4">
+            <h2>Créditos</h2>
+            <p>Saldo da conta: @(data.Balance is null ? "Indisponível" : Usd(data.Balance.RemainingUsd))</p>
+            @if (data.Low) { <p class="alert alert-warning" role="alert">Saldo baixo no OpenRouter. Confira os créditos disponíveis.</p> }
+            <label for="ai-threshold">Limite de alerta em USD</label>
+            <input id="ai-threshold" class="form-control" type="number" min="0" max="100000" step="0.01" @bind="_threshold" />
+            <button class="btn btn-primary mt-2" disabled="@_busy" @onclick="SaveBudget">Salvar limite</button>
+            <a class="btn btn-link" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener noreferrer">Gerenciar créditos no OpenRouter</a>
+        </section>
+        <section class="border rounded p-3 mb-4">
+            <h2>Prompts e modelos</h2>
+            <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer">Consultar catálogo de modelos</a>
+            <ul>
+                @foreach (var item in data.Prompts)
+                {
+                    <li><button class="btn btn-link" disabled="@_busy" @onclick="() => Edit(item)">@item.Activity · @item.Model</button></li>
+                }
+            </ul>
+            <label for="ai-activity">Código da atividade</label>
+            <input id="ai-activity" class="form-control" maxlength="64" @bind="_activity" />
+            <label for="ai-model">Modelo OpenRouter (provedor/modelo)</label>
+            <input id="ai-model" class="form-control" maxlength="200" @bind="_model" />
+            <label for="ai-prompt">Prompt (use apenas instruções, sem dados de clientes)</label>
+            <textarea id="ai-prompt" class="form-control" rows="5" maxlength="8000" @bind="_prompt"></textarea>
+            <label><input type="checkbox" @bind="_enabled" /> Habilitar demonstração</label>
+            <div>
+                <button class="btn btn-primary" disabled="@_busy" @onclick="SavePrompt">Salvar prompt</button>
+                <button class="btn btn-outline-secondary" disabled="@(_busy || !data.Prompts.Any(x => x.Activity == _activity && x.Enabled))" @onclick="RunSample">Executar exemplo fictício (pode consumir créditos)</button>
+            </div>
+            @if (_answer is not null) { <p class="mt-3">@_answer</p> }
+        </section>
+        <section>
+            <h2>Consumo nos últimos 30 dias</h2>
+            @if (data.Totals.Length == 0) { <p>Nenhuma execução registrada no Justina.</p> }
+            <div class="table-responsive"><table class="table">
+                <caption>Totais por atividade</caption>
+                <thead><tr><th>Atividade</th><th>Execuções</th><th>Custo apurado</th><th>Sem custo informado</th></tr></thead>
+                <tbody>@foreach (var row in data.Totals) { <tr><td>@row.Activity</td><td>@row.Count</td><td>@Usd(row.CostUsd)</td><td>@row.Unknown</td></tr> }</tbody>
+            </table></div>
+            <div class="table-responsive"><table class="table">
+                <caption>Últimas 100 execuções no período</caption>
+                <thead><tr><th>Data (UTC)</th><th>Atividade</th><th>Modelo</th><th>Custo</th><th>Estado</th></tr></thead>
+                <tbody>@foreach (var row in data.Recent) { <tr><td>@row.At.ToString("dd/MM/yyyy HH:mm")</td><td>@row.Activity</td><td>@row.Model</td><td>@Usd(row.CostUsd)</td><td>@StatusLabel(row.Status)</td></tr> }</tbody>
+            </table></div>
+        </section>
+    }
+</main>
+
+@code {
+    private const string Api = "/api/v1/openrouter";
+    private DashboardData? _data;
+    private string? _status = "Carregando OpenRouter…";
+    private string? _answer;
+    private string _activity = "";
+    private string _model = "";
+    private string _prompt = "";
+    private bool _enabled;
+    private bool _busy;
+    private decimal _threshold;
+
+    protected override Task OnInitializedAsync() => Perform(Load);
+    private async Task Load()
+    {
+        _data = await Http.GetFromJsonAsync<DashboardData>(Api + "/");
+        _threshold = _data?.Threshold ?? 2m;
+    }
+
+    private void Edit(Prompt item) => (_activity, _model, _prompt, _enabled) = (item.Activity, item.Model, item.PromptText, item.Enabled);
+    private Task SaveBudget() => Perform(async () =>
+    {
+        using var response = await Send(HttpMethod.Put, "/budget", new { id = 1, alertBelowUsd = _threshold });
+        await Load();
+        _status = "Limite salvo.";
+    });
+    private Task SavePrompt() => Perform(async () =>
+    {
+        using var response = await Send(HttpMethod.Put, "/prompt", new { activity = _activity, model = _model, prompt = _prompt, enabled = _enabled });
+        await Load();
+        _status = "Prompt salvo.";
+    });
+    private Task RunSample() => Perform(async () =>
+    {
+        _answer = null;
+        try
+        {
+            using var response = await Send(HttpMethod.Post, "/sample/" + Uri.EscapeDataString(_activity), null);
+            _answer = (await response.Content.ReadFromJsonAsync<Sample>())?.Answer;
+        }
+        finally { await Load(); }
+    });
+
+    private async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? payload)
+    {
+        var token = await Http.GetFromJsonAsync<CsrfTokenDto>("/api/v1/auth/csrf");
+        using var request = new HttpRequestMessage(method, Api + path);
+        request.Headers.Add("X-CSRF-Token", token!.Token);
+        if (payload is not null) request.Content = JsonContent.Create(payload);
+        var response = await Http.SendAsync(request);
+        if (response.IsSuccessStatusCode) return response;
+        var status = response.StatusCode;
+        response.Dispose();
+        throw new HttpRequestException("OpenRouter", null, status);
+    }
+    private async Task Perform(Func<Task> action)
+    {
+        _busy = true;
+        _status = null;
+        try { await action(); }
+        catch (HttpRequestException ex)
+        {
+            _status = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized => "Acesso exclusivo do superadmin.",
+                System.Net.HttpStatusCode.Conflict => "Confira se o prompt está habilitado e se as chaves e o saldo estão disponíveis.",
+                System.Net.HttpStatusCode.BadRequest => "Confira os valores informados.",
+                _ => "Não foi possível concluir a operação."
+            };
+        }
+        finally { _busy = false; }
+    }
+
+    private static string Usd(decimal? amount) => amount is null ? "Indisponível" : $"US$ {amount:0.00######}";
+    private static string StatusLabel(string state) => state switch { "completed" => "Concluída", "failed" => "Falhou", _ => "Pendente" };
+    private sealed record DashboardData(Balance? Balance, decimal Threshold, bool Low, Prompt[] Prompts, Usage[] Recent, Total[] Totals);
+    private sealed record Balance(decimal RemainingUsd);
+    private sealed record Prompt(string Activity, string Model, [property: System.Text.Json.Serialization.JsonPropertyName("prompt")] string PromptText, bool Enabled);
+    private sealed record Usage(string Activity, string Model, DateTimeOffset At, decimal? CostUsd, string Status);
+    private sealed record Total(string Activity, int Count, decimal? CostUsd, int Unknown);
+    private sealed record Sample(string Answer);
+}

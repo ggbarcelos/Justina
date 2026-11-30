@@ -1,0 +1,143 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Justina.Api.Infrastructure.Http;
+using Justina.Api.Infrastructure.Identity;
+using Justina.Api.Infrastructure.OpenRouter;
+using Justina.Api.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+
+namespace Justina.Api.Features.OpenRouter;
+
+public sealed record AiPrompt(string Activity, string Model, string Prompt, bool Enabled);
+public sealed record AiBudget(int Id, decimal AlertBelowUsd);
+public sealed record AiUsage(Guid Id, string Activity, string Model, DateTimeOffset At, decimal? CostUsd, string Status);
+
+public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration configuration,
+    OpenRouterCreditsClient credits, IHttpClientFactory clients)
+{
+    public async Task<object> ReadAsync(CancellationToken ct)
+    {
+        var threshold = await ThresholdAsync(ct);
+        var balance = await BalanceAsync(ct);
+        var usage = db.Set<AiUsage>().Where(x => x.At >= DateTimeOffset.UtcNow.AddDays(-30));
+        return new
+        {
+            balance, threshold, low = balance?.RemainingUsd <= threshold,
+            prompts = await db.Set<AiPrompt>().OrderBy(x => x.Activity).ToArrayAsync(ct),
+            recent = await usage.OrderByDescending(x => x.At).Take(100).ToArrayAsync(ct),
+            totals = await usage.GroupBy(x => x.Activity).Select(g => new
+                { activity = g.Key, count = g.Count(), costUsd = g.Sum(x => x.CostUsd), unknown = g.Count(x => x.CostUsd == null) }).ToArrayAsync(ct)
+        };
+    }
+
+    private async Task<decimal> ThresholdAsync(CancellationToken ct) =>
+        (await db.Set<AiBudget>().FindAsync([1], ct))?.AlertBelowUsd ?? 2m;
+
+    private async Task<OpenRouterCreditBalance?> BalanceAsync(CancellationToken ct)
+    {
+        var key = configuration["OpenRouter:ManagementKey"];
+        if (string.IsNullOrWhiteSpace(key)) return null;
+        try { return await credits.GetBalanceAsync(key, ct); }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidDataException ||
+                                  ex is OperationCanceledException && !ct.IsCancellationRequested) { return null; }
+    }
+
+    public async Task SaveAsync(AiPrompt prompt, CancellationToken ct)
+    {
+        var current = await db.Set<AiPrompt>().FindAsync([prompt.Activity], ct);
+        if (current is null) db.Add(prompt);
+        else db.Entry(current).CurrentValues.SetValues(prompt);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task SaveBudgetAsync(decimal threshold, CancellationToken ct)
+    {
+        var budget = new AiBudget(1, threshold);
+        var current = await db.Set<AiBudget>().FindAsync([1], ct);
+        if (current is null) db.Add(budget);
+        else db.Entry(current).CurrentValues.SetValues(budget);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IResult> RunSampleAsync(string activity, CancellationToken ct)
+    {
+        var prompt = await db.Set<AiPrompt>().FindAsync([activity], ct);
+        var key = configuration["OpenRouter:ApiKey"];
+        var balance = await BalanceAsync(ct);
+        if (prompt is null || !prompt.Enabled || string.IsNullOrWhiteSpace(key) || balance is null || balance.RemainingUsd <= 0)
+            return Results.Problem("Habilite o prompt e verifique as chaves e o saldo.", statusCode: 409);
+
+        var usage = new AiUsage(Guid.NewGuid(), activity, prompt.Model, DateTimeOffset.UtcNow, null, "pending");
+        db.Add(usage);
+        await db.SaveChangesAsync(ct);
+        string? answer = null;
+        decimal? cost = null;
+        try
+        {
+            using var message = new HttpRequestMessage(HttpMethod.Post, "https://openrouter.ai/api/v1/chat/completions");
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+            message.Content = JsonContent.Create(new
+            {
+                model = prompt.Model, max_tokens = 256,
+                provider = new { data_collection = "deny", zdr = true, allow_fallbacks = false },
+                messages = new[] { new { role = "system", content = prompt.Prompt },
+                    new { role = "user", content = "Exemplo fictício: responda apenas com uma demonstração curta, sem dados pessoais." } }
+            });
+            using var response = await clients.CreateClient("OpenRouterInference").SendAsync(message, ct);
+            response.EnsureSuccessStatusCode();
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            if (body.TryGetProperty("usage", out var units) && units.TryGetProperty("cost", out var amount) &&
+                amount.ValueKind == JsonValueKind.Number && amount.TryGetDecimal(out var value)) cost = value;
+            answer = body.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or
+                                   InvalidOperationException or IndexOutOfRangeException or OperationCanceledException) { }
+        using var recordTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        db.Entry(usage).CurrentValues.SetValues(usage with { CostUsd = cost, Status = answer is null ? "failed" : "completed" });
+        await db.SaveChangesAsync(recordTimeout.Token);
+        return answer is null ? Results.Problem("O modelo não retornou uma resposta.", statusCode: 502) : Results.Ok(new { answer });
+    }
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup(ApiDefaults.ApiV1Prefix + "/openrouter").RequireAuthorization();
+        group.AddEndpointFilter(async (context, next) =>
+        {
+            var http = context.HttpContext;
+            if (http.Features.Get<PublicRequestContext>()?.Audience != PublicAudience.Internal ||
+                http.Items[SessionValidator.ValidatedSessionItemKey] is not ValidatedSession session ||
+                session.Session.Audience != IdentityAudiences.Internal || session.Session.PartnerId is not null)
+                return Results.Forbid();
+            var database = http.RequestServices.GetRequiredService<JustinaDbContext>();
+            if (!await database.BootstrapStates.AnyAsync(x => x.Id == BootstrapState.SingletonId &&
+                x.AdminUserId == session.User.AdminUserId, http.RequestAborted)) return Results.Forbid();
+            var users = http.RequestServices.GetRequiredService<UserManager<AppIdentityUser>>();
+            if (!await users.IsInRoleAsync(session.User, "administrator")) return Results.Forbid();
+            http.Response.Headers.CacheControl = "no-store";
+            return await next(context);
+        });
+        group.MapGet("/access", () => Results.NoContent());
+        group.MapGet("/", (OpenRouterAdministration handler, CancellationToken ct) => handler.ReadAsync(ct));
+        group.MapPut("/prompt", async (AiPrompt prompt, OpenRouterAdministration handler, CancellationToken ct) =>
+        {
+            if (prompt.Activity is not { Length: > 0 and <= 64 } ||
+                !prompt.Activity.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ||
+                string.IsNullOrWhiteSpace(prompt.Model) || prompt.Model.Length > 200 || !prompt.Model.Contains('/') ||
+                string.IsNullOrWhiteSpace(prompt.Prompt) || prompt.Prompt.Length > 8000)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["prompt"] = ["Informe atividade, modelo e prompt válidos."] });
+            await handler.SaveAsync(prompt, ct);
+            return Results.NoContent();
+        }).AddEndpointFilter<CsrfEndpointFilter>();
+        group.MapPut("/budget", async (AiBudget budget, OpenRouterAdministration handler, CancellationToken ct) =>
+        {
+            if (budget.AlertBelowUsd is < 0 or > 100000)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["alertBelowUsd"] = ["Informe um limite entre 0 e 100.000 USD."] });
+            await handler.SaveBudgetAsync(budget.AlertBelowUsd, ct);
+            return Results.NoContent();
+        }).AddEndpointFilter<CsrfEndpointFilter>();
+        group.MapPost("/sample/{activity}", (string activity, OpenRouterAdministration handler, CancellationToken ct) =>
+            handler.RunSampleAsync(activity, ct)).AddEndpointFilter<CsrfEndpointFilter>();
+    }
+}
