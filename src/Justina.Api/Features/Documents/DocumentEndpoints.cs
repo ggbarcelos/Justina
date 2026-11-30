@@ -79,6 +79,13 @@ public static class DocumentEndpoints
                 await handler.GetContractExtractionAsync(context, attendanceId, documentId, cancellationToken))
             .RequireAuthorization();
 
+        group.MapPost("/attendances/{attendanceId:guid}/documents/{documentId:guid}/contract-extraction/retry", async (
+                Guid attendanceId, Guid documentId, HttpContext context,
+                [FromServices] InitialDocumentHandler handler, CancellationToken cancellationToken) =>
+                await handler.RetryContractExtractionAsync(context, attendanceId, documentId, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
         group.MapPut("/attendances/{attendanceId:guid}/documents/{documentId:guid}/contract-extraction/review", async (
                 Guid attendanceId,
                 Guid documentId,

@@ -293,6 +293,45 @@
     margin: .3rem 0 0;
 }
 
+/* Review workspace */
+.extraction-page { max-inline-size: 84rem; padding-block: 1.5rem 4rem; }
+.extraction-heading { border-bottom: 1px solid var(--extraction-rule); padding-bottom: 1.5rem; }
+.extraction-heading .extraction-intro { max-inline-size: 64ch; font-size: .925rem; line-height: 1.55; margin-top: .65rem; }
+.extraction-notice--warning { background: #fff9ed; border-color: #ead6a7; color: #60491e; line-height: 1.55; }
+.extraction-notice--warning strong { display: block; color: #513b15; margin-bottom: .3rem; }
+.extraction-notice--warning p { margin: 0; }
+.extraction-layout { grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.5rem; margin-top: 1.5rem; }
+.extraction-index { background: #fff; border: 1px solid var(--extraction-rule); padding: 1.25rem; }
+.extraction-index__title { margin: 0; color: var(--extraction-brand); font-size: .95rem; font-weight: 700; }
+.extraction-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1rem 0 .75rem; }
+.extraction-metrics div { background: #f1f6f2; border-radius: .5rem; padding: .75rem; display: grid; gap: .1rem; }
+.extraction-metrics strong { color: var(--extraction-brand); font-size: 1.45rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.extraction-metrics span { color: var(--extraction-muted); font-size: .75rem; }
+.extraction-index a { color: var(--extraction-ink); line-height: 1.35; padding: .6rem .5rem; }
+.extraction-sheet { border: 0; background: transparent; display: grid; gap: 1rem; }
+.extraction-section { background: #fff; border: 1px solid var(--extraction-rule); border-radius: .8rem; padding: 1.4rem 1.5rem .6rem; }
+.extraction-section + .extraction-section { border-top: 1px solid var(--extraction-rule); }
+.extraction-section__heading { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-bottom: 1rem; }
+.extraction-section__heading h2 { margin: 0; font-size: 1.125rem; }
+.extraction-section__heading span { color: var(--extraction-muted); font-size: .78rem; white-space: nowrap; }
+.extraction-row { grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 1.25rem; padding-block: 1rem; }
+.extraction-row dt { padding-top: .35rem; line-height: 1.4; }
+.extraction-field { align-items: start; gap: 1rem; }
+.extraction-value { line-height: 1.5; font-weight: 600; }
+.extraction-source-tag { display: inline-block; margin-top: .35rem; color: #436d59; font-size: .72rem; font-weight: 600; }
+.extraction-pending { color: #795715; background: #fff5df; border-radius: .35rem; display: inline-block; font-size: .8rem; font-weight: 650; padding: .2rem .5rem; }
+.extraction-edit { border-color: #cbded2; min-inline-size: 5rem; }
+.extraction-editor { padding: 1.1rem; margin-block: .8rem; gap: .55rem; }
+.extraction-editor input,.extraction-editor textarea { padding: .7rem .8rem; line-height: 1.5; }
+.extraction-editor textarea { min-block-size: 6.5rem; }
+.extraction-editor input:focus-visible,.extraction-editor textarea:focus-visible,.extraction-button:focus-visible,.extraction-edit:focus-visible,.extraction-index a:focus-visible { outline: 3px solid #b99a56; outline-offset: 2px; }
+@media (max-width: 62rem) { .extraction-layout { grid-template-columns: 1fr; } }
+@media (max-width: 42rem) {
+    .extraction-row { grid-template-columns: 1fr; gap: .45rem; }
+    .extraction-section { padding-inline: 1rem; }
+    .extraction-section__heading { flex-wrap: wrap; gap: .35rem; }
+}
+
 @media (max-width: 62rem) {
     .extraction-layout {
         grid-template-columns: minmax(0, 1fr);

@@ -18,6 +18,7 @@
             {
                 <p>@_leadName</p>
             }
+            <p class="extraction-intro">Confira os dados com o contrato e ajuste ou preencha cada campo antes de usá-los.</p>
         </div>
         @if (_document is not null)
         {
@@ -54,21 +55,32 @@
         }
         else if (_extraction.Status == "failed")
         {
-            <p class="extraction-notice" role="status">@(_extraction.FailureCode switch
+            <div class="extraction-notice extraction-notice--warning" role="status">
+            <strong>Não foi possível concluir a extração</strong>
+            <p>@(_extraction.FailureCode switch
             {
-                "ai_not_authorized" => "O parceiro não possui permissão para extração por IA. Um administrador deve revisar as permissões da ação.",
+                "ai_not_authorized" => "A IA não foi chamada: falta a permissão “Extrair conteúdo de documentos” para a parceria e o contato que enviou o contrato. Ajuste em Parceiros e acessos e tente novamente.",
                 "ai_not_configured" => "Configure a ação extracao-dados-bancarios e a chave OpenRouter antes de processar novos contratos.",
                 "ai_already_attempted" => "A chamada anterior à IA não pôde ser concluída. Confira o relatório de consumo antes de tentar novamente com um novo envio.",
                 "ai_invalid_response" => "A IA não retornou uma resposta válida. Consulte o contrato e confira o modelo e o prompt configurados.",
                 "ai_unavailable" => "Não foi possível concluir a chamada à IA. Confira o relatório de consumo e a configuração do OpenRouter.",
                 _ => "A extração automática falhou. Consulte o contrato original para preencher os campos que puder confirmar."
             })</p>
+            @if (_extraction.CanEdit && (_extraction.FailureCode is "ai_not_authorized" or "ai_not_configured"))
+            {
+                <button type="button" class="extraction-button" disabled="@_retrying" @onclick="RetryAsync">@(_retrying ? "Enviando…" : "Tentar extração novamente")</button>
+            }
+            @if (_retryMessage is not null) { <p class="extraction-error">@_retryMessage</p> }
+            </div>
         }
+        else if (_retryMessage is not null) { <p class="extraction-notice" role="status">@_retryMessage</p> }
 
         <div class="extraction-layout">
             <aside class="extraction-index" aria-label="Resumo da revisão">
                 <div>
-                    <p class="extraction-count">@(PendingCount == 1 ? "1 campo a conferir" : $"{PendingCount} campos a conferir")</p>
+                    <h2 class="extraction-index__title">Resumo da conferência</h2>
+                    <div class="extraction-metrics"><div><strong>@FilledCount</strong><span>Preenchidos</span></div><div><strong>@PendingCount</strong><span>A preencher</span></div></div>
+                    <p class="extraction-meta">Todos os valores devem ser conferidos no documento.</p>
                     @if (_extraction.Review?.SavedAt is DateTimeOffset savedAt)
                     {
                         <p class="extraction-meta">Revisão @_extraction.Review.Revision salva em <time datetime="@savedAt.ToString("O")">@savedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</time></p>
@@ -89,7 +101,7 @@
                 @foreach (var group in Groups)
                 {
                     <section id="@group.Anchor" class="extraction-section" aria-labelledby="heading-@group.Anchor">
-                        <h2 id="heading-@group.Anchor">@group.Title</h2>
+                        <div class="extraction-section__heading"><h2 id="heading-@group.Anchor">@group.Title</h2><span>@group.Fields.Count(field => FieldValue(field.Key) is not null) / @group.Fields.Count preenchidos</span></div>
                         <dl>
                             @foreach (var field in group.Fields)
                             {
@@ -104,17 +116,18 @@
                                                 @if (value is not null)
                                                 {
                                                     <p>@value</p>
+                                                    <span class="extraction-source-tag">@(correction is not null ? "Revisado manualmente" : "Extraído do contrato")</span>
                                                 }
                                                 else
                                                 {
                                                     <p class="@(field.IsOptional ? "extraction-meta" : "extraction-pending")">
-                                                        @(field.IsOptional ? "Sem registro" : field.IsHumanDecision ? "Preencher na revisão" : "A conferir")
+                                                        @(field.IsOptional ? "Não informado" : "A preencher")
                                                     </p>
                                                 }
                                                 @if (correction is not null)
                                                 {
                                                     <p class="extraction-meta">
-                                                        Revisão manual
+                                                        Fonte informada
                                                         @if (correction.Source is { } source)
                                                         {
                                                             <text> · @source</text>
@@ -125,7 +138,7 @@
                                             @if (_extraction.CanEdit && _editingKey is null)
                                             {
                                                 <button type="button" class="extraction-edit" aria-label="Editar @field.Label"
-                                                        @onclick="() => Edit(field)">Editar</button>
+                                                        @onclick="() => Edit(field)">@(value is null ? "Preencher" : "Editar")</button>
                                             }
                                         </div>
                                         @if (_editingKey == field.Key)

@@ -89,6 +89,12 @@ internal sealed class InternalLeadApiClient(HttpClient http)
             $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/review",
             request, idempotencyKey: null, cancellationToken);
 
+    public Task<LeadApiResponse<object>> RetryContractExtractionAsync(Guid attendanceId, Guid documentId,
+        CancellationToken cancellationToken) =>
+        SendJsonAsync<object, object>(HttpMethod.Post,
+            $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/retry",
+            new { }, idempotencyKey: null, cancellationToken);
+
     public async Task<LeadApiResponse<AttendanceDocument>> UploadInitialPdfAsync(
         Guid attendanceId,
         IBrowserFile file,
@@ -160,7 +166,7 @@ internal sealed class InternalLeadApiClient(HttpClient http)
     {
         if (response.IsSuccessStatusCode)
         {
-            var value = response.Content.Headers.ContentLength == 0
+            var value = response.StatusCode == HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0
                 ? default
                 : await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken).ConfigureAwait(false);
             return new LeadApiResponse<T>(response.StatusCode, value, Array.Empty<string>());

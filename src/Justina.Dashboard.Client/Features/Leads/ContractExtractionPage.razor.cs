@@ -62,6 +62,8 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private string? _error;
     private bool _loading = true;
     private bool _saving;
+    private bool _retrying;
+    private string? _retryMessage;
     private string? _editingKey;
     private string? _draftValue;
     private string? _draftSource;
@@ -71,6 +73,8 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private bool _focusEditor;
     private int PendingCount => Groups.SelectMany(group => group.Fields)
         .Count(definition => !definition.IsOptional && FieldValue(definition.Key) is null);
+    private int FilledCount => Groups.SelectMany(group => group.Fields)
+        .Count(definition => !definition.IsOptional && FieldValue(definition.Key) is not null);
 
     internal static string Url(Guid attendanceId, Guid? documentId = null) => documentId is Guid id
         ? $"/attendances/{attendanceId:D}/documents/{id:D}/contract-extraction"
@@ -176,6 +180,31 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     }
 
     private void CancelEdit() => _editingKey = _saveError = null;
+
+    private async Task RetryAsync()
+    {
+        if (_document is null || _request is null || _retrying) return;
+        _retrying = true;
+        _retryMessage = null;
+        try
+        {
+            var response = await _api.RetryContractExtractionAsync(AttendanceId, _document.DocumentId, _request.Token);
+            if (!response.IsSuccess)
+            {
+                _retryMessage = response.StatusCode == HttpStatusCode.Conflict
+                    ? "Não foi possível reenviar este contrato. Atualize a página e confira a situação."
+                    : response.UserMessage;
+                return;
+            }
+            await LoadAsync();
+            _retryMessage = "Contrato enviado novamente para extração.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _retryMessage = "Não foi possível reenviar o contrato. Tente novamente.";
+        }
+        finally { _retrying = false; }
+    }
 
     private async Task SaveAsync()
     {
