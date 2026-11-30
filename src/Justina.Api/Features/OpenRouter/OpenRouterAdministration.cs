@@ -118,6 +118,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
             http.Response.Headers.CacheControl = "no-store";
             return await next(context);
         });
+        group.MapGet("/access", () => Results.NoContent());
         group.MapGet("/", (OpenRouterAdministration handler, CancellationToken ct) => handler.ReadAsync(ct));
         group.MapPut("/prompt", async (AiPrompt prompt, OpenRouterAdministration handler, CancellationToken ct) =>
         {

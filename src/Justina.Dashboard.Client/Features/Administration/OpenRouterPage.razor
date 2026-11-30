@@ -1,10 +1,10 @@
-@page "/administration/openrouter"
+@page "/openrouter"
 @using System.Net.Http.Json
 @inject HttpClient Http
 
 <PageTitle>OpenRouter — Justina</PageTitle>
 <main class="container py-4">
-    <a href="/administration">Parceiros e acessos</a>
+    <a href="/">Visão geral</a>
     <h1>OpenRouter</h1>
     @if (_status is not null) { <p role="status">@_status</p> }
     @if (_data is { } data)
