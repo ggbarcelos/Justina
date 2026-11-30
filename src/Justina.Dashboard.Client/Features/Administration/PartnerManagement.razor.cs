@@ -63,6 +63,11 @@ public partial class PartnerManagement : ComponentBase
         try
         {
             var access = contact.EffectiveAccess;
+            if (access.SnapshotGrants is null || access.SnapshotGrants.Any(grant => !partner.MaximumScope.Contains(grant)))
+            {
+                _error = "Este contato tem uma configuração de acesso que precisa ser revisada antes de alterar a permissão de IA.";
+                return;
+            }
             var catalog = await _api.GetAccessCatalogAsync(partner.Id);
             var level = catalog?.Levels.SingleOrDefault(item =>
                 item.Id == access.AccessLevelId && item.Version == access.SelectedLevelVersion);
@@ -71,7 +76,7 @@ public partial class PartnerManagement : ComponentBase
                 _error = "Não foi possível conferir o perfil atual do contato. Atualize a página antes de alterar o acesso.";
                 return;
             }
-            var desired = (enable ? access.Grants.Append(ExtractAi) : access.Grants.Where(grant => grant != ExtractAi)).ToHashSet();
+            var desired = (enable ? access.SnapshotGrants.Append(ExtractAi) : access.SnapshotGrants.Where(grant => grant != ExtractAi)).ToHashSet();
             var adjustments = level.Grants.Concat(desired).Distinct()
                 .Where(grant => level.Grants.Contains(grant) != desired.Contains(grant))
                 .Select(grant => new PermissionAdjustmentDto(grant, desired.Contains(grant))).ToArray();

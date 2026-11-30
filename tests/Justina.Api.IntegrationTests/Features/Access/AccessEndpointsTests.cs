@@ -478,6 +478,17 @@ public sealed class AccessEndpointsTests
                 new { expectedRevision = firstContact.Revision, name = "Stale contact change" },
                 cancellationToken);
             Assert.Equal(HttpStatusCode.Conflict, staleContactUpdate.StatusCode);
+
+            using var reduceScope = await AccessEndpointTestSupport.SendJsonAsync(
+                client, HttpMethod.Patch, $"/api/v1/partners/{firstPartner.Id:D}", csrf,
+                new { expectedRevision = firstPartner.Revision, maximumScope = Array.Empty<object>() }, cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, reduceScope.StatusCode);
+            using var afterReduction = await client.GetAsync($"/api/v1/partners/{firstPartner.Id:D}/contacts", cancellationToken);
+            using var afterReductionBody = JsonDocument.Parse(await afterReduction.Content.ReadAsStringAsync(cancellationToken));
+            var firstAccess = afterReductionBody.RootElement.GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetGuid() == firstContact.Id).GetProperty("effectiveAccess");
+            Assert.Empty(firstAccess.GetProperty("grants").EnumerateArray());
+            Assert.Single(firstAccess.GetProperty("snapshotGrants").EnumerateArray());
         }
         finally
         {
