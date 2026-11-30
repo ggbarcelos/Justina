@@ -54,7 +54,15 @@
         }
         else if (_extraction.Status == "failed")
         {
-            <p class="extraction-notice" role="status">A extração automática falhou. Consulte o contrato original para preencher os campos que puder confirmar.</p>
+            <p class="extraction-notice" role="status">@(_extraction.FailureCode switch
+            {
+                "ai_not_authorized" => "O parceiro não possui permissão para extração por IA. Um administrador deve revisar as permissões da ação.",
+                "ai_not_configured" => "Configure a ação extracao-dados-bancarios e a chave OpenRouter antes de processar novos contratos.",
+                "ai_already_attempted" => "A chamada anterior à IA não pôde ser concluída. Confira o relatório de consumo antes de tentar novamente com um novo envio.",
+                "ai_invalid_response" => "A IA não retornou uma resposta válida. Consulte o contrato e confira o modelo e o prompt configurados.",
+                "ai_unavailable" => "Não foi possível concluir a chamada à IA. Confira o relatório de consumo e a configuração do OpenRouter.",
+                _ => "A extração automática falhou. Consulte o contrato original para preencher os campos que puder confirmar."
+            })</p>
         }
 
         <div class="extraction-layout">

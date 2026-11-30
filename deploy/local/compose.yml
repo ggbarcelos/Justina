@@ -115,6 +115,7 @@ services:
         PROJECT_PATH: src/Justina.Worker/Justina.Worker.csproj
     environment:
       DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      OpenRouter__ApiKey: ${OPENROUTER_API_KEY:-}
       Identity__PartnerAccessCode__HmacKey: ${IDENTITY_PARTNER_ACCESS_CODE_HMAC_KEY:?Run prepare-env.sh to generate the partner access code key}
       ConnectionStrings__Justina: Host=app-db;Port=5432;Database=justina;Username=justina;Password=${APP_DB_PASSWORD}
       Storage__BaseUrl: http://storage:5000

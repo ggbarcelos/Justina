@@ -127,8 +127,8 @@ public sealed class JustinaAdministrationCatalog
         new(
             new PermissionGrant(ModuleKeys.Ai, ResourceKeys.Document, ActionKeys.ExtractDocument),
             "Extract document",
-            IsEnabled: false,
-            IsPartnerAssignable: false)
+            IsEnabled: true,
+            IsPartnerAssignable: true)
     ]);
 
     private static readonly IReadOnlyList<JustinaMenuDefinition> menus = Array.AsReadOnly<JustinaMenuDefinition>(

@@ -2,6 +2,9 @@ using System.Text.Json;
 using Justina.Api.Features.ContractExtraction;
 using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.Infrastructure.Storage;
+using Justina.Api.Features.Access;
+using Justina.Api.Features.OpenRouter;
+using Justina.AdminCore.Administration;
 using Microsoft.EntityFrameworkCore;
 
 namespace Justina.Worker;
@@ -23,6 +26,8 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                     scope.ServiceProvider.GetRequiredService<JustinaDbContext>(),
                     scope.ServiceProvider.GetRequiredService<IPrivateStorageClient>(),
                     scope.ServiceProvider.GetRequiredService<IConfiguration>(),
+                    scope.ServiceProvider.GetRequiredService<JustinaPartnerAccessAuthorizationPolicy>(),
+                    scope.ServiceProvider.GetRequiredService<OpenRouterContractClient>(),
                     stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -37,7 +42,8 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
     }
 
     private async Task ProcessNextAsync(
-        JustinaDbContext db, IPrivateStorageClient storage, IConfiguration configuration, CancellationToken stoppingToken)
+        JustinaDbContext db, IPrivateStorageClient storage, IConfiguration configuration,
+        JustinaPartnerAccessAuthorizationPolicy permissions, OpenRouterContractClient ai, CancellationToken stoppingToken)
     {
         var now = clock.GetUtcNow();
         var expired = db.ContractExtractions.Where(row =>
@@ -55,7 +61,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
             .Select(row => new
             {
                 row.DocumentId, row.Attempt, row.Document.AttendanceId, row.Document.BucketName,
-                row.Document.ObjectKey, row.Document.SizeBytes, row.Document.Sha256Checksum
+                row.Document.ObjectKey, row.Document.SizeBytes, row.Document.Sha256Checksum, row.Document.UploadedByUserId
             })
             .FirstOrDefaultAsync(stoppingToken);
         if (job is null) return;
@@ -70,6 +76,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
 
         string? failure = null;
         string? result = null;
+        var aiAttempted = false;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(8));
         try
@@ -80,8 +87,62 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                 throw new ContractOcrException("storage_bucket_unavailable");
 
             await using var download = await storage.DownloadAsync(job.ObjectKey, deadline.Token);
-            result = JsonSerializer.Serialize(await LocalContractOcr.ReadAsync(
-                download.Content, job.SizeBytes, job.Sha256Checksum, DateOnly.FromDateTime(now.Date), deadline.Token));
+            var ocr = await LocalContractOcr.ReadAsync(
+                download.Content, job.SizeBytes, job.Sha256Checksum, DateOnly.FromDateTime(now.Date), deadline.Token);
+            var grant = new PermissionGrant(JustinaAdministrationCatalog.ModuleKeys.Ai,
+                JustinaAdministrationCatalog.ResourceKeys.Document, JustinaAdministrationCatalog.ActionKeys.ExtractDocument);
+            var partnerMatches = await (from user in db.AdminUsers
+                join contact in db.PartnerContacts on user.PartnerContactId equals (Guid?)contact.Id
+                join attendance in db.Attendances on contact.PartnerId equals attendance.PartnerId
+                where user.Id == job.UploadedByUserId && attendance.Id == job.AttendanceId && !attendance.IsDeleted
+                select user.Id).AnyAsync(deadline.Token);
+            var internalUploader = !partnerMatches && await db.AdminUsers.AsNoTracking()
+                .AnyAsync(user => user.Id == job.UploadedByUserId &&
+                    user.Audience == AdministrativeAudiences.Internal && user.State == "active", deadline.Token);
+            if (internalUploader)
+            {
+                result = JsonSerializer.Serialize(ocr.Fields);
+            }
+            else
+            {
+                if (!partnerMatches || !await permissions.IsAllowedAsync(job.UploadedByUserId, grant, deadline.Token))
+                    throw new ContractOcrException("ai_not_authorized");
+                const string activity = "extracao-dados-bancarios";
+                var settings = await db.Set<AiPrompt>().AsNoTracking().SingleOrDefaultAsync(x => x.Activity == activity, deadline.Token);
+                var key = configuration["OpenRouter:ApiKey"];
+                if (settings is null || string.IsNullOrWhiteSpace(key))
+                    throw new ContractOcrException("ai_not_configured");
+                // The document ID is the idempotency key: a lost response is never sent again automatically.
+                if (await db.Set<AiUsage>().AnyAsync(x => x.Id == job.DocumentId, deadline.Token))
+                    throw new ContractOcrException("ai_already_attempted");
+                var usage = new AiUsage(job.DocumentId, activity, settings.Model, clock.GetUtcNow(), null, "pending");
+                db.Add(usage);
+                await db.SaveChangesAsync(deadline.Token);
+                aiAttempted = true;
+                AiContractResult? response = null;
+                try
+                {
+                    if (!await db.Attendances.AnyAsync(row => row.Id == job.AttendanceId && !row.IsDeleted &&
+                            db.PartnerContacts.Any(contact => contact.PartnerId == row.PartnerId &&
+                                db.AdminUsers.Any(user => user.Id == job.UploadedByUserId &&
+                                    user.PartnerContactId == contact.Id)), deadline.Token) ||
+                        !await permissions.IsAllowedAsync(job.UploadedByUserId, grant, deadline.Token))
+                        throw new ContractOcrException("ai_not_authorized");
+                    response = await ai.ExtractAsync(key, settings.Model, settings.Prompt, ocr.Pages, deadline.Token);
+                }
+                finally
+                {
+                    using var recordDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    db.Entry(usage).CurrentValues.SetValues(usage with
+                    {
+                        CostUsd = response?.CostUsd,
+                        Status = response?.Fields is null ? "failed" : "completed"
+                    });
+                    await db.SaveChangesAsync(recordDeadline.Token);
+                }
+                if (response.Fields is null) throw new ContractOcrException("ai_invalid_response");
+                result = JsonSerializer.Serialize(AiEvidenceValidator.Merge(ocr.Fields, ocr.Pages, response.Fields));
+            }
         }
         catch (ContractOcrException exception)
         {
@@ -92,9 +153,14 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
             failure = "processing_timeout";
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested &&
+            exception is InvalidDataException or JsonException or NotSupportedException)
+        {
+            failure = "ai_invalid_response";
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested &&
             exception is IOException or HttpRequestException)
         {
-            failure = "document_unavailable";
+            failure = aiAttempted ? "ai_unavailable" : "document_unavailable";
         }
 
         var owned = db.ContractExtractions.Where(row => row.DocumentId == job.DocumentId &&

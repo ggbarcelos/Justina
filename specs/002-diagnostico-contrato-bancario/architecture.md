@@ -17,6 +17,8 @@ O worker copia o PDF privado para um diretório temporário exclusivo, confere o
 
 A transcrição completa fica na memória e nos arquivos temporários do worker durante o processamento. Só os campos selecionados, suas páginas e os trechos de evidência seguem para o registro privado. O worker continua usando limites de páginas, tamanho e tempo de execução. Trechos do contrato e erros brutos dos processos ficam fora dos logs.
 
+Para contratos anexados por parceiros, após OCR o worker consulta a ação `extracao-dados-bancarios` e envia o texto das páginas ao modelo configurado no OpenRouter. A permissão específica `ai/document/extract` deve estar concedida ao contato e dentro do escopo do parceiro; ambos são revalidados imediatamente antes do envio. O vínculo ao atendimento também é conferido. A chamada exige provedores com retenção zero, sem coleta e sem fallback, limita o conteúdo e registra o custo informado pelo provedor. Cada documento recebe no máximo uma tentativa automática paga; uma resposta incerta não é reenviada automaticamente. O modelo retorna propostas para revisão, com página e trecho literal. A validação só aceita valores presentes na evidência e evidências encontradas no texto ou OCR da página; divergências ficam pendentes. Não há leitura visual pela IA nem envio da planilha. Anexos internos mantêm a extração local.
+
 Em `ready_for_review`, o resultado persiste os campos e suas evidências como JSON estruturado na tabela, junto ao estado e aos metadados de execução. O lote de campos faz parte de uma versão documental imutável. A aprovação e a emissão do PDF pertencem à fatia seguinte. As duas pendências de homologação e transição da especificação continuam abertas e precedem a substituição do CRM em produção.
 
 
