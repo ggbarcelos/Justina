@@ -32,6 +32,46 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         };
     }
 
+    public async Task<IResult> ModelsAsync(CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://openrouter.ai/api/v1/models");
+        var key = configuration["OpenRouter:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(key))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        try
+        {
+            using var response = await clients.CreateClient("OpenRouterInference").SendAsync(request, ct);
+            response.EnsureSuccessStatusCode();
+            using var body = await response.Content.ReadFromJsonAsync<JsonDocument>(ct);
+            if (body is null || !body.RootElement.TryGetProperty("data", out var data) ||
+                data.ValueKind != JsonValueKind.Array)
+                return Results.Problem("Catálogo de modelos indisponível.", statusCode: 502);
+            var models = data.EnumerateArray().Select(model =>
+            {
+                var prices = model.GetProperty("pricing");
+                return new
+                {
+                    id = model.GetProperty("id").GetString(),
+                    name = model.GetProperty("name").GetString(),
+                    promptPerMillion = Price(prices, "prompt"),
+                    completionPerMillion = Price(prices, "completion")
+                };
+            }).Where(model => model.id is not null)
+              .OrderBy(model => model.name, StringComparer.OrdinalIgnoreCase).ToArray();
+            return Results.Ok(models);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException)
+        {
+            return Results.Problem("Catálogo de modelos indisponível.", statusCode: 502);
+        }
+    }
+
+    private static decimal? Price(JsonElement prices, string name) =>
+        prices.TryGetProperty(name, out var value) &&
+        decimal.TryParse(value.GetString(), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var price)
+            ? price * 1_000_000 : null;
+
     private async Task<decimal> ThresholdAsync(CancellationToken ct) =>
         (await db.Set<AiBudget>().FindAsync([1], ct))?.AlertBelowUsd ?? 2m;
 
@@ -119,6 +159,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
             return await next(context);
         });
         group.MapGet("/access", () => Results.NoContent());
+        group.MapGet("/models", (OpenRouterAdministration handler, CancellationToken ct) => handler.ModelsAsync(ct));
         group.MapGet("/", (OpenRouterAdministration handler, CancellationToken ct) => handler.ReadAsync(ct));
         group.MapPut("/prompt", async (AiPrompt prompt, OpenRouterAdministration handler, CancellationToken ct) =>
         {
