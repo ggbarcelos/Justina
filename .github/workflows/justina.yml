@@ -68,6 +68,8 @@ jobs:
         id: build
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MANAGEMENT_KEY: ${{ secrets.OPENROUTER_MANAGEMENT_KEY }}
         run: |
           set -euo pipefail
           printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
@@ -124,6 +126,8 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MANAGEMENT_KEY: ${{ secrets.OPENROUTER_MANAGEMENT_KEY }}
           API_IMAGE: ${{ needs.publish.outputs.api }}
           WORKER_IMAGE: ${{ needs.publish.outputs.worker }}
           DASHBOARD_IMAGE: ${{ needs.publish.outputs.dashboard }}
@@ -150,5 +154,10 @@ jobs:
 
           tar -C "$stage" -cf - compose.yml proxy.conf deploy.sh images.env provision-storage.sh |
             "${ssh_vps[@]}" "umask 077 && mkdir -p '$release_dir' && tar -xf - -C '$release_dir'"
-          printf '%s\n' "$GHCR_TOKEN" |
-            "${ssh_vps[@]}" "bash '$release_dir/deploy.sh' '$DEPLOY_MODE' '$GITHUB_ACTOR'"
+          printf '%s\n' "$OPENROUTER_API_KEY" "$OPENROUTER_MANAGEMENT_KEY" "$GHCR_TOKEN" |
+            "${ssh_vps[@]}" "
+              IFS= read -r openrouter_api_key &&
+              IFS= read -r openrouter_management_key &&
+              { if [ -n \"\$openrouter_api_key\" ]; then export OPENROUTER_API_KEY=\"\$openrouter_api_key\"; fi; } &&
+              { if [ -n \"\$openrouter_management_key\" ]; then export OPENROUTER_MANAGEMENT_KEY=\"\$openrouter_management_key\"; fi; } &&
+              exec bash '$release_dir/deploy.sh' '$DEPLOY_MODE' '$GITHUB_ACTOR'"
