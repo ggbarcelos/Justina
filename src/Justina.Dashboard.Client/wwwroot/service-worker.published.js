@@ -33,7 +33,9 @@ function isSafeShellAsset(rawUrl) {
         return false;
     }
 
-    if (url.origin !== self.location.origin || url.search || url.hash || !url.pathname.startsWith(scopePath)
+    const versionedStyles = url.pathname === new URL('Justina.Dashboard.Client.styles.css', scopeUrl).pathname
+        && url.search === '?v=20261130-openrouter';
+    if (url.origin !== self.location.origin || (url.search && !versionedStyles) || url.hash || !url.pathname.startsWith(scopePath)
         || /%(?:2f|5c|2e)/i.test(url.pathname)) {
         return false;
     }
@@ -136,9 +138,23 @@ async function handleFetch(request) {
         }
     }
 
+    // The HTML shell is network-first. Keep its CSS in sync when a new
+    // deployment is available, even while an older worker is still active.
+    if (url.pathname === new URL('Justina.Dashboard.Client.styles.css', scopeUrl).pathname
+        && (url.search === '' || url.search === '?v=20261130-openrouter')) {
+        try {
+            return await fetch(request, { cache: 'no-cache' });
+        } catch (error) {
+            const cache = await caches.open(cacheName);
+            const cached = await cache.match(request, { ignoreSearch: true });
+            if (cached) return cached;
+            throw error;
+        }
+    }
+
     if (isSafeShellAsset(url.href)) {
         const cache = await caches.open(cacheName);
-        const cached = await cache.match(request);
+        const cached = await cache.match(request, { ignoreSearch: true });
         if (cached) {
             return cached;
         }
