@@ -6,7 +6,7 @@ namespace Justina.UnitTests.Access;
 public sealed class JustinaAdministrationCatalogTests
 {
     [Fact]
-    public void Catalog_keeps_required_action_keys_explicit_and_ai_actions_disabled_pending_policy()
+    public void Catalog_allows_document_ai_extraction_but_keeps_other_ai_actions_disabled()
     {
         var catalog = JustinaAdministrationCatalog.Default;
         var assignableGrants = new[]
@@ -18,13 +18,13 @@ public sealed class JustinaAdministrationCatalogTests
             Grant("meetings", "meeting", "consult"),
             Grant("meetings", "meeting", "confirm"),
             Grant("meetings", "meeting", "reschedule"),
-            Grant("proposals", "proposal", "response.record.external")
+            Grant("proposals", "proposal", "response.record.external"),
+            Grant("ai", "document", "extract")
         };
         var disabledGrants = new[]
         {
             Grant("ai", "workflow", "minutes.generate"),
-            Grant("ai", "workflow", "precontract.generate"),
-            Grant("ai", "document", "extract")
+            Grant("ai", "workflow", "precontract.generate")
         };
 
         foreach (var grant in assignableGrants)

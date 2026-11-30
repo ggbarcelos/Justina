@@ -18,7 +18,9 @@ internal static partial class LocalContractOcr
     private const int MaximumImageSide = 3508;
     private const long MaximumTextBytesPerPage = 256_000;
 
-    public static async Task<ContractFields> ReadAsync(
+    public sealed record OcrResult(ContractFields Fields, ContractPageText[] Pages);
+
+    public static async Task<OcrResult> ReadAsync(
         Stream content, long expectedLength, string checksum, DateOnly asOf, CancellationToken cancellationToken)
     {
         var directory = Directory.CreateTempSubdirectory("justina-ocr-");
@@ -55,7 +57,7 @@ internal static partial class LocalContractOcr
             if (fields.Extracted.Length == 0 && !pages.Any(page => ContractFieldExtractor.HasUsefulText(page.Text)
                 || page.RecognizedText is { } recognized && ContractFieldExtractor.HasUsefulText(recognized)))
                 throw new ContractOcrException("no_readable_text");
-            return fields;
+            return new OcrResult(fields, pages);
         }
         finally
         {

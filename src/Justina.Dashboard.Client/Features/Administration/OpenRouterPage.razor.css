@@ -79,6 +79,7 @@
 .router-selected-model { background:#edf5ef; border-radius:.4rem; color:var(--green); font-size:.8rem; margin:.75rem 0 0; overflow-wrap:anywhere; padding:.55rem .7rem; }
 .router-field--prompt textarea { line-height:1.65; min-height:12rem; resize:vertical; }
 .router-form__footer { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; flex-wrap:wrap; border-top:1px solid var(--edge); background:#fbfdfb; padding:1.25rem 2rem; }
+.router-form__status { flex:0 0 100%; margin:0; color:var(--green); font-size:.875rem; font-weight:650; }
 .router-toggle { display:flex; align-items:center; gap:.7rem; margin:0; cursor:pointer; }
 .router-toggle input { accent-color:var(--green); flex:0 0 auto; width:1.15rem; height:1.15rem; }
 .router-toggle span { display:grid; gap:.12rem; }

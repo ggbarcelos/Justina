@@ -30,6 +30,7 @@ builder.Services.AddMinutesFeature();
 builder.Services.AddPreContractsFeature();
 builder.Services.AddNotificationMessaging();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient<Justina.Api.Features.ContractExtraction.OpenRouterContractClient>();
 builder.Services.AddHostedService<Worker>();
 builder.Services.AddHostedService<ContractOcrWorker>();
 builder.Services.AddHostedService<NotificationDeliveryWorker>();

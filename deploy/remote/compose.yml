@@ -63,6 +63,7 @@ services:
     environment:
       <<: *backend
       DOTNET_ENVIRONMENT: ${JUSTINA_APP_ENVIRONMENT:-Production}
+      OpenRouter__ApiKey: ${OPENROUTER_API_KEY:-}
       Notifications__Push__Internal__Vapid__Subject: ${INTERNAL_VAPID_SUBJECT:-}
       Notifications__Push__Internal__Vapid__PublicKey: ${INTERNAL_VAPID_PUBLIC_KEY:-}
       Notifications__Push__Internal__Vapid__PrivateKey: ${INTERNAL_VAPID_PRIVATE_KEY:-}
