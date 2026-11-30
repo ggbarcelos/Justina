@@ -5,6 +5,23 @@ namespace Justina.UnitTests.Documents;
 public sealed class AiEvidenceValidatorTests
 {
     [Fact]
+    public void AcceptsAdditionalReviewFieldsOnlyWithLiteralPageEvidence()
+    {
+        var pages = new[] { new ContractPageText("Juros: 12% ao ano. Vencimento final: 31/12/2030.") };
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["contract_interest_period"]), pages,
+        [
+            new("annual_interest", "12%", 1, "Juros: 12% ao ano"),
+            new("contract_interest_period", "ao ano", 1, "Juros: 12% ao ano"),
+            new("final_due_date", "31/12/2030", 1, "Vencimento final: 31/12/2030"),
+            new("renegotiation", "sim", 1, "renegociação: sim")
+        ]);
+
+        Assert.Equal(3, result.Extracted.Length);
+        Assert.DoesNotContain(result.Extracted, field => field.Key == "renegotiation");
+        Assert.Empty(result.Pending);
+    }
+
+    [Fact]
     public void AcceptsOnlyKnownFieldsWithEvidenceOnTheIndicatedPage()
     {
         var local = new ContractFields([], ["institution", "borrower"]);
