@@ -28,6 +28,37 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+        modelBuilder.Entity("Justina.Api.Features.OpenRouter.AiPrompt", b =>
+        {
+            b.Property<string>("Activity").IsRequired().HasColumnType("text");
+            b.Property<string>("Model").IsRequired().HasColumnType("text");
+            b.Property<string>("Prompt").IsRequired().HasColumnType("text");
+            b.Property<bool>("Enabled").HasColumnType("boolean");
+            b.HasKey("Activity");
+            b.ToTable("ai_prompts", "justina");
+        });
+
+        modelBuilder.Entity("Justina.Api.Features.OpenRouter.AiBudget", b =>
+        {
+            b.Property<int>("Id").HasColumnType("integer");
+            b.Property<decimal>("AlertBelowUsd").HasColumnType("numeric");
+            b.HasKey("Id");
+            b.ToTable("ai_budget", "justina");
+        });
+
+        modelBuilder.Entity("Justina.Api.Features.OpenRouter.AiUsage", b =>
+        {
+            b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+            b.Property<string>("Activity").IsRequired().HasColumnType("text");
+            b.Property<string>("Model").IsRequired().HasColumnType("text");
+            b.Property<DateTimeOffset>("At").HasColumnType("timestamp with time zone");
+            b.Property<decimal?>("CostUsd").HasColumnType("numeric");
+            b.Property<string>("Status").IsRequired().HasColumnType("text");
+            b.HasKey("Id");
+            b.HasIndex("At");
+            b.ToTable("ai_usage", "justina");
+        });
+
         modelBuilder.Entity("Justina.Api.Features.Access.AccessLevelDefinitionEntity", b =>
             {
                 b.Property<Guid>("Id")

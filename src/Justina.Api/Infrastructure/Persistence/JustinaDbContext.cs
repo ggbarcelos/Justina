@@ -1,3 +1,4 @@
+using Justina.Api.Features.OpenRouter;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.AspNetCore.Identity;
@@ -82,6 +83,10 @@ public sealed class JustinaDbContext(DbContextOptions<JustinaDbContext> options)
     {
         modelBuilder.HasDefaultSchema(SchemaName);
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<AiPrompt>().ToTable("ai_prompts").HasKey(x => x.Activity);
+        modelBuilder.Entity<AiBudget>().ToTable("ai_budget").HasKey(x => x.Id);
+        modelBuilder.Entity<AiBudget>().Property(x => x.Id).ValueGeneratedNever();
+        modelBuilder.Entity<AiUsage>().ToTable("ai_usage").HasIndex(x => x.At);
         IdentityConfiguration.ConfigureModel(modelBuilder, SchemaName);
         modelBuilder.ApplyConfiguration(new AttendanceEventConfiguration());
         modelBuilder.ApplyConfiguration(new ExternalOperationConfiguration());

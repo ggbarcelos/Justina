@@ -1,3 +1,5 @@
+using Justina.Api.Features.OpenRouter;
+using Justina.Api.Infrastructure.OpenRouter;
 using Justina.Api.Infrastructure.Microsoft365;
 using Justina.Api.Features.Scheduling;
 using Justina.Api.Infrastructure.Http;
@@ -43,6 +45,11 @@ if (bootstrapMode || resendBootstrapMode)
 
 builder.Services.AddApiDefaults();
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient<OpenRouterCreditsClient>(client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHttpClient("OpenRouterInference", client => client.Timeout = TimeSpan.FromSeconds(45))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<OpenRouterAdministration>();
 builder.Services.AddJustinaAccessSecurity();
 builder.Services.AddResourceAuthorization();
 builder.Services.AddAccessEndpointHandlers();
@@ -100,6 +107,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapAccessEndpoints();
+OpenRouterAdministration.Map(app);
 app.MapLeadEndpoints();
 app.MapHub<LeadCrmHub>($"{ApiDefaults.ApiV1Prefix}/hubs/lead-crm")
     .RequireAuthorization(policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
