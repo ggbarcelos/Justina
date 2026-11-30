@@ -44,17 +44,17 @@
         <section class="router-section" aria-labelledby="router-prompts-title">
             <div class="router-section__heading">
                 <div>
-                    <h2 id="router-prompts-title">Prompts e modelos</h2>
-                    <p>Selecione uma atividade para editar ou cadastre uma nova.</p>
+                    <h2 id="router-prompts-title">Ações de IA</h2>
+                    <p>Configure um prompt e um modelo para cada ação da Justina, como extração de dados e diagnóstico.</p>
                 </div>
                 <a class="router-link" href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer">Catálogo OpenRouter <span aria-hidden="true">↗</span></a>
             </div>
             <div class="router-editor">
-                <nav class="router-activities" aria-label="Atividades de IA">
-                    <div class="router-activities__heading"><h3>Atividades</h3><span>@data.Prompts.Length</span></div>
+                <nav class="router-activities" aria-label="Configurações das ações de IA">
+                    <div class="router-activities__heading"><h3>Ações configuradas</h3><span>@data.Prompts.Length</span></div>
                     @if (data.Prompts.Length == 0)
                     {
-                        <p class="router-empty">Nenhuma atividade cadastrada.</p>
+                        <p class="router-empty">Nenhuma ação cadastrada. Crie uma configuração para cada processo que usará IA.</p>
                     }
                     else
                     {
@@ -62,27 +62,27 @@
                             @foreach (var item in data.Prompts)
                             {
                                 <li @key="item.Activity">
-                                    <button type="button" class="router-activity @(item.Activity == _activity ? "router-activity--selected" : "")"
-                                            aria-pressed="@(item.Activity == _activity)" disabled="@_busy" @onclick="() => Edit(item)">
+                                    <button type="button" class="router-activity @(_editingExisting && item.Activity == _activity ? "router-activity--selected" : "")"
+                                            aria-pressed="@(_editingExisting && item.Activity == _activity)" disabled="@_busy" @onclick="() => Edit(item)">
                                         <span class="router-activity__title">@item.Activity</span>
                                         <span class="router-activity__model">@item.Model</span>
-                                        <span class="router-activity__state @(item.Enabled ? "router-activity__state--on" : "")">@(item.Enabled ? "Ativa" : "Inativa")</span>
+                                        <span class="router-activity__state @(item.Enabled ? "router-activity__state--on" : "")">@(item.Enabled ? "Teste habilitado" : "Teste desabilitado")</span>
                                     </button>
                                 </li>
                             }
                         </ul>
                     }
-                    <button type="button" class="router-new" disabled="@_busy" @onclick="NewPrompt">Criar atividade</button>
+                    <button type="button" class="router-new" disabled="@_busy" @onclick="NewPrompt">Criar outra ação</button>
                 </nav>
                 <div class="router-form">
                     <div class="router-form__heading">
-                        <div><h3>@(string.IsNullOrEmpty(_activity) ? "Nova atividade" : "Configurar atividade")</h3><p>Escolha o modelo e escreva as instruções que serão usadas nesta atividade.</p></div>
+                        <div><h3>@(_editingExisting ? $"Configurar {_activity}" : "Nova ação de IA")</h3><p>Cada ação mantém seu próprio prompt e modelo. Selecione outra ação na lista para editar a configuração dela.</p><p class="router-form__scope">A demonstração usa dados fictícios. O uso em um processo real requer a integração desse processo com a ação cadastrada.</p></div>
                     </div>
                     <div class="router-form__body">
                         <div class="router-field">
-                            <label for="ai-activity">Código da atividade</label>
-                            <input id="ai-activity" maxlength="64" @bind="_activity" placeholder="Ex.: resumo-reuniao" autocomplete="off" />
-                            <p class="router-hint">Identificador usado para registrar o consumo desta atividade.</p>
+                            <label for="ai-activity">Código da ação</label>
+                            <input id="ai-activity" maxlength="64" @bind="_activity" placeholder="Ex.: extracao-dados-bancarios" autocomplete="off" readonly="@_editingExisting" aria-describedby="ai-activity-hint" />
+                            <p class="router-hint" id="ai-activity-hint">@(_editingExisting ? "O código identifica esta ação no processo e no relatório de consumo." : "Use letras, números, hífen ou sublinhado. Crie um código diferente para cada ação, como extracao-dados-bancarios e diagnostico-contrato.")</p>
                         </div>
                         <div class="router-field router-field--model">
                             <div class="router-field__heading"><label for="ai-model-search">Modelo</label><span>@_models.Length disponíveis</span></div>
@@ -116,16 +116,16 @@
                             <p class="router-hint">Valores em USD informados pelo OpenRouter. O custo real depende dos tokens consumidos.</p>
                         </div>
                         <div class="router-field router-field--prompt">
-                            <div class="router-field__heading"><label for="ai-prompt">Instruções para o modelo</label><span>@_prompt.Length / 8000</span></div>
+                            <div class="router-field__heading"><label for="ai-prompt">Prompt desta ação</label><span>@_prompt.Length / 8000</span></div>
                             <textarea id="ai-prompt" rows="8" maxlength="8000" @bind="_prompt" @bind:event="oninput" placeholder="Descreva o objetivo, as regras e o formato da resposta esperada..."></textarea>
                             <p class="router-hint">Escreva somente instruções. Não inclua dados de clientes.</p>
                         </div>
                     </div>
                     <div class="router-form__footer">
-                        <label class="router-toggle"><input type="checkbox" @bind="_enabled" /><span><strong>Habilitar demonstração</strong><small>Permite testar a atividade com dados fictícios.</small></span></label>
+                        <label class="router-toggle"><input type="checkbox" @bind="_enabled" /><span><strong>Habilitar demonstração</strong><small>Permite testar esta ação com dados fictícios.</small></span></label>
                         <div class="router-actions">
                             <button type="button" class="router-secondary" disabled="@(_busy || !data.Prompts.Any(x => x.Activity == _activity && x.Enabled))" @onclick="RunSample">Executar exemplo</button>
-                            <button type="button" class="router-primary" disabled="@_busy" @onclick="SavePrompt">Salvar atividade</button>
+                            <button type="button" class="router-primary" disabled="@_busy" @onclick="SavePrompt">Salvar configuração</button>
                         </div>
                     </div>
                     @if (_answer is not null) { <div class="router-answer"><strong>Resposta do modelo</strong><p>@_answer</p></div> }
@@ -136,7 +136,7 @@
         <section class="router-section" aria-labelledby="router-usage-title">
             <div class="router-section__heading">
                 <div>
-                    <h2 id="router-usage-title">Consumo por atividade</h2>
+                <h2 id="router-usage-title">Consumo por ação</h2>
                     <p>Últimos 30 dias de uso registrado pelo Justina.</p>
                 </div>
             </div>
@@ -147,8 +147,8 @@
             else
             {
                 <div class="router-table-wrap"><table class="router-table">
-                    <caption>Totais por atividade nos últimos 30 dias</caption>
-                    <thead><tr><th scope="col">Atividade</th><th scope="col">Execuções</th><th scope="col">Custo apurado</th><th scope="col">Sem custo informado</th></tr></thead>
+                    <caption>Totais por ação nos últimos 30 dias</caption>
+                    <thead><tr><th scope="col">Ação</th><th scope="col">Execuções</th><th scope="col">Custo apurado</th><th scope="col">Sem custo informado</th></tr></thead>
                     <tbody>@foreach (var row in data.Totals) { <tr @key="row.Activity"><th scope="row">@row.Activity</th><td>@row.Count</td><td>@Usd(row.CostUsd)</td><td>@row.Unknown</td></tr> }</tbody>
                 </table></div>
             }
@@ -161,7 +161,7 @@
             {
                 <div class="router-table-wrap"><table class="router-table">
                     <caption>Últimas 100 execuções nos últimos 30 dias, horário UTC</caption>
-                    <thead><tr><th scope="col">Data (UTC)</th><th scope="col">Atividade</th><th scope="col">Modelo</th><th scope="col">Custo</th><th scope="col">Estado</th></tr></thead>
+                    <thead><tr><th scope="col">Data (UTC)</th><th scope="col">Ação</th><th scope="col">Modelo</th><th scope="col">Custo</th><th scope="col">Estado</th></tr></thead>
                     <tbody>@foreach (var row in data.Recent) { <tr @key="row.At"><td>@row.At.ToString("dd/MM/yyyy HH:mm")</td><td>@row.Activity</td><td>@row.Model</td><td>@Usd(row.CostUsd)</td><td>@StatusLabel(row.Status)</td></tr> }</tbody>
                 </table></div>
             }
@@ -183,6 +183,7 @@
     private Model[] _models = [];
     private string _modelSearch = "";
     private string? _modelsError;
+    private bool _editingExisting;
     private IEnumerable<Model> FilteredModels => _models
         .Where(item => string.IsNullOrWhiteSpace(_modelSearch) ||
             item.Name.Contains(_modelSearch, StringComparison.OrdinalIgnoreCase) ||
@@ -192,8 +193,10 @@
     protected override Task OnInitializedAsync() => Perform(Load);
     private async Task Load()
     {
+        var firstLoad = _data is null;
         _data = await Http.GetFromJsonAsync<DashboardData>(Api + "/");
         _threshold = _data?.Threshold ?? 2m;
+        if (firstLoad && _data?.Prompts.FirstOrDefault() is { } firstPrompt) Edit(firstPrompt);
         try
         {
             _models = await Http.GetFromJsonAsync<Model[]>(Api + "/models") ?? [];
@@ -205,20 +208,40 @@
         }
     }
 
-    private void Edit(Prompt item) => (_activity, _model, _prompt, _enabled) = (item.Activity, item.Model, item.PromptText, item.Enabled);
-    private void NewPrompt() => (_activity, _model, _prompt, _enabled, _answer) = ("", "", "", false, null);
+    private void Edit(Prompt item)
+    {
+        (_activity, _model, _prompt, _enabled) = (item.Activity, item.Model, item.PromptText, item.Enabled);
+        _editingExisting = true;
+        _modelSearch = "";
+        _answer = null;
+    }
+    private void NewPrompt()
+    {
+        (_activity, _model, _prompt, _enabled, _answer) = ("", "", "", false, null);
+        _editingExisting = false;
+        _modelSearch = "";
+    }
     private Task SaveBudget() => Perform(async () =>
     {
         using var response = await Send(HttpMethod.Put, "/budget", new { id = 1, alertBelowUsd = _threshold });
         await Load();
         _status = "Limite salvo.";
     });
-    private Task SavePrompt() => Perform(async () =>
+    private Task SavePrompt()
     {
-        using var response = await Send(HttpMethod.Put, "/prompt", new { activity = _activity, model = _model, prompt = _prompt, enabled = _enabled });
-        await Load();
-        _status = "Prompt salvo.";
-    });
+        if (!_editingExisting && _data?.Prompts.Any(x => x.Activity.Equals(_activity, StringComparison.OrdinalIgnoreCase)) == true)
+        {
+            _status = "Já existe uma ação com este código. Selecione-a na lista para editar ou use outro código.";
+            return Task.CompletedTask;
+        }
+        return Perform(async () =>
+        {
+            using var response = await Send(HttpMethod.Put, "/prompt", new { activity = _activity, model = _model, prompt = _prompt, enabled = _enabled });
+            await Load();
+            if (_data?.Prompts.FirstOrDefault(x => x.Activity == _activity) is { } saved) Edit(saved);
+            _status = $"Configuração da ação {_activity} salva.";
+        });
+    }
     private Task RunSample() => Perform(async () =>
     {
         _answer = null;

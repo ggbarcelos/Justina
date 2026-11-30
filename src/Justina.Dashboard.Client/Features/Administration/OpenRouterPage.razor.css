@@ -53,10 +53,12 @@
 .router-form__heading { border-bottom:1px solid var(--edge); padding:1.6rem 2rem 1.35rem; }
 .router-form__heading h3 { color:var(--green); font-size:1.2rem; letter-spacing:-.01em; }
 .router-form__heading p { color:var(--muted); font-size:.9rem; line-height:1.45; margin:.35rem 0 0; }
+.router-form__heading .router-form__scope { font-size:.8rem; margin-top:.7rem; }
 .router-form__body { display:grid; gap:1.5rem; padding:1.7rem 2rem 1.8rem; }
 .router-field { min-width:0; }
 .router-field label { display:block; color:var(--ink); font-size:.875rem; font-weight:700; margin-bottom:.5rem; }
 .router-field input,.router-field textarea { display:block; width:100%; }
+.router-field input[readonly] { background:#f4f7f5; color:#475e51; cursor:default; }
 .router-field:not(.router-field--model):not(.router-field--prompt) { max-width:32rem; }
 .router-field__heading { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; }
 .router-field__heading span { color:var(--muted); font-size:.78rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
