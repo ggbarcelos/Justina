@@ -301,3 +301,15 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+.management-ai-access {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--justina-line);
+}
+
+.management-ai-access p { font-size: .875rem; line-height: 1.4; }

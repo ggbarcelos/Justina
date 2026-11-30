@@ -1160,7 +1160,8 @@ public static class AdministrationEndpoints
                 effectiveGrants.Length > 0,
                 canActivate,
                 canActivate && contact.State == PartnerContactState.Active,
-                partner.AccessRevision));
+                partner.AccessRevision,
+                assignment?.SnapshotGrants ?? Array.Empty<PermissionGrant>()));
     }
 
     private static PartnerResponse ToResponse(Partner partner) => new(
@@ -1456,7 +1457,8 @@ public static class AdministrationEndpoints
         bool HasEffectiveGrants,
         bool CanActivate,
         bool CanAuthenticate,
-        long PartnerAccessRevision);
+        long PartnerAccessRevision,
+        IReadOnlyList<PermissionGrant>? SnapshotGrants = null);
 
     private sealed record AccessLevelResponse(
         Guid Id,

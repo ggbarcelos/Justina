@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text.Json;
 using Justina.Api.Features.ContractExtraction;
 using Justina.Api.Features.Documents;
+using Justina.Api.Features.OpenRouter;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.Infrastructure.Storage;
@@ -70,6 +71,42 @@ public sealed class InitialDocumentTests
             using var status = JsonDocument.Parse(await internalRead.Content.ReadAsStringAsync(token));
             Assert.Equal(ContractExtractionEntity.Pending, status.RootElement.GetProperty("status").GetString());
 
+            var retryPath = $"{path}/retry";
+            using var partnerRetry = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post,
+                retryPath, partner.CsrfToken, new { }, token);
+            Assert.Equal(HttpStatusCode.Forbidden, partnerRetry.StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                await db.ContractExtractions.Where(row => row.DocumentId == documentId)
+                    .ExecuteUpdateAsync(set => set
+                        .SetProperty(row => row.Status, ContractExtractionEntity.Failed)
+                        .SetProperty(row => row.FailureCode, "ai_not_authorized"), token);
+            }
+            using var retry = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                retryPath, csrf, new { }, token);
+            Assert.Equal(HttpStatusCode.NoContent, retry.StatusCode);
+            using var repeatRetry = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                retryPath, csrf, new { }, token);
+            Assert.Equal(HttpStatusCode.Conflict, repeatRetry.StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                await db.ContractExtractions.Where(row => row.DocumentId == documentId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.Status, ContractExtractionEntity.Failed)
+                        .SetProperty(row => row.FailureCode, "ai_not_authorized"), token);
+                db.Add(new AiUsage(documentId, "extracao-dados-bancarios", "test/model", DateTimeOffset.UtcNow, null, "pending"));
+                await db.SaveChangesAsync(token);
+            }
+            using var chargedRetry = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                retryPath, csrf, new { }, token);
+            Assert.Equal(HttpStatusCode.Conflict, chargedRetry.StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                await db.Set<AiUsage>().Where(item => item.Id == documentId).ExecuteDeleteAsync(token);
+            }
+
             var fields = JsonSerializer.Serialize(new ContractFields(
                 [new("contract_number", "00042-A", 2, "Número do contrato: 00042-A")], ["current_balance"]));
             await using (var scope = factory.Services.CreateAsyncScope())
@@ -79,6 +116,7 @@ public sealed class InitialDocumentTests
                     .ExecuteUpdateAsync(set => set
                         .SetProperty(row => row.Status, ContractExtractionEntity.Ready)
                         .SetProperty(row => row.Attempt, 1)
+                        .SetProperty(row => row.FailureCode, (string?)null)
                         .SetProperty(row => row.ResultJson, fields), token);
                 Assert.Equal(1, updated);
             }

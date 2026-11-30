@@ -4,6 +4,7 @@ using Justina.AdminCore.Administration;
 using Justina.Api.Features.Access;
 using Justina.Api.Features.ContractExtraction;
 using Justina.Api.Features.Leads;
+using Justina.Api.Features.OpenRouter;
 using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.Persistence;
@@ -316,6 +317,33 @@ public sealed class InitialDocumentHandler(
             extraction.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson),
             ContractReviewView.From(review), currentDocument == documentId &&
             extraction.Status is ContractExtractionEntity.Ready or ContractExtractionEntity.Failed));
+    }
+
+    public async Task<IResult> RetryContractExtractionAsync(
+        HttpContext context, Guid attendanceId, Guid documentId, CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor)) return Results.Unauthorized();
+        if (actor.Audience != PublicAudience.Internal ||
+            !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser))
+            return Results.Forbid();
+
+        var rows = dbContext.ContractExtractions.Where(row => row.DocumentId == documentId &&
+            row.Document.AttendanceId == attendanceId &&
+            dbContext.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted));
+        if (!await rows.AnyAsync(cancellationToken)) return Results.NotFound();
+
+        // Only failures before a paid request may be retried; never replace an existing review.
+        var updated = await rows.Where(row => row.Status == ContractExtractionEntity.Failed &&
+                (row.FailureCode == "ai_not_authorized" || row.FailureCode == "ai_not_configured") &&
+                !dbContext.Set<AiUsage>().Any(usage => usage.Id == documentId) &&
+                dbContext.ContractExtractions.Where(other => other.Document.AttendanceId == attendanceId)
+                    .OrderByDescending(other => other.Document.UploadedAt).ThenByDescending(other => other.DocumentId)
+                    .Select(other => other.DocumentId).FirstOrDefault() == documentId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.Status, ContractExtractionEntity.Pending)
+                .SetProperty(row => row.Attempt, 0)
+                .SetProperty(row => row.FailureCode, (string?)null), cancellationToken);
+        return updated == 1 ? Results.NoContent() : Results.Conflict();
     }
 
     public async Task<IResult> ListAsync(HttpContext context, Guid attendanceId, CancellationToken cancellationToken)

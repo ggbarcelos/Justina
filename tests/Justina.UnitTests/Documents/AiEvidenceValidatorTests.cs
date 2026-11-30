@@ -60,4 +60,14 @@ public sealed class AiEvidenceValidatorTests
         Assert.Empty(result.Extracted);
         Assert.Contains("institution", result.Pending);
     }
+
+    [Fact]
+    public void AcceptsEvidenceWhenOcrChangesWhitespace()
+    {
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["institution"]),
+            [new ContractPageText("Credor:\n  Banco    Exemplo")],
+            [new("institution", "Banco Exemplo", 1, "Credor: Banco Exemplo")]);
+
+        Assert.Equal("Banco Exemplo", Assert.Single(result.Extracted).Value);
+    }
 }

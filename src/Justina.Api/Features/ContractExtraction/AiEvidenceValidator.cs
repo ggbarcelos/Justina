@@ -11,7 +11,7 @@ public static class AiEvidenceValidator
             field.Page > 0 && field.Page <= pages.Count &&
             !string.IsNullOrWhiteSpace(field.Value) && field.Value.Length <= 1000 &&
             !string.IsNullOrWhiteSpace(field.Evidence) && field.Evidence.Length <= 1000 &&
-            field.Evidence.Contains(field.Value.Trim(), StringComparison.OrdinalIgnoreCase) &&
+            Contains(field.Evidence, field.Value) &&
             (Contains(pages[field.Page - 1].Text, field.Evidence) ||
              Contains(pages[field.Page - 1].RecognizedText, field.Evidence)))
             .GroupBy(field => field.Key, StringComparer.Ordinal).ToArray();
@@ -45,6 +45,12 @@ public static class AiEvidenceValidator
         return new ContractFields(localByKey.Values.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(), pending);
     }
 
-    private static bool Contains(string? source, string evidence) =>
-        source?.Contains(evidence.Trim(), StringComparison.OrdinalIgnoreCase) == true;
+    private static bool Contains(string? source, string evidence)
+    {
+        if (source is null) return false;
+        return Normalize(source).Contains(Normalize(evidence), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Normalize(string text) => string.Join(' ',
+        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }

@@ -308,7 +308,8 @@ internal sealed record EffectiveAccessDto(
     bool HasEffectiveGrants,
     bool CanActivate,
     bool CanAuthenticate,
-    long PartnerAccessRevision);
+    long PartnerAccessRevision,
+    IReadOnlyList<PermissionGrantDto>? SnapshotGrants = null);
 internal sealed record CreateTemplateRequestDto(string Name, string? Description);
 internal sealed record CreateTemplateVersionRequestDto(string? Content, string? ArtifactReference, string Service, string Type, long ExpectedVersion);
 internal sealed record PatchTemplateRequestDto(string? Name, string? Description, bool? Active, long? ExpectedVersion);

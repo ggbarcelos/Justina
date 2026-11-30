@@ -26,6 +26,74 @@ public partial class PartnerManagement : ComponentBase
     private bool _isLoadingContacts;
     private bool _isSavingPartner;
     private bool _isSavingContact;
+    private static readonly PermissionGrantDto ExtractAi = new("ai", "document", "extract");
+    private bool PartnerAiAllowed => _selectedPartner?.MaximumScope.Contains(ExtractAi) == true;
+    private static bool ContactAiAllowed(ContactDto contact) => contact.EffectiveAccess.Grants.Contains(ExtractAi);
+
+    private async Task TogglePartnerAiAsync()
+    {
+        if (_selectedPartner is not { } partner || _isSavingPartner) return;
+        var enable = !PartnerAiAllowed;
+        _isSavingPartner = true;
+        _error = _success = null;
+        try
+        {
+            var updated = await _api.PatchPartnerAsync(partner.Id, new PatchPartnerRequestDto(
+                partner.AccessRevision, null, null, null, null, null,
+                (enable ? partner.MaximumScope.Append(ExtractAi) : partner.MaximumScope.Where(grant => grant != ExtractAi)).Distinct().ToArray()));
+            if (updated is not null)
+            {
+                ReplacePartner(updated);
+                await ReloadContactsAsync();
+                _success = enable ? "Extração por IA permitida na parceria. Autorize os contatos que precisam usá-la."
+                    : "Extração por IA retirada do escopo da parceria.";
+            }
+        }
+        catch (AdministrationApiException exception) { _error = exception.Message; }
+        catch (HttpRequestException) { _error = "Não foi possível atualizar a permissão da parceria."; }
+        finally { _isSavingPartner = false; }
+    }
+
+    private async Task ToggleContactAiAsync(ContactDto contact)
+    {
+        if (_selectedPartner is not { } partner || _isSavingContact || !PartnerAiAllowed) return;
+        var enable = !ContactAiAllowed(contact);
+        _isSavingContact = true;
+        _error = _success = null;
+        try
+        {
+            var access = contact.EffectiveAccess;
+            if (access.SnapshotGrants is null || access.SnapshotGrants.Any(grant => !partner.MaximumScope.Contains(grant)))
+            {
+                _error = "Este contato tem uma configuração de acesso que precisa ser revisada antes de alterar a permissão de IA.";
+                return;
+            }
+            var catalog = await _api.GetAccessCatalogAsync(partner.Id);
+            var level = catalog?.Levels.SingleOrDefault(item =>
+                item.Id == access.AccessLevelId && item.Version == access.SelectedLevelVersion);
+            if (level is null || access.AssignmentRevision is null)
+            {
+                _error = "Não foi possível conferir o perfil atual do contato. Atualize a página antes de alterar o acesso.";
+                return;
+            }
+            var desired = (enable ? access.SnapshotGrants.Append(ExtractAi) : access.SnapshotGrants.Where(grant => grant != ExtractAi)).ToHashSet();
+            var adjustments = level.Grants.Concat(desired).Distinct()
+                .Where(grant => level.Grants.Contains(grant) != desired.Contains(grant))
+                .Select(grant => new PermissionAdjustmentDto(grant, desired.Contains(grant))).ToArray();
+            var setup = new AccessSetupDto(level.Id, level.Version, adjustments, access.VisibleMenus.ToArray());
+            var updated = await _api.PatchContactAsync(partner.Id, contact.Id,
+                new PatchContactRequestDto(contact.AccessRevision, access.AssignmentRevision,
+                    null, null, null, setup));
+            if (updated is not null)
+            {
+                await ReloadContactsAsync();
+                _success = enable ? "Extração por IA permitida para o contato." : "Extração por IA retirada do contato.";
+            }
+        }
+        catch (AdministrationApiException exception) { _error = exception.Message; }
+        catch (HttpRequestException) { _error = "Não foi possível atualizar a permissão do contato."; }
+        finally { _isSavingContact = false; }
+    }
 
     protected override async Task OnInitializedAsync()
     {

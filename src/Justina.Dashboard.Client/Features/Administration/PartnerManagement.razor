@@ -84,6 +84,15 @@ else
         </div>
     </section>
 
+    <section class="management-edit" aria-labelledby="ai-access-heading">
+        <h3 id="ai-access-heading">Extração de contratos por IA</h3>
+        <p>A parceria precisa permitir essa ação antes de concedê-la a um contato. Os contratos enviados por contatos autorizados serão processados pelo modelo configurado no OpenRouter. Retirar a permissão da parceria bloqueia essa ação para todos os contatos.</p>
+        <p><strong>@(PartnerAiAllowed ? "Permitida para a parceria" : "Não permitida para a parceria")</strong></p>
+        <button class="admin-button admin-button--secondary" type="button" @onclick="TogglePartnerAiAsync" disabled="@_isSavingPartner">
+            @(PartnerAiAllowed ? "Retirar permissão da parceria" : "Permitir extração para a parceria")
+        </button>
+    </section>
+
     @if (_confirmPartnerState is not null)
     {
         <section class="management-confirm" role="group" aria-label="Confirmar alteração do parceiro">
@@ -189,6 +198,12 @@ else
                                     @(contact.State == "blocked" ? "Desbloquear contato" : "Bloquear contato")
                                 </button>
                             }
+                        </div>
+                        <div class="management-ai-access">
+                            <p>Extração de contratos por IA: <strong>@(ContactAiAllowed(contact) ? "permitida" : "não permitida")</strong></p>
+                            <button class="admin-button admin-button--secondary" type="button"
+                                    disabled="@(_isSavingContact || !PartnerAiAllowed)"
+                                    @onclick="() => ToggleContactAiAsync(contact)">@(ContactAiAllowed(contact) ? "Retirar permissão do contato" : "Permitir para este contato")</button>
                         </div>
 
                         @if (_confirmContactId == contact.Id)
