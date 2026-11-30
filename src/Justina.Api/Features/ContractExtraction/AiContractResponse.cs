@@ -24,11 +24,11 @@ public static class AiContractResponse
                     !entry.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.String ||
                     !entry.TryGetProperty("page", out var page) || page.ValueKind != JsonValueKind.Number || !page.TryGetInt32(out var number) ||
                     !entry.TryGetProperty("evidence", out var evidence) || evidence.ValueKind != JsonValueKind.String)
-                    return false;
+                    continue;
                 result.Add(new ExtractedContractField(key.GetString()!, value.GetString()!, number, evidence.GetString()!));
             }
             fields = result.ToArray();
-            return true;
+            return fields.Length > 0 || entries.GetArrayLength() == 0;
         }
         catch (JsonException) { return false; }
     }
