@@ -4,4 +4,6 @@ Aplique as migrações pelo procedimento do ambiente. Configure os segredos da A
 
 Para conferir as configurações independentes, cadastre duas ações com códigos diferentes, como `extracao-dados-bancarios` e `diagnostico-contrato`, cada uma com prompt e modelo próprios. Selecione alternadamente as ações na lista e confirme que cada configuração preserva seus valores. O teste fictício é a única execução integrada nesta entrega; o cadastro das ações não executa a extração ou o diagnóstico reais.
 
+Na escolha do modelo, confira que a lista contém apenas famílias Claude e GPT com a maior versão de cada família disponível no catálogo e seus preços de entrada e saída. Uma configuração previamente salva com versão antiga deve ser sinalizada para troca sem apagar o prompt.
+
 O alerta é exibido ao consultar o painel. O relatório cobre o uso registrado pelo Justina nos últimos 30 dias. Custos podem ficar indisponíveis em falhas do provedor. A demonstração pode consumir créditos.

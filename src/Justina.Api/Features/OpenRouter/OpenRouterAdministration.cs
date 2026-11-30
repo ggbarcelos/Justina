@@ -46,19 +46,23 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
             if (body is null || !body.RootElement.TryGetProperty("data", out var data) ||
                 data.ValueKind != JsonValueKind.Array)
                 return Results.Problem("Catálogo de modelos indisponível.", statusCode: 502);
-            var models = data.EnumerateArray().Select(model =>
+            var models = data.EnumerateArray().Where(model =>
+            {
+                if (!model.TryGetProperty("endpoints", out var endpoints) || endpoints.ValueKind != JsonValueKind.Array)
+                    return false;
+                return endpoints.EnumerateArray().Any(endpoint =>
+                    endpoint.ValueKind == JsonValueKind.String &&
+                    endpoint.GetString() == "/api/v1/chat/completions");
+            }).Select(model =>
             {
                 var prices = model.GetProperty("pricing");
-                return new
-                {
-                    id = model.GetProperty("id").GetString(),
-                    name = model.GetProperty("name").GetString(),
-                    promptPerMillion = Price(prices, "prompt"),
-                    completionPerMillion = Price(prices, "completion")
-                };
-            }).Where(model => model.id is not null)
-              .OrderBy(model => model.name, StringComparer.OrdinalIgnoreCase).ToArray();
-            return Results.Ok(models);
+                var id = model.GetProperty("id").GetString() ?? "";
+                var provider = id.StartsWith("anthropic/", StringComparison.Ordinal) ? "Claude (Anthropic)" : "OpenAI";
+                return new OpenRouterModelOption(id, model.GetProperty("name").GetString() ?? id,
+                    provider, Price(prices, "prompt"), Price(prices, "completion"));
+            });
+            var current = CurrentModelCatalog.Select(models);
+            return Results.Ok(current);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException)
         {

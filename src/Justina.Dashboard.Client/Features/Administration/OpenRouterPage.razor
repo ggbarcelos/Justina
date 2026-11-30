@@ -85,7 +85,7 @@
                             <p class="router-hint" id="ai-activity-hint">@(_editingExisting ? "O código identifica esta ação no processo e no relatório de consumo." : "Use letras, números, hífen ou sublinhado. Crie um código diferente para cada ação, como extracao-dados-bancarios e diagnostico-contrato.")</p>
                         </div>
                         <div class="router-field router-field--model">
-                            <div class="router-field__heading"><label for="ai-model-search">Modelo</label><span>@_models.Length disponíveis</span></div>
+                            <div class="router-field__heading"><label for="ai-model-search">Modelo</label><span>@_models.Length modelos atuais</span></div>
                             <input id="ai-model-search" type="search" @bind="_modelSearch" @bind:event="oninput" placeholder="Buscar por nome ou provedor" autocomplete="off" aria-controls="ai-model-list" />
                             <div class="router-model-list" id="ai-model-list" role="group" aria-label="Modelos OpenRouter">
                                 <div class="router-model-list__head"><span>Modelo</span><span>Entrada / 1 mi tokens</span><span>Saída / 1 mi tokens</span></div>
@@ -93,27 +93,39 @@
                                 {
                                     <p class="router-model-list__empty" role="status">@_modelsError</p>
                                 }
+                                else if (_models.Length == 0)
+                                {
+                                    <p class="router-model-list__empty">Nenhum modelo de texto atual da Claude ou da OpenAI está disponível no catálogo.</p>
+                                }
                                 else if (!FilteredModels.Any())
                                 {
                                     <p class="router-model-list__empty">Nenhum modelo encontrado. Tente outro termo.</p>
                                 }
                                 else
                                 {
-                                    @foreach (var item in FilteredModels)
+                                    @foreach (var group in FilteredModels.GroupBy(item => item.Provider))
                                     {
-                                        <button type="button" @key="item.Id" class="router-model @(item.Id == _model ? "router-model--selected" : "")" aria-pressed="@(item.Id == _model)" disabled="@_busy" @onclick="() => _model = item.Id">
-                                            <span class="router-model__identity"><strong>@item.Name</strong><small>@item.Id</small></span>
-                                            <span>@Price(item.PromptPerMillion)</span>
-                                            <span>@Price(item.CompletionPerMillion)</span>
-                                        </button>
+                                        <div class="router-model-group">@group.Key</div>
+                                        @foreach (var item in group)
+                                        {
+                                            <button type="button" @key="item.Id" class="router-model @(item.Id == _model ? "router-model--selected" : "")" aria-pressed="@(item.Id == _model)" disabled="@_busy" @onclick="() => _model = item.Id">
+                                                <span class="router-model__identity"><strong>@item.Name</strong><small>@item.Id</small></span>
+                                                <span>@Price(item.PromptPerMillion)</span>
+                                                <span>@Price(item.CompletionPerMillion)</span>
+                                            </button>
+                                        }
                                     }
                                 }
                             </div>
                             @if (!string.IsNullOrEmpty(_model))
                             {
                                 <p class="router-selected-model">Selecionado: <strong>@_model</strong></p>
+                                @if (!_models.Any(item => item.Id == _model))
+                                {
+                                    <p class="router-hint" role="status">Este modelo salvo não está entre as versões atuais. Escolha um modelo da lista para atualizar esta ação.</p>
+                                }
                             }
-                            <p class="router-hint">Valores em USD informados pelo OpenRouter. O custo real depende dos tokens consumidos.</p>
+                            <p class="router-hint">Versão mais recente de cada família Claude e GPT disponível no OpenRouter. Valores em USD; o custo real depende dos tokens consumidos.</p>
                         </div>
                         <div class="router-field router-field--prompt">
                             <div class="router-field__heading"><label for="ai-prompt">Prompt desta ação</label><span>@_prompt.Length / 8000</span></div>
@@ -292,5 +304,5 @@
     private sealed record Usage(string Activity, string Model, DateTimeOffset At, decimal? CostUsd, string Status);
     private sealed record Total(string Activity, int Count, decimal? CostUsd, int Unknown);
     private sealed record Sample(string Answer);
-    private sealed record Model(string Id, string Name, decimal? PromptPerMillion, decimal? CompletionPerMillion);
+    private sealed record Model(string Id, string Name, string Provider, decimal? PromptPerMillion, decimal? CompletionPerMillion);
 }

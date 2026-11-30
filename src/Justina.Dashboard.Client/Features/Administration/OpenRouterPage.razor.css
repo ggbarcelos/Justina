@@ -67,6 +67,7 @@
 .router-model-list__head,.router-model { display:grid; grid-template-columns:minmax(0,1fr) 8.6rem 8.6rem; align-items:center; gap:.75rem; }
 .router-model-list__head { position:sticky; top:0; z-index:1; background:#eef4ef; color:#496357; padding:.6rem .8rem; font-size:.7rem; font-weight:700; border-bottom:1px solid var(--edge); }
 .router-model-list__head span:not(:first-child),.router-model > span:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; }
+.router-model-group { background:#f7faf8; border-bottom:1px solid var(--edge); color:var(--green); font-size:.76rem; font-weight:700; padding:.55rem .8rem; }
 .router-model { background:#fff; border:0; border-bottom:1px solid #e8efea; border-radius:0; color:var(--ink); padding:.7rem .8rem; text-align:left; width:100%; font-size:.8rem !important; }
 .router-model:last-child { border-bottom:0; }
 .router-model:hover:not(:disabled) { background:#f5faf6; }
