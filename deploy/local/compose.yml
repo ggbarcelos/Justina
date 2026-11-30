@@ -43,6 +43,8 @@ services:
         PROJECT_PATH: src/Justina.Api/Justina.Api.csproj
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      OpenRouter__ApiKey: ${OPENROUTER_API_KEY:-}
+      OpenRouter__ManagementKey: ${OPENROUTER_MANAGEMENT_KEY:-}
       ASPNETCORE_URLS: http://+:8080
       Scheduling__TenantId: ${SCHEDULING_TENANT_ID:-}
       Scheduling__OrganizerMailbox: ${SCHEDULING_ORGANIZER_MAILBOX:-}
