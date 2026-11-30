@@ -80,9 +80,9 @@
                     </div>
                     <div class="router-form__body">
                         <div class="router-field">
-                            <label for="ai-activity">Código da ação</label>
+                            <label for="ai-activity">Nome da ação</label>
                             <input id="ai-activity" maxlength="64" @bind="_activity" placeholder="Ex.: extracao-dados-bancarios" autocomplete="off" readonly="@_editingExisting" aria-describedby="ai-activity-hint" />
-                            <p class="router-hint" id="ai-activity-hint">@(_editingExisting ? "O código identifica esta ação no processo e no relatório de consumo." : "Use letras, números, hífen ou sublinhado. Crie um código diferente para cada ação, como extracao-dados-bancarios e diagnostico-contrato.")</p>
+                            <p class="router-hint" id="ai-activity-hint">@(_editingExisting ? "O nome identifica esta ação no processo e no relatório de consumo." : "Use um nome diferente para cada ação, como Extração de dados bancários ou Diagnóstico de contrato.")</p>
                         </div>
                         <div class="router-field router-field--model">
                             <div class="router-field__heading"><label for="ai-model-search">Modelo</label><span>@_models.Length modelos atuais</span></div>
@@ -134,6 +134,7 @@
                         </div>
                     </div>
                     <div class="router-form__footer">
+                        @if (_formStatus is not null) { <p class="router-form__status" role="status">@_formStatus</p> }
                         <label class="router-toggle"><input type="checkbox" @bind="_enabled" /><span><strong>Habilitar demonstração</strong><small>Permite testar esta ação com dados fictícios.</small></span></label>
                         <div class="router-actions">
                             <button type="button" class="router-secondary" disabled="@(_busy || !data.Prompts.Any(x => x.Activity == _activity && x.Enabled))" @onclick="RunSample">Executar exemplo</button>
@@ -195,6 +196,7 @@
     private Model[] _models = [];
     private string _modelSearch = "";
     private string? _modelsError;
+    private string? _formStatus;
     private bool _editingExisting;
     private IEnumerable<Model> FilteredModels => _models
         .Where(item => string.IsNullOrWhiteSpace(_modelSearch) ||
@@ -226,12 +228,14 @@
         _editingExisting = true;
         _modelSearch = "";
         _answer = null;
+        _formStatus = null;
     }
     private void NewPrompt()
     {
         (_activity, _model, _prompt, _enabled, _answer) = ("", "", "", false, null);
         _editingExisting = false;
         _modelSearch = "";
+        _formStatus = null;
     }
     private Task SaveBudget() => Perform(async () =>
     {
@@ -239,20 +243,38 @@
         await Load();
         _status = "Limite salvo.";
     });
-    private Task SavePrompt()
+    private async Task SavePrompt()
     {
+        _activity = _activity.Trim();
+        _formStatus = null;
+        if (_activity.Length == 0 || _activity.Length > 64 || !_activity.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_'))
+        {
+            _formStatus = "Informe um nome de até 64 caracteres, usando letras, números, espaços, hífen ou sublinhado.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_model))
+        {
+            _formStatus = "Escolha um modelo na lista.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_prompt))
+        {
+            _formStatus = "Escreva o prompt desta ação antes de salvar.";
+            return;
+        }
         if (!_editingExisting && _data?.Prompts.Any(x => x.Activity.Equals(_activity, StringComparison.OrdinalIgnoreCase)) == true)
         {
-            _status = "Já existe uma ação com este código. Selecione-a na lista para editar ou use outro código.";
-            return Task.CompletedTask;
+            _formStatus = "Já existe uma ação com este nome. Selecione-a na lista para editar ou use outro nome.";
+            return;
         }
-        return Perform(async () =>
+        await Perform(async () =>
         {
             using var response = await Send(HttpMethod.Put, "/prompt", new { activity = _activity, model = _model, prompt = _prompt, enabled = _enabled });
             await Load();
             if (_data?.Prompts.FirstOrDefault(x => x.Activity == _activity) is { } saved) Edit(saved);
             _status = $"Configuração da ação {_activity} salva.";
         });
+        _formStatus = _status;
     }
     private Task RunSample() => Perform(async () =>
     {

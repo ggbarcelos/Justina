@@ -167,8 +167,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         group.MapGet("/", (OpenRouterAdministration handler, CancellationToken ct) => handler.ReadAsync(ct));
         group.MapPut("/prompt", async (AiPrompt prompt, OpenRouterAdministration handler, CancellationToken ct) =>
         {
-            if (prompt.Activity is not { Length: > 0 and <= 64 } ||
-                !prompt.Activity.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ||
+            if (!IsValidActivity(prompt.Activity) ||
                 string.IsNullOrWhiteSpace(prompt.Model) || prompt.Model.Length > 200 || !prompt.Model.Contains('/') ||
                 string.IsNullOrWhiteSpace(prompt.Prompt) || prompt.Prompt.Length > 8000)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["prompt"] = ["Informe atividade, modelo e prompt válidos."] });
@@ -185,4 +184,9 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         group.MapPost("/sample/{activity}", (string activity, OpenRouterAdministration handler, CancellationToken ct) =>
             handler.RunSampleAsync(activity, ct)).AddEndpointFilter<CsrfEndpointFilter>();
     }
+
+    public static bool IsValidActivity(string? activity) =>
+        activity is { Length: > 0 and <= 64 } &&
+        activity == activity.Trim() &&
+        activity.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_');
 }
