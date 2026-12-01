@@ -9,8 +9,12 @@ public static class AiContractResponse
         => TryRead(content, out fields, out _);
 
     public static bool TryRead(string? content, out ExtractedContractField[] fields, out string? failureCode)
+        => TryRead(content, out fields, out _, out failureCode);
+
+    public static bool TryRead(string? content, out ExtractedContractField[] fields, out AiPendingField[] pending, out string? failureCode)
     {
         fields = [];
+        pending = [];
         failureCode = null;
         if (string.IsNullOrWhiteSpace(content)) { failureCode = "ai_empty_content"; return false; }
         if (content.Length > 200_000) { failureCode = "ai_response_too_large"; return false; }
@@ -33,6 +37,18 @@ public static class AiContractResponse
                 result.Add(new ExtractedContractField(key.GetString()!, value.GetString()!, number, evidence.GetString()!));
             }
             fields = result.ToArray();
+            if (doc.RootElement.TryGetProperty("pending", out var pendingEntries))
+            {
+                if (pendingEntries.ValueKind != JsonValueKind.Array || pendingEntries.GetArrayLength() > 100)
+                { failureCode = "ai_invalid_schema"; return false; }
+                pending = pendingEntries.EnumerateArray()
+                    .Where(entry => entry.ValueKind == JsonValueKind.Object &&
+                        entry.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String &&
+                        entry.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String &&
+                        reason.GetString() is "absent" or "unreadable" or "ambiguous" or "conflicting")
+                    .Select(entry => new AiPendingField(entry.GetProperty("key").GetString()!, entry.GetProperty("reason").GetString()!))
+                    .Where(entry => ContractFieldExtractor.IsReviewField(entry.Key)).ToArray();
+            }
             if (fields.Length > 0 || entries.GetArrayLength() == 0) return true;
             failureCode = "ai_incomplete_fields";
             return false;

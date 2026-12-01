@@ -29,4 +29,19 @@ public sealed class AiContractResponseTests
         Assert.True(AiContractResponse.TryRead(json, out var fields));
         Assert.Equal("annual_interest", Assert.Single(fields).Key);
     }
+
+    [Fact]
+    public void ReadsOnlyKnownPendingReasonsAndFields()
+    {
+        const string json = """{"fields":[],"pending":[{"key":"institution","reason":"ambiguous"},{"key":"unknown","reason":"absent"},{"key":"borrower","reason":"arbitrary text"}]}""";
+        Assert.True(AiContractResponse.TryRead(json, out _, out var pending, out _));
+        Assert.Equal(new AiPendingField("institution", "ambiguous"), Assert.Single(pending));
+    }
+
+    [Fact]
+    public void RejectsInvalidPendingContainer()
+    {
+        Assert.False(AiContractResponse.TryRead("""{"fields":[],"pending":{}}""", out _, out _, out var code));
+        Assert.Equal("ai_invalid_schema", code);
+    }
 }

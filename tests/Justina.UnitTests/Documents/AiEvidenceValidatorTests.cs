@@ -89,14 +89,47 @@ public sealed class AiEvidenceValidatorTests
     }
 
     [Fact]
-    public void PreservesLocalValueWhenOcrAndAiDifferOnlyInSpacing()
+    public void PrefersValidatedAiValueWhenOcrAndAiDifferOnlyInSpacing()
     {
         var local = new ContractFields([new("borrower", "Maria    Silva", 1, "Emitente: Maria    Silva")], []);
         var result = AiEvidenceValidator.Merge(local,
             [new ContractPageText("Emitente: Maria    Silva")],
             [new("borrower", "Maria Silva", 1, "Emitente: Maria Silva")]);
 
-        Assert.Equal(local.Extracted[0], Assert.Single(result.Extracted));
+        Assert.Equal("Maria Silva", Assert.Single(result.Extracted).Value);
         Assert.Empty(result.Pending);
+    }
+
+    [Fact]
+    public void DoesNotCreateConflictForEquivalentLegalAbbreviations()
+    {
+        var local = new ContractFields([new("institution", "Banco Exemplo S.A.", 1, "Banco Exemplo S.A.")], []);
+        var result = AiEvidenceValidator.Merge(local, [new ContractPageText("Banco Exemplo S.A. e Banco Exemplo SA")],
+            [new("institution", "Banco Exemplo SA", 1, "Banco Exemplo SA")]);
+        Assert.Equal("Banco Exemplo SA", Assert.Single(result.Extracted).Value);
+        Assert.Empty(result.Pending);
+    }
+
+    [Theory]
+    [InlineData("absent")]
+    [InlineData("unreadable")]
+    [InlineData("ambiguous")]
+    [InlineData("conflicting")]
+    public void AiPendingReasonPreventsLocalFallbackFromMaskingUncertainty(string reason)
+    {
+        var local = new ContractFields([new("institution", "Banco A", 1, "Banco A")], []);
+        var result = AiEvidenceValidator.Merge(local, [new ContractPageText("Banco A")], [], [new("institution", reason)]);
+        Assert.Empty(result.Extracted);
+        Assert.Equal(reason, result.PendingReasons!["institution"]);
+        Assert.Contains("institution", result.Pending);
+    }
+
+    [Fact]
+    public void ContradictoryAiPendingAndValueStaysAmbiguous()
+    {
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["institution"]), [new ContractPageText("Banco A")],
+            [new("institution", "Banco A", 1, "Banco A")], [new("institution", "absent")]);
+        Assert.Empty(result.Extracted);
+        Assert.Equal("ambiguous", result.PendingReasons!["institution"]);
     }
 }

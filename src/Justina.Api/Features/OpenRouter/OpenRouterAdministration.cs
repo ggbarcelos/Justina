@@ -5,6 +5,7 @@ using Justina.Api.Infrastructure.Http;
 using Justina.Api.Infrastructure.Identity;
 using Justina.Api.Infrastructure.OpenRouter;
 using Justina.Api.Infrastructure.Persistence;
+using Justina.Api.Features.ContractExtraction;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 
@@ -24,7 +25,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         var usage = db.Set<AiUsage>().Where(x => x.At >= DateTimeOffset.UtcNow.AddDays(-30));
         return new
         {
-            balance, threshold, low = balance?.RemainingUsd <= threshold,
+            balance, threshold, low = balance?.RemainingUsd <= threshold, recommendedContractPrompt = RecommendedContractPrompt.Text,
             prompts = await db.Set<AiPrompt>().OrderBy(x => x.Activity).ToArrayAsync(ct),
             recent = await usage.OrderByDescending(x => x.At).Take(100).ToArrayAsync(ct),
             totals = await usage.GroupBy(x => x.Activity).Select(g => new
