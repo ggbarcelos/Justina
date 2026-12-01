@@ -66,9 +66,9 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private ElementReference _valueInput;
     private bool _focusEditor;
     private int PendingCount => Groups.SelectMany(group => group.Fields)
-        .Count(definition => !definition.IsOptional && FieldValue(definition.Key) is null);
+        .Count(definition => !definition.IsOptional && !definition.IsHumanDecision && FieldValue(definition.Key) is null);
     private int FilledCount => Groups.SelectMany(group => group.Fields)
-        .Count(definition => !definition.IsOptional && FieldValue(definition.Key) is not null);
+        .Count(definition => !definition.IsOptional && !definition.IsHumanDecision && FieldValue(definition.Key) is not null);
 
     internal static string Url(Guid attendanceId, Guid? documentId = null) => documentId is Guid id
         ? $"/attendances/{attendanceId:D}/documents/{id:D}/contract-extraction"
@@ -172,6 +172,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         "unreadable" => "Trecho ilegível; confira o contrato.",
         "ambiguous" => "Informação ambígua; confira o contrato.",
         "conflicting" => "Há valores divergentes; confira o contrato.",
+        "evidence_invalid" => "A evidência apresentada pela IA não pôde ser confirmada no texto da página.",
         _ => null
     };
 

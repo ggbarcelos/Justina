@@ -29,6 +29,67 @@ public sealed class InitialDocumentTests
         "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 
     [Fact]
+    public async Task Ai_result_and_usage_are_published_together_and_stale_attempts_cannot_publish()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, token);
+        await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, token);
+        var admin = await factory.CreateUserAsync(emailConfirmed: true, token, administrator: true);
+        Guid? attendanceId = null;
+        Guid documentId = Guid.Empty;
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, admin, token);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partner.PartnerId, token);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+            using var upload = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,
+                "contract.pdf", "application/pdf", ValidPdf, token, kind: "bank_contract");
+            Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+            using var body = JsonDocument.Parse(await upload.Content.ReadAsStringAsync(token));
+            documentId = ReadDocumentId(body.RootElement);
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            await db.ContractExtractions.Where(row => row.DocumentId == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.Status, ContractExtractionEntity.Processing)
+                    .SetProperty(row => row.Attempt, 1).SetProperty(row => row.LeaseUntil, now.AddMinutes(2)), token);
+            const string result = "{\"Extracted\":[],\"Pending\":[\"borrower\"]}";
+            const string bacen = "{\"status\":\"sem_dado\"}";
+
+            // Missing usage must roll back publication, even after the result update.
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ContractExtractionPublication.PublishAiAsync(
+                db, documentId, 1, now, result, bacen, 0.01m, token));
+            Assert.Equal(ContractExtractionEntity.Processing,
+                (await db.ContractExtractions.AsNoTracking().SingleAsync(row => row.DocumentId == documentId, token)).Status);
+            db.Add(new AiUsage(documentId, "extracao-dados-bancarios", "test/model", now, null, "pending"));
+            await db.SaveChangesAsync(token);
+            Assert.False(await ContractExtractionPublication.PublishAiAsync(db, documentId, 2, now, result, bacen, 0.01m, token));
+            Assert.Equal("pending", (await db.Set<AiUsage>().AsNoTracking().SingleAsync(row => row.Id == documentId, token)).Status);
+            Assert.True(await ContractExtractionPublication.PublishAiAsync(db, documentId, 1, now, result, bacen, 0.01m, token));
+            var extraction = await db.ContractExtractions.AsNoTracking().SingleAsync(row => row.DocumentId == documentId, token);
+            var usage = await db.Set<AiUsage>().AsNoTracking().SingleAsync(row => row.Id == documentId, token);
+            Assert.Equal(ContractExtractionEntity.Ready, extraction.Status);
+            Assert.NotNull(extraction.ResultJson);
+            Assert.Equal("completed", usage.Status);
+            Assert.Equal(0.01m, usage.CostUsd);
+        }
+        finally
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            if (documentId != Guid.Empty)
+            {
+                await db.Set<AiUsage>().Where(row => row.Id == documentId).ExecuteDeleteAsync(token);
+                await db.ContractExtractions.Where(row => row.DocumentId == documentId).ExecuteDeleteAsync(token);
+            }
+            if (attendanceId is Guid id) await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, token);
+            await factory.DeleteUserAsync(admin.Id, token);
+        }
+    }
+
+    [Fact]
     public async Task Bank_contract_upload_enqueues_one_extraction_and_scopes_the_result_to_internal_access()
     {
         var token = TestContext.Current.CancellationToken;

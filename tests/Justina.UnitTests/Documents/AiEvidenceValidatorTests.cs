@@ -78,6 +78,18 @@ public sealed class AiEvidenceValidatorTests
 
         Assert.Empty(result.Extracted);
         Assert.Contains("institution", result.Pending);
+        Assert.Equal("evidence_invalid", result.PendingReasons!["institution"]);
+    }
+
+    [Fact]
+    public void InvalidAiEvidenceDoesNotDiscardAValidLocalValue()
+    {
+        var local = new ContractFields([new("institution", "Banco A", 1, "Credor: Banco A")], []);
+        var result = AiEvidenceValidator.Merge(local, [new ContractPageText("Credor: Banco A")],
+            [new("institution", "Banco B", 1, "Trecho inexistente")]);
+        Assert.Equal("Banco A", Assert.Single(result.Extracted).Value);
+        Assert.Empty(result.Pending);
+        Assert.Empty(result.PendingReasons!);
     }
 
     [Fact]

@@ -101,7 +101,8 @@
             <aside class="extraction-index" aria-label="Resumo da revisão">
                 <div>
                     <h2 class="extraction-index__title">Resumo da conferência</h2>
-                    <div class="extraction-metrics"><div><strong>@FilledCount</strong><span>Preenchidos</span></div><div><strong>@PendingCount</strong><span>A preencher</span></div></div>
+                    <div class="extraction-metrics"><div><strong>@FilledCount</strong><span>Campos do contrato preenchidos</span></div><div><strong>@PendingCount</strong><span>Campos do contrato a preencher</span></div></div>
+                    <p class="extraction-meta">Encaminhamentos e observações são preenchidos pela equipe e não entram nesta contagem.</p>
                     <p class="extraction-meta">Todos os valores devem ser conferidos no documento.</p>
                     @if (_extraction.Review?.SavedAt is DateTimeOffset savedAt)
                     {

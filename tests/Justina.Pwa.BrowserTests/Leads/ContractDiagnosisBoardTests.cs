@@ -109,6 +109,10 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Extração do contrato" })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("00042-A", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("12,9% a.a.", new() { Exact = true })).ToBeVisibleAsync();
+        var summary = page.GetByRole(AriaRole.Complementary, new() { Name = "Resumo da revisão" });
+        await Assertions.Expect(summary.GetByText("2", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(summary.GetByText("13", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(summary.GetByText("Encaminhamentos e observações são preenchidos pela equipe e não entram nesta contagem.")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Saldo devedor histórico", new() { Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByText("Outros dados extraídos", new() { Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByText("Alongamento pelo MCR", new() { Exact = true })).ToBeVisibleAsync();
