@@ -170,6 +170,15 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private string? FieldValue(string key) => _corrections.TryGetValue(key, out var correction)
         ? correction.Value : _originals.GetValueOrDefault(key)?.Value;
 
+    private string? PendingReason(string key) => _extraction?.Fields?.PendingReasons?.GetValueOrDefault(key) switch
+    {
+        "absent" => "Não encontrado no texto analisado.",
+        "unreadable" => "Trecho ilegível; confira o contrato.",
+        "ambiguous" => "Informação ambígua; confira o contrato.",
+        "conflicting" => "Há valores divergentes; confira o contrato.",
+        _ => null
+    };
+
     private void Edit(FieldDefinition field)
     {
         _saveMessage = _saveError = null;

@@ -145,6 +145,10 @@
                                                     <p class="@(field.IsOptional ? "extraction-meta" : "extraction-pending")">
                                                         @(field.IsOptional ? "Não informado" : "A preencher")
                                                     </p>
+                                                    @if (PendingReason(field.Key) is { } reason)
+                                                    {
+                                                        <p class="extraction-meta">@reason</p>
+                                                    }
                                                 }
                                                 @if (correction is not null)
                                                 {

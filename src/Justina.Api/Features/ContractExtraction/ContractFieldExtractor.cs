@@ -5,7 +5,9 @@ using System.Text.RegularExpressions;
 namespace Justina.Api.Features.ContractExtraction;
 
 public sealed record ExtractedContractField(string Key, string Value, int Page, string Evidence);
-public sealed record ContractFields(ExtractedContractField[] Extracted, string[] Pending);
+public sealed record ContractFields(ExtractedContractField[] Extracted, string[] Pending,
+    IReadOnlyDictionary<string, string>? PendingReasons = null);
+public sealed record AiPendingField(string Key, string Reason);
 public sealed record ContractPageText(string Text, string? RecognizedText = null);
 
 public static partial class ContractFieldExtractor

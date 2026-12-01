@@ -149,7 +149,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                         job.DocumentId, response.FailureCode, response.FinishReason);
                     throw new ContractOcrException(response.FailureCode ?? "ai_invalid_response");
                 }
-                result = JsonSerializer.Serialize(AiEvidenceValidator.Merge(ocr.Fields, ocr.Pages, response.Fields));
+                result = JsonSerializer.Serialize(AiEvidenceValidator.Merge(ocr.Fields, ocr.Pages, response.Fields, response.Pending));
             }
         }
         catch (ContractOcrException exception)

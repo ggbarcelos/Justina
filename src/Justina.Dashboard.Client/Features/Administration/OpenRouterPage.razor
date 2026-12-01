@@ -131,6 +131,11 @@
                             <div class="router-field__heading"><label for="ai-prompt">Prompt desta ação</label><span>@_prompt.Length / 8000</span></div>
                             <textarea id="ai-prompt" rows="8" maxlength="8000" @bind="_prompt" @bind:event="oninput" placeholder="Descreva o objetivo, as regras e o formato da resposta esperada..."></textarea>
                             <p class="router-hint">Escreva somente instruções. Não inclua dados de clientes.</p>
+                            @if (_activity == "extracao-dados-bancarios" && !string.IsNullOrEmpty(data.RecommendedContractPrompt))
+                            {
+                                <button type="button" class="router-secondary" @onclick="() => _prompt = data.RecommendedContractPrompt">Usar prompt recomendado</button>
+                                <p class="router-hint">Revise o texto e salve a configuração para aplicá-lo.</p>
+                            }
                         </div>
                     </div>
                     <div class="router-form__footer">
@@ -320,7 +325,7 @@
     private static string Usd(decimal? amount) => amount is null ? "Indisponível" : $"US$ {amount:0.00######}";
     private static string Price(decimal? amount) => amount is null ? "indisponível" : $"US$ {amount:0.######}";
     private static string StatusLabel(string state) => state switch { "completed" => "Concluída", "failed" => "Falhou", _ => "Pendente" };
-    private sealed record DashboardData(Balance? Balance, decimal Threshold, bool Low, Prompt[] Prompts, Usage[] Recent, Total[] Totals);
+    private sealed record DashboardData(Balance? Balance, decimal Threshold, bool Low, Prompt[] Prompts, Usage[] Recent, Total[] Totals, string? RecommendedContractPrompt = null);
     private sealed record Balance(decimal RemainingUsd);
     private sealed record Prompt(string Activity, string Model, [property: System.Text.Json.Serialization.JsonPropertyName("prompt")] string PromptText, bool Enabled);
     private sealed record Usage(string Activity, string Model, DateTimeOffset At, decimal? CostUsd, string Status);

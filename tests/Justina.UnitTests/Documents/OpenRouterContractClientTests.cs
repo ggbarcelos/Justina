@@ -67,6 +67,19 @@ public sealed class OpenRouterContractClientTests
         Assert.Null(result.CostUsd);
     }
 
+    [Fact]
+    public async Task ReadsPendingReasonAlongsideValidatedProposal()
+    {
+        var output = """{"fields":[{"key":"institution","value":"Banco A","page":1,"evidence":"Credor: Banco A"}],"pending":[{"key":"borrower","reason":"unreadable"}]}""";
+        var payload = System.Text.Json.JsonSerializer.Serialize(new { choices = new[] { new { finish_reason = "stop", message = new { content = output } } } });
+        using var http = new HttpClient(new StubHandler(payload));
+        var pages = new[] { new ContractPageText("Credor: Banco A") };
+        var response = await new OpenRouterContractClient(http).ExtractAsync("test-key", "test/model", "prompt", pages, CancellationToken.None);
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["institution", "borrower"]), pages, response.Fields!, response.Pending);
+        Assert.Equal("Banco A", Assert.Single(result.Extracted).Value);
+        Assert.Equal("unreadable", result.PendingReasons!["borrower"]);
+    }
+
     private sealed class StubHandler(string? responseBody = null) : HttpMessageHandler
     {
         public string Body { get; private set; } = "";
