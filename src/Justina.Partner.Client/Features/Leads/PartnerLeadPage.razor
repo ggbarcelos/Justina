@@ -54,10 +54,10 @@
             }
             <p id="crm-board-scroll-help" class="crm-board__scroll-help">Deslize o quadro para ver mais etapas.</p>
             <div class="crm-board crm-board--pipeline" role="region" tabindex="0" aria-label="Etapas dos leads da página atual" aria-describedby="crm-board-scroll-help">
-                @foreach (var lane in DiagnosisBoard.Lanes)
+                @foreach (var lane in DiagnosisBoard.Lanes.Where(lane => lane.Status != "awaiting_contract"))
                 {
-                    var leads = FilteredLeads.Where(lead => DiagnosisBoard.LaneFor(lead.DiagnosisStatus) == lane.Status).ToArray();
-                    <section class="crm-column" aria-labelledby="crm-stage-@lane.Status">
+                    var leads = FilteredLeads.Where(lead => PartnerLaneFor(lead.DiagnosisStatus) == lane.Status).ToArray();
+                    <section class="crm-column" aria-labelledby="crm-stage-@lane.Status" @key="lane.Status">
                         <header><h2 id="crm-stage-@lane.Status">@lane.Title</h2><span>@leads.Length</span></header>
                         @foreach (var lead in leads)
                         {
@@ -68,10 +68,20 @@
                                 </div>
                                 <h3 id="partner-lead-@lead.Id">@lead.Lead.Name</h3>
                                 <p class="crm-card__kind">@PartyKindLabel(lead.Lead.PartyKind)</p>
-                                @if (lane.Status is "awaiting_contract" or "failed")
+                                @if (lane.Status == "pending")
+                                {
+                                    <div class="crm-extraction-status" role="status">
+                                        <span class="crm-extraction-status__spinner" aria-hidden="true"></span>
+                                        <div>
+                                            <strong>@(lead.DiagnosisStatus == "processing" ? "A Justina está extraindo os dados" : "Contrato na fila de extração")</strong>
+                                            <span>@(lead.DiagnosisStatus == "processing" ? "O processamento continua em segundo plano." : "A Justina iniciará a extração automaticamente.")</span>
+                                        </div>
+                                    </div>
+                                }
+                                @if (lane.Status == "failed")
                                 {
                                     <div class="partner-lead__field">
-                                        <label for="lead-contract-@lead.Id">@(lane.Status == "failed" ? "Enviar outro contrato" : "Anexar contrato")</label>
+                                        <label for="lead-contract-@lead.Id">@(DiagnosisBoard.LaneFor(lead.DiagnosisStatus) == "failed" ? "Enviar outro contrato" : "Anexar contrato")</label>
                                         <InputFile id="@($"lead-contract-{lead.Id}")" class="partner-lead__file" accept="application/pdf,.pdf"
                                                    OnChange="args => SendContractAsync(lead.Id, args)" disabled="@_busy" />
                                     </div>
@@ -257,7 +267,7 @@
             <section class="partner-lead__form-section" aria-labelledby="lead-request-heading">
             <div class="partner-lead__section-heading">
                 <h2 id="lead-request-heading">Detalhes do atendimento</h2>
-                <p>Classifique o interesse inicial, conte brevemente o que a pessoa precisa e anexe um documento, se necessário.</p>
+                <p>Classifique o interesse inicial e conte brevemente o que a pessoa precisa.</p>
             </div>
             @if (!_model.IsEditing)
             {
@@ -289,7 +299,7 @@
                 <section class="partner-lead__form-section" aria-labelledby="lead-documents-heading">
                     <div class="partner-lead__section-heading">
                         <h2 id="lead-documents-heading">Documentos para análise</h2>
-                        <p>Envie até dez PDFs, com até 47 MB no total.</p>
+                        <p>O contrato é obrigatório. Extratos e outros documentos são opcionais. Envie até dez PDFs, com até 47 MB no total.</p>
                     </div>
                     <div class="partner-lead__field">
                         <label for="lead-contract">Contrato bancário <span aria-hidden="true">*</span></label>

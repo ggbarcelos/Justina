@@ -85,6 +85,16 @@
                                 <h4 id="lead-card-@item.Id">@item.LeadName</h4>
                                 <p class="lead-crm-card__partner">@item.PartnerName</p>
                             </header>
+                            @if (lane.Status == "pending")
+                            {
+                                <div class="lead-crm-card__processing" role="status">
+                                    <span class="lead-crm-card__spinner" aria-hidden="true"></span>
+                                    <div>
+                                        <strong>@(item.DiagnosisStatus == "processing" ? "A Justina está extraindo os dados" : "Contrato na fila de extração")</strong>
+                                        <span>@(item.DiagnosisStatus == "processing" ? "O processamento continua em segundo plano." : "A Justina iniciará a extração automaticamente.")</span>
+                                    </div>
+                                </div>
+                            }
                             <div class="lead-crm-card__actions">
                                 @if (lane.Status != "awaiting_contract")
                                 {

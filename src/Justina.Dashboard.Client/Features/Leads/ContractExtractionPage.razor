@@ -49,7 +49,7 @@
         @if (_extraction.Status is "pending" or "processing")
         {
             <div class="extraction-notice" role="status">
-                <p>@(_extraction.Status == "processing" ? "A extração está em andamento." : "O contrato está na fila de extração.")</p>
+                <p>@(_extraction.Status == "processing" ? "A Justina está extraindo os dados do contrato em segundo plano." : "O contrato está na fila. A Justina iniciará a extração automaticamente.")</p>
                 <button class="extraction-button" type="button" @onclick="LoadAsync">Atualizar dados</button>
             </div>
         }

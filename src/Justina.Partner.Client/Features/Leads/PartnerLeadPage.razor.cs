@@ -64,6 +64,12 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private Task? _diagnosisRefreshTask;
     private Task? _crmHubReconnectTask;
     private readonly CancellationTokenSource _crmHubLifetime = new();
+    private static string PartnerLaneFor(string? status)
+    {
+        var lane = DiagnosisBoard.LaneFor(status);
+        return lane == "awaiting_contract" ? "failed" : lane;
+    }
+
     private IEnumerable<PartnerAttendanceDetail> FilteredLeads => _leads.Where(lead =>
         string.IsNullOrWhiteSpace(_search) || lead.Lead.Name.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
         || lead.Lead.Contact.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
