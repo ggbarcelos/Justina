@@ -135,8 +135,8 @@ public sealed class ContractFieldExtractorTests
         Assert.Contains(result.Extracted, field => field is { Key: "contract_amount", Value: "R$ 39.500,00" });
         Assert.Contains(result.Extracted, field => field is { Key: "purpose", Value: "Aquisição de implementos agrícolas" });
         Assert.Contains(result.Extracted, field => field is { Key: "payment_term", Value: "36 parcelas" });
-        Assert.Contains(result.Extracted, field => field is { Key: "final_due_date", Value: "14/03/2028" });
-        Assert.Contains(result.Extracted, field => field is { Key: "contract_interest", Value: "2,25%" });
+        Assert.DoesNotContain(result.Extracted, field => field.Key == "final_due_date");
+        Assert.Contains(result.Extracted, field => field is { Key: "contract_interest", Value: "100% do CDI + 2,25% a.a." });
         Assert.Contains(result.Extracted, field => field is { Key: "contract_interest_period", Value: "a.a." });
         Assert.Contains(result.Extracted, field => field is { Key: "variable_index", Value: "CDI" });
     }
@@ -161,10 +161,7 @@ public sealed class ContractFieldExtractorTests
                 """)
         ], new DateOnly(2026, 11, 27));
 
-        Assert.Contains(result.Extracted, field => field is
-            { Key: "historical_balance", Value: "R$ 32.100,00", Page: 1 });
-        Assert.Contains(result.Extracted, field => field is
-            { Key: "historical_balance_reference_date", Value: "25/09/2025" });
+        Assert.DoesNotContain(result.Extracted, field => field.Key is "historical_balance" or "historical_balance_reference_date");
         Assert.Contains(result.Extracted, field => field is { Key: "contract_amount", Value: "R$ 39.500,00" });
         Assert.All(new[] { "contract_interest", "contract_interest_period", "bacen_interest", "current_balance",
             "issue_date", "institution", "borrower", "funding_source" }, key => Assert.Contains(key, result.Pending));
@@ -183,7 +180,7 @@ public sealed class ContractFieldExtractorTests
         ], new DateOnly(2026, 11, 27));
 
         Assert.Contains(result.Extracted, field => field is { Key: "current_balance", Value: "R$ 7.800,00" });
-        Assert.Contains(result.Extracted, field => field is { Key: "balance_reference_date", Value: "27/11/2026" });
+        Assert.DoesNotContain(result.Extracted, field => field.Key == "balance_reference_date");
         Assert.Contains(result.Extracted, field => field is { Key: "contract_interest", Value: "1,25%", Page: 2 });
         Assert.Contains(result.Extracted, field => field is { Key: "contract_interest_period", Value: "ao mês", Page: 2 });
     }
@@ -197,5 +194,13 @@ public sealed class ContractFieldExtractorTests
         Assert.Contains(result.Extracted, field => field is { Key: "contract_interest_period", Value: "a.a." });
         Assert.Contains(result.Extracted, field => field is { Key: "issue_date", Value: "14 de março de 2025" });
         Assert.Contains(result.Extracted, field => field is { Key: "contract_amount", Value: "R$ 39.500" });
+    }
+
+    [Fact]
+    public void A_due_date_alone_does_not_fill_the_payment_term()
+    {
+        var result = ContractFieldExtractor.Extract(["Vencimento final: 14/03/2028"]);
+        Assert.Contains("payment_term", result.Pending);
+        Assert.DoesNotContain(result.Extracted, field => field.Key is "payment_term" or "final_due_date");
     }
 }

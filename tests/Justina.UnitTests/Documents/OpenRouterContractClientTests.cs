@@ -23,11 +23,11 @@ public sealed class OpenRouterContractClientTests
         Assert.Contains("\"zdr\":true", handler.Body);
         Assert.Contains("\"data_collection\":\"deny\"", handler.Body);
         Assert.Contains("\"model\":\"openai/model\"", handler.Body);
-        Assert.Contains("annual_interest", handler.Body);
         Assert.Contains("contract_interest_period", handler.Body);
-        Assert.Contains("final_due_date", handler.Body);
-        Assert.Contains("historical_balance_reference_date", handler.Body);
-        Assert.Contains("renegotiation", handler.Body);
+        Assert.DoesNotContain("annual_interest", handler.Body);
+        Assert.DoesNotContain("final_due_date", handler.Body);
+        Assert.DoesNotContain("historical_balance_reference_date", handler.Body);
+        Assert.DoesNotContain("renegotiation", handler.Body);
         Assert.Contains("Não calcule", System.Text.Json.JsonDocument.Parse(handler.Body).RootElement
             .GetProperty("messages")[0].GetProperty("content").GetString());
         Assert.Equal("Bearer test-key", handler.Authorization);

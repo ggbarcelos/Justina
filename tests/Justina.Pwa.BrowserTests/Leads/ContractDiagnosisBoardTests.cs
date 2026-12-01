@@ -82,7 +82,12 @@ public sealed class ContractDiagnosisBoardTests
                     },
                     fields = new
                     {
-                        extracted = new[] { new { key = "contract_number", value = "00042-A", page = 2, evidence = "Número do contrato: 00042-A" } },
+                        extracted = new[] {
+                            new { key = "contract_number", value = "00042-A", page = 2, evidence = "Número do contrato: 00042-A" },
+                            new { key = "contract_interest", value = "12,9%", page = 2, evidence = "Juros: 12,9% a.a." },
+                            new { key = "contract_interest_period", value = "a.a.", page = 2, evidence = "Juros: 12,9% a.a." },
+                            new { key = "historical_balance", value = "R$ 99,00", page = 2, evidence = "Saldo histórico: R$ 99,00" }
+                        },
                         pending = new[] { "bacen_interest" }
                     }
                 },
@@ -103,12 +108,15 @@ public sealed class ContractDiagnosisBoardTests
 
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Extração do contrato" })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("00042-A", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("12,9% a.a.", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Saldo devedor histórico", new() { Exact = true })).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByText("Outros dados extraídos", new() { Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByText("Alongamento pelo MCR", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Referência do Banco Central · série SGS 20769", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("12,9% ao ano · competência 2026-10 · consulta 2026-12-01", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Consultar fonte do Banco Central" }))
             .ToHaveAttributeAsync("href", "https://api.bcb.gov.br/dados/serie/bcdata.sgs.20769/dados/ultimos/1?formato=json");
-        await page.GetByText("Ver evidência do PDF", new() { Exact = false }).ClickAsync();
+        await page.GetByText("Ver evidência do PDF", new() { Exact = false }).First.ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Abrir página 2 do PDF" }))
             .ToHaveAttributeAsync("href", $"{attendancePath}/documents/{documentId:D}/content#page=2");
 

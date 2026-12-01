@@ -108,6 +108,22 @@
 
 .extraction-notice .extraction-button { margin-top: .75rem; }
 
+.extraction-reference {
+    background: #eff7f2;
+    border-color: #a7c8b5;
+    border-inline-start: .3rem solid var(--extraction-brand);
+    line-height: 1.5;
+}
+
+.extraction-reference > strong { color: var(--extraction-brand); }
+.extraction-reference .extraction-reference__rate {
+    color: #163e30;
+    font-size: 1.15rem;
+    font-weight: 750;
+    margin-block: .4rem;
+}
+.extraction-reference a { display: inline-block; margin-top: .4rem; }
+
 .extraction-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);

@@ -26,16 +26,10 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         [
             new("contract_amount", "Valor contratado"),
             new("current_balance", "Saldo devedor vigente"),
-            new("balance_reference_date", "Data-base do saldo vigente"),
             new("contract_interest", "Taxa de juros contratada"),
-            new("contract_interest_period", "Periodicidade dos juros"),
-            new("annual_interest", "Taxa de juros anual"),
             new("variable_index", "Indexador variável"),
             new("bacen_interest", "Taxa BACEN informada no contrato"),
-            new("payment_term", "Prazo de pagamento"),
-            new("final_due_date", "Vencimento final", IsOptional: true),
-            new("historical_balance", "Saldo devedor histórico", IsOptional: true),
-            new("historical_balance_reference_date", "Data-base do saldo histórico", IsOptional: true)
+            new("payment_term", "Prazo de pagamento")
         ]),
         new("garantias", "Garantias e avalistas",
         [
@@ -146,12 +140,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
             _document = contract;
             _extraction = response.Value;
-            var originals = response.Value.Fields?.Extracted.ToDictionary(item => item.Key) ?? [];
-            if (!originals.ContainsKey("annual_interest") && originals.TryGetValue("contract_interest", out var interest) &&
-                originals.TryGetValue("contract_interest_period", out var period) &&
-                period.Value.ToLowerInvariant().Replace(".", "").Replace(" ", "") is "aa" or "aoano" or "anual")
-                originals["annual_interest"] = interest with { Key = "annual_interest" };
-            _originals = originals;
+            _originals = response.Value.Fields?.Extracted.ToDictionary(item => item.Key) ?? [];
             ReadCorrections(response.Value.Review);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
@@ -167,8 +156,15 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         }
     }
 
-    private string? FieldValue(string key) => _corrections.TryGetValue(key, out var correction)
-        ? correction.Value : _originals.GetValueOrDefault(key)?.Value;
+    private string? FieldValue(string key)
+    {
+        if (_corrections.TryGetValue(key, out var correction)) return correction.Value;
+        var value = _originals.GetValueOrDefault(key)?.Value;
+        var period = _corrections.TryGetValue("contract_interest_period", out var reviewedPeriod)
+            ? reviewedPeriod.Value : _originals.GetValueOrDefault("contract_interest_period")?.Value;
+        return key == "contract_interest" && value is not null && !string.IsNullOrWhiteSpace(period) &&
+            !value.Contains(period, StringComparison.OrdinalIgnoreCase) ? $"{value} {period}" : value;
+    }
 
     private string? PendingReason(string key) => _extraction?.Fields?.PendingReasons?.GetValueOrDefault(key) switch
     {
@@ -254,9 +250,6 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
     private void ReadCorrections(ContractReview? review) =>
         _corrections = review?.Fields.ToDictionary(item => item.Key) ?? new Dictionary<string, ContractReviewField>();
-
-    private IEnumerable<AttendanceContractField> AdditionalFields => _originals.Values.Where(original =>
-        !Groups.SelectMany(group => group.Fields).Any(definition => definition.Key == original.Key));
 
     public void Dispose()
     {

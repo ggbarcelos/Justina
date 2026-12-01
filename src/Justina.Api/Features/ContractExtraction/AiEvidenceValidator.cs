@@ -7,7 +7,7 @@ public static class AiEvidenceValidator
         IEnumerable<ExtractedContractField> proposals, IEnumerable<AiPendingField>? aiPending = null)
     {
         var candidates = proposals.Where(field =>
-            ContractFieldExtractor.IsReviewField(field.Key) &&
+            ContractFieldExtractor.IsExtractionField(field.Key) &&
             field.Page > 0 && field.Page <= pages.Count &&
             !string.IsNullOrWhiteSpace(field.Value) && field.Value.Length <= 1000 &&
             !string.IsNullOrWhiteSpace(field.Evidence) && field.Evidence.Length <= 1000 &&
@@ -18,7 +18,7 @@ public static class AiEvidenceValidator
 
         var localByKey = local.Extracted.ToDictionary(field => field.Key, StringComparer.Ordinal);
         var conflicts = new HashSet<string>(StringComparer.Ordinal);
-        var reasons = (aiPending ?? []).Where(item => ContractFieldExtractor.IsReviewField(item.Key) &&
+        var reasons = (aiPending ?? []).Where(item => ContractFieldExtractor.IsExtractionField(item.Key) &&
                 item.Reason is "absent" or "unreadable" or "ambiguous" or "conflicting")
             .GroupBy(item => item.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Select(item => item.Reason).Distinct().Count() == 1

@@ -47,7 +47,7 @@ public static class AiContractResponse
                         entry.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String &&
                         reason.GetString() is "absent" or "unreadable" or "ambiguous" or "conflicting")
                     .Select(entry => new AiPendingField(entry.GetProperty("key").GetString()!, entry.GetProperty("reason").GetString()!))
-                    .Where(entry => ContractFieldExtractor.IsReviewField(entry.Key)).ToArray();
+                    .Where(entry => ContractFieldExtractor.IsExtractionField(entry.Key)).ToArray();
             }
             if (fields.Length > 0 || entries.GetArrayLength() == 0) return true;
             failureCode = "ai_incomplete_fields";
