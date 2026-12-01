@@ -109,6 +109,30 @@
 .partner-lead__contact-grid .partner-lead__field:first-child { grid-column: 1 / -1; }
 .partner-lead__form ::deep .partner-lead__input { border-color: #b8c8bd; border-radius: .4rem; }
 .partner-lead__form ::deep .partner-lead__input:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; }
+.partner-lead__form ::deep .partner-lead__input:hover:not(:disabled) { border-color: #597765; }
+.partner-lead__form ::deep select.partner-lead__input { cursor: pointer; }
+.partner-lead__form ::deep .partner-lead__file {
+    width: 100%;
+    padding: .65rem;
+    border: 1px solid #b8c8bd;
+    border-radius: .5rem;
+    background: #f8fbf9;
+}
+.partner-lead__form ::deep .partner-lead__file::file-selector-button {
+    min-height: 2.65rem;
+    margin-right: .75rem;
+    padding: .45rem .8rem;
+    border: 1px solid #8ca597;
+    border-radius: .35rem;
+    background: #fff;
+    color: #173e33;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+}
+.partner-lead__form ::deep .partner-lead__file:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; }
+.partner-lead__form-section .partner-lead__field { max-width: 100%; }
+.partner-lead__form-section .crm-action { justify-self: start; }
 .partner-lead__form .partner-lead__actions {
     display: flex;
     align-items: center;
