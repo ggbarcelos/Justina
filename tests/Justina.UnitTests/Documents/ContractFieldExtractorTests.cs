@@ -203,4 +203,13 @@ public sealed class ContractFieldExtractorTests
         Assert.Contains("payment_term", result.Pending);
         Assert.DoesNotContain(result.Extracted, field => field.Key is "payment_term" or "final_due_date");
     }
+
+    [Fact]
+    public void DivergentOcrReadingsDoNotSilentlySelectAContractNumber()
+    {
+        var result = ContractFieldExtractor.ExtractDocument(
+            [new ContractPageText("", "Nº do contrato: 7712345678", "Nº do contrato: 12345678")], null);
+        Assert.Contains("contract_number", result.Pending);
+        Assert.DoesNotContain(result.Extracted, field => field.Key == "contract_number");
+    }
 }

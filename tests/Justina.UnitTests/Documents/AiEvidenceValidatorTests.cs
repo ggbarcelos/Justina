@@ -112,6 +112,40 @@ public sealed class AiEvidenceValidatorTests
         Assert.Empty(result.Pending);
     }
 
+    [Fact]
+    public void AcceptsAProposalSupportedByTheAlternativeReadingOfTheSamePage()
+    {
+        var pages = new[] { new ContractPageText("", "Número: 7712345678", "Número: 12345678") };
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["contract_number"]), pages,
+            [new("contract_number", "12345678", 1, "Número: 12345678")]);
+        Assert.Equal("12345678", Assert.Single(result.Extracted).Value);
+    }
+
+    [Fact]
+    public void DoesNotTreatExtraIdentifierDigitsAsEquivalent()
+    {
+        var pages = new[] { new ContractPageText("", "Número: 7712345678", "Número: 12345678") };
+        var local = new ContractFields([new("contract_number", "7712345678", 1, "Número: 7712345678")], []);
+        var result = AiEvidenceValidator.Merge(local, pages,
+            [new("contract_number", "12345678", 1, "Número: 12345678")]);
+        Assert.Empty(result.Extracted);
+        Assert.Equal("conflicting", result.PendingReasons!["contract_number"]);
+    }
+
+    [Theory]
+    [InlineData("R$ 650.000,00", "650.000,00", true)]
+    [InlineData("R$ 650.000,00", "650.001,00", false)]
+    [InlineData("R$ 650.000,00", "650.000,01", false)]
+    public void ComparesMoneyFormattingWithoutIgnoringMaterialDifferences(string localValue, string aiValue, bool equivalent)
+    {
+        var pages = new[] { new ContractPageText($"Valor: {localValue}. Valor: {aiValue}.") };
+        var local = new ContractFields([new("contract_amount", localValue, 1, $"Valor: {localValue}")], []);
+        var result = AiEvidenceValidator.Merge(local, pages,
+            [new("contract_amount", aiValue, 1, $"Valor: {aiValue}")]);
+        if (equivalent) Assert.Equal(aiValue, Assert.Single(result.Extracted).Value);
+        else Assert.Equal("conflicting", result.PendingReasons!["contract_amount"]);
+    }
+
     [Theory]
     [InlineData("absent")]
     [InlineData("unreadable")]

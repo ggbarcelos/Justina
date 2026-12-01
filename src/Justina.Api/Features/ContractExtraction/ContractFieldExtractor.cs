@@ -8,7 +8,7 @@ public sealed record ExtractedContractField(string Key, string Value, int Page, 
 public sealed record ContractFields(ExtractedContractField[] Extracted, string[] Pending,
     IReadOnlyDictionary<string, string>? PendingReasons = null);
 public sealed record AiPendingField(string Key, string Reason);
-public sealed record ContractPageText(string Text, string? RecognizedText = null);
+public sealed record ContractPageText(string Text, string? RecognizedText = null, string? AlternateRecognizedText = null);
 
 public static partial class ContractFieldExtractor
 {
@@ -85,12 +85,16 @@ public static partial class ContractFieldExtractor
             ReadText(pages[page].Text, page + 1, asOf, candidates, interest);
             if (pages[page].RecognizedText is { } recognized)
                 ReadText(recognized, page + 1, asOf, candidates, interest);
+            if (pages[page].AlternateRecognizedText is { } alternate)
+                ReadText(alternate, page + 1, asOf, candidates, interest);
 
             // Prefer the PDF text for this clause when present; a second OCR of the same
             // page can introduce spelling differences into an otherwise identical name.
             var clauses = CreditorClause().Matches(pages[page].Text);
             if (clauses.Count == 0 && pages[page].RecognizedText is { } ocr)
                 clauses = CreditorClause().Matches(ocr);
+            if (clauses.Count == 0 && pages[page].AlternateRecognizedText is { } alternateOcr)
+                clauses = CreditorClause().Matches(alternateOcr);
             foreach (Match clause in clauses)
             {
                 var name = clause.Groups["name"].Value;

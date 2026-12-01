@@ -47,10 +47,11 @@ internal static partial class LocalContractOcr
                     ["-f", pageNumber, "-l", pageNumber, "-layout", "-enc", "UTF-8", pdf, textPath],
                     "pdf_text_failed", cancellationToken);
                 var text = await ReadPageAsync(textPath, cancellationToken);
-                var recognized = rasterPages.Contains(page) || !ContractFieldExtractor.HasUsefulText(text)
-                    ? await RecognizePageAsync(pdf, pageNumber, imagePrefix, cancellationToken)
-                    : null;
-                pages[page - 1] = new ContractPageText(text, recognized);
+                var (recognized, alternate) = rasterPages.Contains(page) || !ContractFieldExtractor.HasUsefulText(text)
+                    ? await RecognizePageAsync(pdf, pageNumber, imagePrefix,
+                        page == 1 && !ContractFieldExtractor.HasUsefulText(text), cancellationToken)
+                    : (null, null);
+                pages[page - 1] = new ContractPageText(text, recognized, alternate);
             }
 
             var fields = ContractFieldExtractor.ExtractDocument(pages, asOf);
@@ -91,8 +92,8 @@ internal static partial class LocalContractOcr
         return areas.Where(entry => entry.Value >= 4).Select(entry => entry.Key).ToHashSet();
     }
 
-    private static async Task<string> RecognizePageAsync(
-        string pdf, string pageNumber, string imagePrefix, CancellationToken cancellationToken)
+    private static async Task<(string Text, string? Alternate)> RecognizePageAsync(
+        string pdf, string pageNumber, string imagePrefix, bool compareTableLayout, CancellationToken cancellationToken)
     {
         await RunAsync("pdftoppm",
             ["-f", pageNumber, "-l", pageNumber, "-scale-to", MaximumImageSide.ToString(CultureInfo.InvariantCulture),
@@ -100,15 +101,28 @@ internal static partial class LocalContractOcr
         var image = imagePrefix + ".png";
         var output = imagePrefix + ".txt";
         var text = await RunOcrAsync("1");
+        string? alternate = null;
         if (!ContractFieldExtractor.HasUsefulText(text))
         {
             var sparseText = await RunOcrAsync("11");
             if (ContractFieldExtractor.HasUsefulText(sparseText) || string.IsNullOrWhiteSpace(text))
                 text = sparseText;
         }
+        else if (compareTableLayout)
+        {
+            try
+            {
+                var sparseText = await RunOcrAsync("11");
+                if (ContractFieldExtractor.HasUsefulText(sparseText)) alternate = sparseText;
+            }
+            catch (ContractOcrException exception) when (exception.Code is "ocr_failed" or "processing_timeout")
+            {
+                // Keep the ordinary OCR result if the optional comparison fails.
+            }
+        }
         File.Delete(image);
         File.Delete(output);
-        return text;
+        return (text, alternate);
 
         async Task<string> RunOcrAsync(string segmentation)
         {
