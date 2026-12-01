@@ -33,7 +33,41 @@ public sealed class OpenRouterContractClientTests
         Assert.Equal("Bearer test-key", handler.Authorization);
     }
 
-    private sealed class StubHandler : HttpMessageHandler
+    [Theory]
+    [InlineData("length", "{", "ai_response_truncated", "length")]
+    [InlineData("content_filter", "", "ai_content_filtered", "content_filter")]
+    [InlineData("stop", "{", "ai_invalid_json", "stop")]
+    [InlineData("stop", "{}", "ai_invalid_schema", "stop")]
+    [InlineData("stop", "{\"fields\":[{\"key\":\"institution\"}]}", "ai_incomplete_fields", "stop")]
+    [InlineData("untrusted private text", "", "ai_empty_content", "unknown")]
+    public async Task ClassifiesFailuresWithoutRetainingProviderContent(string reason, string content, string expected, string expectedReason)
+    {
+        var payload = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            usage = new { cost = 0.002m },
+            choices = new[] { new { finish_reason = reason, message = new { content } } }
+        });
+        using var http = new HttpClient(new StubHandler(payload));
+        var result = await new OpenRouterContractClient(http).ExtractAsync("test-key", "test/model", "prompt",
+            [new ContractPageText("Texto privado")], CancellationToken.None);
+        Assert.Null(result.Fields);
+        Assert.Equal(expected, result.FailureCode);
+        Assert.Equal(expectedReason, result.FinishReason);
+        Assert.Equal(0.002m, result.CostUsd);
+        Assert.DoesNotContain("private", result.ToString());
+    }
+
+    [Fact]
+    public async Task RejectsInvalidProviderEnvelope()
+    {
+        using var http = new HttpClient(new StubHandler("{invalid"));
+        var result = await new OpenRouterContractClient(http).ExtractAsync("test-key", "test/model", "prompt",
+            [new ContractPageText("Texto privado")], CancellationToken.None);
+        Assert.Equal("ai_invalid_envelope", result.FailureCode);
+        Assert.Null(result.CostUsd);
+    }
+
+    private sealed class StubHandler(string? responseBody = null) : HttpMessageHandler
     {
         public string Body { get; private set; } = "";
         public string? Authorization { get; private set; }
@@ -43,7 +77,7 @@ public sealed class OpenRouterContractClientTests
             Authorization = request.Headers.Authorization?.ToString();
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""
+                Content = new StringContent(responseBody ?? """
                     {"usage":{"cost":0.002},"choices":[{"message":{"content":"{\"fields\":[{\"key\":\"institution\",\"value\":\"Banco A\",\"page\":1,\"evidence\":\"Credor: Banco A\"}]}"}}]}
                     """, System.Text.Encoding.UTF8, "application/json")
             };

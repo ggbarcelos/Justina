@@ -6,16 +6,21 @@ namespace Justina.Api.Features.ContractExtraction;
 public static class AiContractResponse
 {
     public static bool TryRead(string? content, out ExtractedContractField[] fields)
+        => TryRead(content, out fields, out _);
+
+    public static bool TryRead(string? content, out ExtractedContractField[] fields, out string? failureCode)
     {
         fields = [];
-        if (string.IsNullOrWhiteSpace(content) || content.Length > 200_000) return false;
+        failureCode = null;
+        if (string.IsNullOrWhiteSpace(content)) { failureCode = "ai_empty_content"; return false; }
+        if (content.Length > 200_000) { failureCode = "ai_response_too_large"; return false; }
         try
         {
             using var doc = JsonDocument.Parse(content, new JsonDocumentOptions { MaxDepth = 8 });
             if (doc.RootElement.ValueKind != JsonValueKind.Object ||
                 !doc.RootElement.TryGetProperty("fields", out var entries) ||
                 entries.ValueKind != JsonValueKind.Array || entries.GetArrayLength() > 100)
-                return false;
+            { failureCode = "ai_invalid_schema"; return false; }
             var result = new List<ExtractedContractField>();
             foreach (var entry in entries.EnumerateArray())
             {
@@ -28,8 +33,10 @@ public static class AiContractResponse
                 result.Add(new ExtractedContractField(key.GetString()!, value.GetString()!, number, evidence.GetString()!));
             }
             fields = result.ToArray();
-            return fields.Length > 0 || entries.GetArrayLength() == 0;
+            if (fields.Length > 0 || entries.GetArrayLength() == 0) return true;
+            failureCode = "ai_incomplete_fields";
+            return false;
         }
-        catch (JsonException) { return false; }
+        catch (JsonException) { failureCode = "ai_invalid_json"; return false; }
     }
 }
