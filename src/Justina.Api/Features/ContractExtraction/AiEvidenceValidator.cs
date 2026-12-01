@@ -7,15 +7,8 @@ public static class AiEvidenceValidator
         IEnumerable<ExtractedContractField> proposals, IEnumerable<AiPendingField>? aiPending = null)
     {
         var proposed = proposals.ToArray();
-        var candidates = proposed.Where(field =>
-            ContractFieldExtractor.IsExtractionField(field.Key) &&
-            field.Page > 0 && field.Page <= pages.Count &&
-            !string.IsNullOrWhiteSpace(field.Value) && field.Value.Length <= 1000 &&
-            !string.IsNullOrWhiteSpace(field.Evidence) && field.Evidence.Length <= 1000 &&
-            Contains(field.Evidence, field.Value) &&
-            (Contains(pages[field.Page - 1].Text, field.Evidence) ||
-             Contains(pages[field.Page - 1].RecognizedText, field.Evidence) ||
-             Contains(pages[field.Page - 1].AlternateRecognizedText, field.Evidence)))
+        var candidates = proposed.Select(field => ValidateAndLocate(field, pages))
+            .OfType<ExtractedContractField>()
             .GroupBy(field => field.Key, StringComparer.Ordinal);
 
         var validKeys = candidates.Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
@@ -37,7 +30,8 @@ public static class AiEvidenceValidator
             }
             var proposal = group.First();
             var hasLocal = localByKey.TryGetValue(group.Key, out var existing);
-            if (group.Any(field => !Equivalent(group.Key, field.Value, proposal.Value)) ||
+            if (group.Any(field => HasAmbiguousOcrIdentifier(field, pages[field.Page - 1])) ||
+                group.Any(field => !Equivalent(group.Key, field.Value, proposal.Value)) ||
                 (hasLocal && !Equivalent(group.Key, existing!.Value, proposal.Value)))
             {
                 localByKey.Remove(group.Key);
@@ -56,6 +50,38 @@ public static class AiEvidenceValidator
         var pending = local.Pending.Where(key => !localByKey.ContainsKey(key))
             .Concat(conflicts).Concat(reasons.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         return new ContractFields(localByKey.Values.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(), pending, reasons);
+    }
+
+    private static ExtractedContractField? ValidateAndLocate(ExtractedContractField field, IReadOnlyList<ContractPageText> pages)
+    {
+        if (!ContractFieldExtractor.IsExtractionField(field.Key) ||
+            string.IsNullOrWhiteSpace(field.Value) || field.Value.Length > 1000 ||
+            string.IsNullOrWhiteSpace(field.Evidence) || field.Evidence.Length > 1000 ||
+            !Contains(field.Evidence, field.Value)) return null;
+        if (field.Page > 0 && field.Page <= pages.Count && PageContains(pages[field.Page - 1], field.Evidence))
+            return field;
+
+        // Repair only a page number, and only when the literal evidence identifies one page uniquely.
+        var matches = Enumerable.Range(0, pages.Count).Where(index => PageContains(pages[index], field.Evidence)).Take(2).ToArray();
+        return matches.Length == 1 ? field with { Page = matches[0] + 1 } : null;
+    }
+
+    private static bool PageContains(ContractPageText page, string evidence) =>
+        Contains(page.Text, evidence) || Contains(page.RecognizedText, evidence) || Contains(page.AlternateRecognizedText, evidence);
+
+    private static bool HasAmbiguousOcrIdentifier(ExtractedContractField field, ContractPageText page)
+    {
+        if (field.Key != "contract_number" || !string.IsNullOrWhiteSpace(page.Text) ||
+            page.RecognizedText is null || page.AlternateRecognizedText is null ||
+            field.Value.Length < 9 || field.Value.Length > 30 || !field.Value.All(char.IsAsciiDigit)) return false;
+
+        static HashSet<string> Numbers(string text) => System.Text.RegularExpressions.Regex.Matches(text, @"\d{7,30}")
+            .Select(match => match.Value).ToHashSet(StringComparer.Ordinal);
+        var primary = Numbers(page.RecognizedText);
+        var alternate = Numbers(page.AlternateRecognizedText);
+        if (!primary.Contains(field.Value) || alternate.Contains(field.Value)) return false;
+        return alternate.Any(value => primary.Contains(value) && value.Length >= 7 &&
+            field.Value.Length - value.Length is 1 or 2 && field.Value.EndsWith(value, StringComparison.Ordinal));
     }
 
     private static bool Contains(string? source, string evidence)
@@ -89,5 +115,5 @@ public static class AiEvidenceValidator
         System.Text.RegularExpressions.Regex.Replace(Normalize(value), @"(?<=\p{L})\.(?=\p{L}|\s|$)", "");
 
     private static string Normalize(string text) => string.Join(' ',
-        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        text.Normalize(System.Text.NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }

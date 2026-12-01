@@ -134,6 +134,53 @@ public sealed class AiEvidenceValidatorTests
     }
 
     [Fact]
+    public void RecoversAnIncorrectPageNumberOnlyWhenLiteralEvidenceIsUnique()
+    {
+        var pages = new[] { new ContractPageText("Página inicial"), new ContractPageText("Credor: Banco Sintético") };
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["institution"]), pages,
+            [new("institution", "Banco Sintético", 1, "Credor: Banco Sintético")]);
+        Assert.Equal(2, Assert.Single(result.Extracted).Page);
+    }
+
+    [Fact]
+    public void DoesNotGuessPageWhenEvidenceIsRepeated()
+    {
+        var pages = new[] { new ContractPageText("Credor: Banco Sintético"), new ContractPageText("Credor: Banco Sintético") };
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["institution"]), pages,
+            [new("institution", "Banco Sintético", 3, "Credor: Banco Sintético")]);
+        Assert.Empty(result.Extracted);
+        Assert.Equal("evidence_invalid", result.PendingReasons!["institution"]);
+    }
+
+    [Fact]
+    public void MarksIdentifierPendingWhenOcrReadingsSupportAnExtraPrefix()
+    {
+        var pages = new[] { new ContractPageText("", "Documento: 7712345678\nCédula: 12345678", "Documento: 12345678") };
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["contract_number"]), pages,
+            [new("contract_number", "7712345678", 1, "Documento: 7712345678")]);
+        Assert.Empty(result.Extracted);
+        Assert.Equal("conflicting", result.PendingReasons!["contract_number"]);
+    }
+
+    [Fact]
+    public void DoesNotInferIdentifierConflictFromAnUncorroboratedSuffix()
+    {
+        var pages = new[] { new ContractPageText("", "Documento: 7712345678", "Outro número: 12345678") };
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["contract_number"]), pages,
+            [new("contract_number", "7712345678", 1, "Documento: 7712345678")]);
+        Assert.Equal("7712345678", Assert.Single(result.Extracted).Value);
+    }
+
+    [Fact]
+    public void AcceptsEquivalentUnicodeCompositionInLiteralEvidence()
+    {
+        var pages = new[] { new ContractPageText("Credor: Banco Sa\u0303o Exemplo") };
+        var result = AiEvidenceValidator.Merge(new ContractFields([], ["institution"]), pages,
+            [new("institution", "Banco São Exemplo", 1, "Credor: Banco São Exemplo")]);
+        Assert.Equal("Banco São Exemplo", Assert.Single(result.Extracted).Value);
+    }
+
+    [Fact]
     public void DoesNotTreatExtraIdentifierDigitsAsEquivalent()
     {
         var pages = new[] { new ContractPageText("", "Número: 7712345678", "Número: 12345678") };
