@@ -18,6 +18,8 @@ public sealed record AiUsage(Guid Id, string Activity, string Model, DateTimeOff
 public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration configuration,
     OpenRouterCreditsClient credits, IHttpClientFactory clients)
 {
+    public const int MaxPromptCharacters = 100_000;
+
     public async Task<object> ReadAsync(CancellationToken ct)
     {
         var threshold = await ThresholdAsync(ct);
@@ -26,6 +28,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         return new
         {
             balance, threshold, low = balance?.RemainingUsd <= threshold, recommendedContractPrompt = RecommendedContractPrompt.Text,
+            maxPromptCharacters = MaxPromptCharacters,
             prompts = await db.Set<AiPrompt>().OrderBy(x => x.Activity).ToArrayAsync(ct),
             recent = await usage.OrderByDescending(x => x.At).Take(100).ToArrayAsync(ct),
             totals = await usage.GroupBy(x => x.Activity).Select(g => new
@@ -170,8 +173,8 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         {
             if (!IsValidActivity(prompt.Activity) ||
                 string.IsNullOrWhiteSpace(prompt.Model) || prompt.Model.Length > 200 || !prompt.Model.Contains('/') ||
-                string.IsNullOrWhiteSpace(prompt.Prompt) || prompt.Prompt.Length > 8000)
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["prompt"] = ["Informe atividade, modelo e prompt válidos."] });
+                !IsValidPrompt(prompt.Prompt))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["prompt"] = ["Informe atividade e modelo válidos e um prompt de até 100.000 caracteres."] });
             await handler.SaveAsync(prompt, ct);
             return Results.NoContent();
         }).AddEndpointFilter<CsrfEndpointFilter>();
@@ -190,4 +193,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         activity is { Length: > 0 and <= 64 } &&
         activity == activity.Trim() &&
         activity.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_');
+
+    public static bool IsValidPrompt(string? prompt) =>
+        !string.IsNullOrWhiteSpace(prompt) && prompt.Length <= MaxPromptCharacters;
 }
