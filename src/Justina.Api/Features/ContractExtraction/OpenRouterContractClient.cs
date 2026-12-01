@@ -4,7 +4,8 @@ using System.Text.Json;
 
 namespace Justina.Api.Features.ContractExtraction;
 
-public sealed record AiContractResult(ExtractedContractField[]? Fields, decimal? CostUsd);
+public sealed record AiContractResult(ExtractedContractField[]? Fields, decimal? CostUsd,
+    string? FailureCode = null, string FinishReason = "unknown");
 
 /// <summary>One paid request. Callers own authorization, idempotency and usage recording.</summary>
 public sealed class OpenRouterContractClient(HttpClient http)
@@ -39,20 +40,32 @@ public sealed class OpenRouterContractClient(HttpClient http)
         });
         using var response = await http.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
-        using var body = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken)
-            ?? throw new JsonException("Empty response.");
+        JsonDocument? parsed;
+        try { parsed = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken); }
+        catch (JsonException) { return new AiContractResult(null, null, "ai_invalid_envelope"); }
+        if (parsed is null) return new AiContractResult(null, null, "ai_invalid_envelope");
+        using var body = parsed;
         var root = body.RootElement;
         decimal? cost = null;
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object &&
             usage.TryGetProperty("cost", out var amount) && amount.ValueKind == JsonValueKind.Number &&
             amount.TryGetDecimal(out var usd) && usd >= 0) cost = usd;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array ||
-            choices.GetArrayLength() == 0 || choices[0].ValueKind != JsonValueKind.Object ||
-            !choices[0].TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object ||
-            !message.TryGetProperty("content", out var output) || output.ValueKind != JsonValueKind.String ||
-            !AiContractResponse.TryRead(output.GetString(), out var fields))
-            return new AiContractResult(null, cost);
-        return new AiContractResult(fields, cost);
+            choices.GetArrayLength() == 0 || choices[0].ValueKind != JsonValueKind.Object)
+            return new AiContractResult(null, cost, "ai_invalid_envelope");
+        var choice = choices[0];
+        var finish = choice.TryGetProperty("finish_reason", out var reason) && reason.ValueKind == JsonValueKind.String
+            ? reason.GetString() switch { "stop" => "stop", "length" => "length", "content_filter" => "content_filter", "tool_calls" => "tool_calls", "error" => "error", _ => "unknown" }
+            : "unknown";
+        if (finish == "length") return new AiContractResult(null, cost, "ai_response_truncated", finish);
+        if (finish == "content_filter") return new AiContractResult(null, cost, "ai_content_filtered", finish);
+        if (finish is "tool_calls" or "error") return new AiContractResult(null, cost, "ai_incomplete_response", finish);
+        if (!choice.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object ||
+            !message.TryGetProperty("content", out var output) || output.ValueKind != JsonValueKind.String)
+            return new AiContractResult(null, cost, "ai_empty_content", finish);
+        if (!AiContractResponse.TryRead(output.GetString(), out var fields, out var failure))
+            return new AiContractResult(null, cost, failure, finish);
+        return new AiContractResult(fields, cost, null, finish);
     }
 
     private const string ExtractionInstructions = """

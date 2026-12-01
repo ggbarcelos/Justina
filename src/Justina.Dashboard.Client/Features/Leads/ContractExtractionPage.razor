@@ -63,6 +63,11 @@
                 "ai_not_configured" => "Configure a ação extracao-dados-bancarios e a chave OpenRouter antes de processar novos contratos.",
                 "ai_already_attempted" => "A chamada anterior à IA não pôde ser concluída. Confira o relatório de consumo antes de tentar novamente com um novo envio.",
                 "ai_invalid_response" => "A IA não retornou uma resposta válida. Consulte o contrato e confira o modelo e o prompt configurados.",
+                "ai_response_truncated" => "A resposta da IA atingiu o limite de saída e ficou incompleta. Consulte a equipe técnica para ajustar o processamento.",
+                "ai_content_filtered" => "O provedor interrompeu a resposta por filtro de conteúdo. Consulte a equipe responsável pela configuração da IA.",
+                "ai_invalid_json" => "A IA retornou dados em formato JSON inválido. Consulte a equipe técnica para verificar o modelo.",
+                "ai_invalid_schema" or "ai_incomplete_fields" => "A resposta da IA não seguiu a estrutura de campos exigida. Consulte a equipe técnica para verificar o modelo e a configuração.",
+                "ai_empty_content" or "ai_invalid_envelope" or "ai_incomplete_response" or "ai_response_too_large" => "A resposta do provedor estava ausente ou não pôde ser processada. Consulte a equipe técnica para verificar o diagnóstico.",
                 "ai_unavailable" => "Não foi possível concluir a chamada à IA. Confira o relatório de consumo e a configuração do OpenRouter.",
                 _ => "A extração automática falhou. Consulte o contrato original para preencher os campos que puder confirmar."
             })</p>

@@ -140,7 +140,12 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                     });
                     await db.SaveChangesAsync(recordDeadline.Token);
                 }
-                if (response.Fields is null) throw new ContractOcrException("ai_invalid_response");
+                if (response.Fields is null)
+                {
+                    logger.LogWarning("Contract AI response failed for document {DocumentId}: category {FailureCode}, finish reason {FinishReason}.",
+                        job.DocumentId, response.FailureCode, response.FinishReason);
+                    throw new ContractOcrException(response.FailureCode ?? "ai_invalid_response");
+                }
                 result = JsonSerializer.Serialize(AiEvidenceValidator.Merge(ocr.Fields, ocr.Pages, response.Fields));
             }
         }
