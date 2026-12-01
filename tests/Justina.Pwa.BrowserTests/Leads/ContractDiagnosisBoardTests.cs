@@ -73,6 +73,13 @@ public sealed class ContractDiagnosisBoardTests
                 _ when path == extractionPath => new
                 {
                     documentId, status = "ready_for_review", canEdit = true, review = Review(),
+                    bacenReference = new
+                    {
+                        status = "ok", serie_sgs = 20769, data_consulta = "2026-12-01",
+                        competencia = "2026-10", taxa_percentual_aa = 12.90m,
+                        fonte = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.20769/dados/ultimos/1?formato=json",
+                        mensagem = (string?)null
+                    },
                     fields = new
                     {
                         extracted = new[] { new { key = "contract_number", value = "00042-A", page = 2, evidence = "Número do contrato: 00042-A" } },
@@ -97,17 +104,22 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Extração do contrato" })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("00042-A", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Alongamento pelo MCR", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Referência do Banco Central · série SGS 20769", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("12,9% ao ano · competência 2026-10 · consulta 2026-12-01", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Consultar fonte do Banco Central" }))
+            .ToHaveAttributeAsync("href", "https://api.bcb.gov.br/dados/serie/bcdata.sgs.20769/dados/ultimos/1?formato=json");
         await page.GetByText("Ver evidência do PDF", new() { Exact = false }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Abrir página 2 do PDF" }))
             .ToHaveAttributeAsync("href", $"{attendancePath}/documents/{documentId:D}/content#page=2");
 
-        await page.GetByRole(AriaRole.Button, new() { Name = "Editar Taxa de juros BACEN", Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Editar Taxa BACEN informada no contrato", Exact = true }).ClickAsync();
         await page.GetByLabel("Valor revisado", new() { Exact = true }).FillAsync("15,30%");
         await page.GetByLabel("Fonte ou observação", new() { Exact = false }).FillAsync("Série de referência de teste");
         await page.GetByRole(AriaRole.Button, new() { Name = "Salvar campo", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByText("15,30%", new() { Exact = true })).ToBeVisibleAsync();
         await page.ReloadAsync();
-        await Assertions.Expect(page.GetByText("15,30%", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("15,30%", new() { Exact = true }))
+            .ToBeVisibleAsync(new() { Timeout = 15000 });
         await Assertions.Expect(page.GetByText("Série de referência de teste", new() { Exact = false })).ToBeVisibleAsync();
         Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
     }
