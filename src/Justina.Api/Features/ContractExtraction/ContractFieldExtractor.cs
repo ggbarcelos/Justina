@@ -78,6 +78,18 @@ public static partial class ContractFieldExtractor
             ReadText(pages[page].Text, page + 1, asOf, candidates, interest);
             if (pages[page].RecognizedText is { } recognized)
                 ReadText(recognized, page + 1, asOf, candidates, interest);
+
+            // Prefer the PDF text for this clause when present; a second OCR of the same
+            // page can introduce spelling differences into an otherwise identical name.
+            var clauses = CreditorClause().Matches(pages[page].Text);
+            if (clauses.Count == 0 && pages[page].RecognizedText is { } ocr)
+                clauses = CreditorClause().Matches(ocr);
+            foreach (Match clause in clauses)
+            {
+                var name = clause.Groups["name"].Value;
+                if (name.Length <= 180 && clause.Length <= 500)
+                    Add(candidates, new("institution", name, page + 1, clause.Value));
+            }
         }
 
         var extracted = candidates.Values.Select(Resolve).OfType<ExtractedContractField>().ToList();
@@ -180,6 +192,7 @@ public static partial class ContractFieldExtractor
         var extracted = cell.Rule.Value!.Match(value.Trim()).Groups["value"].Value.Trim();
         if (extracted.Length == 0 || NonValueProse().IsMatch(extracted)) return;
         var key = cell.Rule.Key;
+        if (key == "institution" && GenericInstitutionClause().IsMatch(extracted)) return;
         if (key == "issue_date" && !TryDate(extracted, out _)) return;
         if (key == "payment_term" && TryDate(extracted, out _)) key = "final_due_date";
         if (key == "payment_term" && !TermUnit.IsMatch(extracted))
@@ -305,4 +318,8 @@ public static partial class ContractFieldExtractor
     private static partial Regex NonValueProse();
     [GeneratedRegex(@"\p{L}{2,}", RegexOptions.NonBacktracking)]
     private static partial Regex Words();
+    [GeneratedRegex(@"^ou\s+entidade\b", Options)]
+    private static partial Regex GenericInstitutionClause();
+    [GeneratedRegex(@"\bemitid[ao]\b[^.!?;]{0,240}?\bem\s+favor\s+d[oa]\s+(?<name>banco\s+[\p{L}\d\s&-]{1,120}?\s+S\s*\.\s*A\s*\.)", Options)]
+    private static partial Regex CreditorClause();
 }

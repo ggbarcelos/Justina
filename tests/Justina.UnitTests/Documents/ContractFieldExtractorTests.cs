@@ -5,6 +5,59 @@ namespace Justina.UnitTests.Documents;
 public sealed class ContractFieldExtractorTests
 {
     [Fact]
+    public void Finds_the_creditor_in_an_issuance_clause_and_preserves_the_evidence()
+    {
+        var text = "Cédula emitida nesta data por Empresa Exemplo Ltda,\nem favor do Banco Exemplo S.A., no valor de R$ 50.000,00.";
+        var result = ContractFieldExtractor.ExtractDocument([new(text, "Cédula emitida em favor do Banco Exernplo S.A.")], null);
+        var field = Assert.Single(result.Extracted, field => field.Key == "institution");
+        Assert.Equal("Banco Exemplo S.A.", field.Value);
+        Assert.Contains(field.Evidence, text);
+        Assert.DoesNotContain("institution", result.Pending);
+    }
+
+    [Fact]
+    public void Finds_creditor_from_ocr_when_the_pdf_text_has_no_issuance_clause()
+    {
+        var result = ContractFieldExtractor.ExtractDocument(
+            [new("Texto ilegível", "Cédula emitida em favor do Banco Exemplo S.A., na presente data.")], null);
+        Assert.Contains(result.Extracted, field => field is { Key: "institution", Value: "Banco Exemplo S.A.", Page: 1 });
+    }
+
+    [Theory]
+    [InlineData("A garantia foi constituída em favor do Banco Exemplo S.A.")]
+    [InlineData("Emitida uma carta. A garantia é em favor do Banco Exemplo S.A.")]
+    [InlineData("Emitida em favor do Banco Central do Brasil para registro.")]
+    [InlineData("Instituição financeira ou entidade a ela equiparada. O contrato será registrado.")]
+    public void Does_not_treat_unrelated_bank_mentions_as_creditors(string text)
+    {
+        var result = ContractFieldExtractor.Extract([text]);
+        Assert.Contains("institution", result.Pending);
+        Assert.DoesNotContain(result.Extracted, field => field.Key == "institution");
+    }
+
+    [Fact]
+    public void Different_creditors_in_distinct_clauses_remain_pending()
+    {
+        var result = ContractFieldExtractor.Extract([
+            "Cédula emitida em favor do Banco Alfa S.A.",
+            "Cédula emitida em favor do Banco Beta S.A."
+        ]);
+        Assert.Contains("institution", result.Pending);
+        Assert.DoesNotContain(result.Extracted, field => field.Key == "institution");
+    }
+
+    [Fact]
+    public void Generic_institution_clause_does_not_override_explicit_creditor()
+    {
+        var result = ContractFieldExtractor.Extract([
+            "Cédula emitida em favor do Banco Exemplo S.A.",
+            "Instituição financeira ou entidade a ela equiparada. O registro será mantido."
+        ]);
+        Assert.Contains(result.Extracted, field => field is { Key: "institution", Value: "Banco Exemplo S.A." });
+        Assert.DoesNotContain("institution", result.Pending);
+    }
+
+    [Fact]
     public void Captures_evidence_without_substituting_original_amount_or_contracted_rate_for_reference_fields()
     {
         var result = ContractFieldExtractor.Extract(
