@@ -731,6 +731,10 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("attempt");
 
+                b.Property<string>("BacenReferenceJson")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("bacen_reference");
+
                 b.Property<string>("FailureCode")
                     .HasMaxLength(48)
                     .HasColumnType("character varying(48)")

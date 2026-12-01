@@ -31,7 +31,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
             new("contract_interest_period", "Periodicidade dos juros"),
             new("annual_interest", "Taxa de juros anual"),
             new("variable_index", "Indexador variável"),
-            new("bacen_interest", "Taxa de juros BACEN"),
+            new("bacen_interest", "Taxa BACEN informada no contrato"),
             new("payment_term", "Prazo de pagamento"),
             new("final_due_date", "Vencimento final", IsOptional: true),
             new("historical_balance", "Saldo devedor histórico", IsOptional: true),

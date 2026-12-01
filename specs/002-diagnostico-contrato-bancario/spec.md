@@ -79,6 +79,7 @@ Como parceiro comercial, quero acompanhar o andamento do diagnóstico dos meus l
 - **FR-002** — Permitir anexos complementares opcionais, incluindo extratos, com categoria e vínculo ao atendimento. A extração desta entrega usa o contrato identificado como fonte do diagnóstico.
 - **FR-003** — Iniciar a extração automaticamente após o recebimento do contrato e ler PDFs textuais, digitalizados e mistos. Mostrar o resultado ou a pendência de processamento no atendimento.
 - **FR-004** — Gerar automaticamente um diagnóstico preliminar usando o mapeamento do espelho de contratos. Para contratos enviados por parceiros autorizados, complementar o OCR com o prompt e o modelo configurados para extração de dados bancários. Registrar a página e a evidência de cada dado extraído e indicar campos ausentes, ambíguos ou sem evidência. O resultado é uma proposta sujeita à revisão humana.
+- **FR-004a** — Em cada processamento contratual, consultar diretamente a série SGS 20769 do Banco Central e apresentar sua taxa anual mais recente, competência e data da consulta em São Paulo como referência separada do contrato. Se não houver dados ou a consulta falhar, informar a situação sem impedir a extração. A referência não determina a adequação da taxa ao contrato.
 - **FR-005** — Permitir que a equipe interna autorizada confira as fontes, edite opcionalmente o diagnóstico e aprove explicitamente a revisão atual, com registro da autoria e do momento.
 - **FR-006** — Gerar e disponibilizar o PDF da revisão aprovada, com a marca Justina e o conteúdo correspondente, a usuários autorizados. Rastrear falhas de emissão e permitir nova tentativa para a mesma versão.
 - **FR-007** — Exibir os estados e ações autorizadas nos Kanbans do parceiro e da equipe interna, com atualização conforme o fluxo e indicação textual das pendências.
@@ -133,7 +134,7 @@ Os valores de exemplo da aba `Banco 02` servem apenas para interpretar o modelo.
 
 ## Premissas e limites
 
-- A primeira versão do diagnóstico é factual e usa o espelho como referência de campos. Amostras representativas serão usadas para homologar a extração e o modelo editorial. Consulta automática a fontes do BACEN, cruzamento com extratos e conclusões jurídicas automáticas ficam fora desta entrega.
+- O diagnóstico é factual e usa o espelho como referência de campos. Amostras representativas serão usadas para homologar a extração e o modelo editorial. A consulta automática ao BACEN limita-se à série 20769; cruzamento com extratos e conclusões jurídicas automáticas ficam fora desta entrega.
 - O parceiro acompanha o status. O acesso ao PDF publicado depende das permissões definidas para o atendimento. Rascunho, edição e aprovação pertencem à equipe interna autorizada.
 - O novo fluxo termina no PDF aprovado. Esta mudança não define sucessores para ata, pré-contrato, parecer jurídico ou contratação que dependiam da reunião. A transição desses casos e dos pedidos já abertos deve ser decidida antes da retirada do fluxo em produção.
 - A mudança substitui, na [feature de gestão do atendimento](../001-gestao-atendimento-juridico/spec.md), as decisões de entrada, agenda e convites para o CRM. Os artefatos de implementação anteriores permanecem como registro histórico até a reconciliação do plano.

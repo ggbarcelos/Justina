@@ -78,14 +78,28 @@ public sealed class InitialDocumentTests
             await using (var scope = factory.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                var bacen = JsonSerializer.Serialize(new BacenRateResult("ok", 20769, "2026-12-01", "2026-10", 12.9m, BacenRateClient.Source, null));
                 await db.ContractExtractions.Where(row => row.DocumentId == documentId)
                     .ExecuteUpdateAsync(set => set
                         .SetProperty(row => row.Status, ContractExtractionEntity.Failed)
+                        .SetProperty(row => row.BacenReferenceJson, bacen)
                         .SetProperty(row => row.FailureCode, "ai_not_authorized"), token);
+            }
+            using (var failedRead = await client.GetAsync(path, token))
+            {
+                Assert.Equal(HttpStatusCode.OK, failedRead.StatusCode);
+                using var failedBody = JsonDocument.Parse(await failedRead.Content.ReadAsStringAsync(token));
+                Assert.Equal(12.9m, failedBody.RootElement.GetProperty("bacenReference").GetProperty("taxa_percentual_aa").GetDecimal());
+                Assert.Equal(JsonValueKind.Null, failedBody.RootElement.GetProperty("fields").ValueKind);
             }
             using var retry = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
                 retryPath, csrf, new { }, token);
             Assert.Equal(HttpStatusCode.NoContent, retry.StatusCode);
+            using (var queuedRead = await client.GetAsync(path, token))
+            {
+                using var queuedBody = JsonDocument.Parse(await queuedRead.Content.ReadAsStringAsync(token));
+                Assert.Equal(JsonValueKind.Null, queuedBody.RootElement.GetProperty("bacenReference").ValueKind);
+            }
             using var repeatRetry = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
                 retryPath, csrf, new { }, token);
             Assert.Equal(HttpStatusCode.Conflict, repeatRetry.StatusCode);
