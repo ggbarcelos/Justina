@@ -6,7 +6,8 @@ public static class AiEvidenceValidator
     public static ContractFields Merge(ContractFields local, IReadOnlyList<ContractPageText> pages,
         IEnumerable<ExtractedContractField> proposals, IEnumerable<AiPendingField>? aiPending = null)
     {
-        var candidates = proposals.Where(field =>
+        var proposed = proposals.ToArray();
+        var candidates = proposed.Where(field =>
             ContractFieldExtractor.IsExtractionField(field.Key) &&
             field.Page > 0 && field.Page <= pages.Count &&
             !string.IsNullOrWhiteSpace(field.Value) && field.Value.Length <= 1000 &&
@@ -16,6 +17,8 @@ public static class AiEvidenceValidator
              Contains(pages[field.Page - 1].RecognizedText, field.Evidence) ||
              Contains(pages[field.Page - 1].AlternateRecognizedText, field.Evidence)))
             .GroupBy(field => field.Key, StringComparer.Ordinal);
+
+        var validKeys = candidates.Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
 
         var localByKey = local.Extracted.ToDictionary(field => field.Key, StringComparer.Ordinal);
         var conflicts = new HashSet<string>(StringComparer.Ordinal);
@@ -43,6 +46,12 @@ public static class AiEvidenceValidator
             }
             else localByKey[group.Key] = proposal;
         }
+
+        // Report unusable proposals without storing their unverified values or evidence.
+        foreach (var key in proposed.Where(item => ContractFieldExtractor.IsExtractionField(item.Key))
+                     .Select(item => item.Key).Distinct(StringComparer.Ordinal))
+            if (!validKeys.Contains(key) && !localByKey.ContainsKey(key) && !reasons.ContainsKey(key))
+                reasons[key] = "evidence_invalid";
 
         var pending = local.Pending.Where(key => !localByKey.ContainsKey(key))
             .Concat(conflicts).Concat(reasons.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();

@@ -79,6 +79,8 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
         string? failure = null;
         string? result = null;
         var aiAttempted = false;
+        var aiSucceeded = false;
+        decimal? aiCost = null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(8));
         var bacenTask = bacen.GetLatestAsync(stoppingToken);
@@ -135,13 +137,12 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                 }
                 finally
                 {
-                    using var recordDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                    db.Entry(usage).CurrentValues.SetValues(usage with
+                    if (response?.Fields is null)
                     {
-                        CostUsd = response?.CostUsd,
-                        Status = response?.Fields is null ? "failed" : "completed"
-                    });
-                    await db.SaveChangesAsync(recordDeadline.Token);
+                        using var recordDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                        db.Entry(usage).CurrentValues.SetValues(usage with { CostUsd = response?.CostUsd, Status = "failed" });
+                        await db.SaveChangesAsync(recordDeadline.Token);
+                    }
                 }
                 if (response.Fields is null)
                 {
@@ -150,6 +151,8 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                     throw new ContractOcrException(response.FailureCode ?? "ai_invalid_response");
                 }
                 result = JsonSerializer.Serialize(AiEvidenceValidator.Merge(ocr.Fields, ocr.Pages, response.Fields, response.Pending));
+                aiSucceeded = true;
+                aiCost = response.CostUsd;
             }
         }
         catch (ContractOcrException exception)
@@ -184,6 +187,13 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
 
         var status = result is null ? ContractExtractionEntity.Failed : ContractExtractionEntity.Ready;
         var bacenJson = JsonSerializer.Serialize(bacenResult);
+        if (aiSucceeded && result is not null)
+        {
+            if (!await ContractExtractionPublication.PublishAiAsync(db, job.DocumentId, attempt, clock.GetUtcNow(),
+                    result, bacenJson, aiCost, stoppingToken))
+                logger.LogWarning("Contract extraction publication skipped for document {DocumentId}: lease no longer owned.", job.DocumentId);
+            return;
+        }
         await owned.ExecuteUpdateAsync(set => set
             .SetProperty(row => row.Status, status)
             .SetProperty(row => row.LeaseUntil, (DateTimeOffset?)null)
