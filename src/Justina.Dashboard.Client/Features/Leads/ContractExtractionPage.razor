@@ -206,28 +206,6 @@
                     </section>
                 }
 
-                @if (AdditionalFields.Any())
-                {
-                    <section class="extraction-section" aria-labelledby="extra-fields-title">
-                        <h2 id="extra-fields-title">Outros dados extraídos</h2>
-                        <dl>
-                            @foreach (var field in AdditionalFields)
-                            {
-                                <div class="extraction-row" @key="field.Key">
-                                    <dt>@field.Key.Replace('_', ' ')</dt>
-                                    <dd>
-                                        <p class="extraction-value">@field.Value</p>
-                                        <details class="extraction-evidence">
-                                            <summary>Ver evidência do PDF <span>· Página @field.Page</span></summary>
-                                            <blockquote>@field.Evidence</blockquote>
-                                            <a href="@PdfUrl(field.Page)" target="_blank" rel="noopener">Abrir página @field.Page do PDF</a>
-                                        </details>
-                                    </dd>
-                                </div>
-                            }
-                        </dl>
-                    </section>
-                }
             </div>
         </div>
     }

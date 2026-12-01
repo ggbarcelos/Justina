@@ -30,7 +30,7 @@ Como integrante autorizado da equipe interna, quero receber um diagnóstico pree
 1. Após o cadastro, a Justina extrai o texto disponível e reconhece texto nas páginas digitalizadas, inclusive em PDFs que misturam os dois tipos de página. O diagnóstico preliminar é criado automaticamente e o cartão avança para **Em revisão**.
 2. O diagnóstico organiza os dados localizados por categoria e permite ao revisor conferir a página de origem de cada dado extraído. Um dado ausente, ilegível ou ambíguo fica identificado como pendente.
 3. Se o contrato inteiro estiver ilegível ou a extração falhar, o cartão sinaliza **Com pendência** e indica a ação cabível. Corrigir o arquivo ou repetir o processamento mantém o histórico e um único rascunho em revisão para a versão vigente.
-4. Se o contrato informar juros anuais acrescidos de um indexador, a revisão mostra a taxa, sua periodicidade e o indexador em campos distintos. Se a periodicidade estiver ausente, ela fica pendente.
+4. Se o contrato informar juros acrescidos de um indexador, a revisão apresenta a fórmula e sua periodicidade junto à taxa contratada e o indexador na coluna correspondente. Não apresenta a sobretaxa isolada como taxa total nem converte juros mensais em anuais.
 5. Se o contrato mostrar apenas o valor original ou um saldo em data anterior, o saldo devedor vigente fica pendente. Se a taxa de referência do BACEN não estiver documentada, ela também fica pendente.
 6. Os campos de encaminhamento do espelho ficam disponíveis à equipe interna para decisão e registro. A extração não preenche automaticamente essas decisões.
 7. Após a extração, a equipe reabre o atendimento e encontra os dados registrados no sistema, com as respectivas evidências ou pendências. O fluxo completo funciona sem importar, preencher ou consultar uma planilha.
@@ -103,11 +103,11 @@ Os cabeçalhos das duas abas definem os campos de referência. Cada conjunto de 
 | Valor do contrato | G | G | Extrair o valor contratado e a moeda. Manter separado do saldo devedor. |
 | Garantia | H | H | Extrair as garantias descritas. |
 | Avalista (nome completo, CPF ou CNPJ) | I | I | Extrair nome e documento de cada avalista identificado, quando informados. |
-| Saldo devedor vigente | J | J | Registrar o saldo e sua data-base se houver evidência da posição vigente. Quando o PDF trouxer apenas um saldo histórico, registrar sua data-base na revisão e deixar o saldo vigente pendente. |
-| Taxa de juros contratada / taxa de juros contratada a.a. | K | K | Extrair a taxa e a periodicidade declarada. A aba Banco 02 indica taxa anual. Se o contrato trouxer taxa mensal, manter a periodicidade original e deixar a taxa anual pendente quando ausente. |
+| Saldo devedor vigente | J | J | Registrar o saldo somente com evidência da posição vigente e sua data-base. Um saldo histórico não preenche essa coluna. |
+| Taxa de juros contratada / taxa de juros contratada a.a. | K | K | Mostrar a taxa e a periodicidade declarada na mesma coluna, preservando a fórmula quando houver indexador. A aba Banco 02 indica taxa anual; se o contrato trouxer taxa mensal, manter a periodicidade original sem conversão. |
 | Indexador variável | — | L | Extrair quando explícito, como CDI ou Selic. Registrar separado da taxa contratada. |
 | Taxa de juros BACEN | L | M | Usar apenas se houver referência explícita, com fonte, período e modalidade quando disponíveis. Quando ausente, indicar pendência de conferência, sem substituir pela taxa contratada. |
-| Prazo de pagamento | M | N | Extrair o prazo informado. Registrar quantidade, periodicidade das parcelas ou vencimento quando o documento os informar como parte do prazo. |
+| Prazo de pagamento | M | N | Extrair o prazo ou número de parcelas informado. Uma data de vencimento isolada não equivale ao prazo. |
 | Contrato objeto de renegociação / renegociação administrativa | N | O | Encaminhamento definido pela equipe interna. |
 | Contrato objeto de alongamento MCR | O | P | Encaminhamento definido pela equipe interna. |
 | Contrato objeto de defesa judicial | P | Q | Encaminhamento definido pela equipe interna. |
@@ -115,6 +115,32 @@ Os cabeçalhos das duas abas definem os campos de referência. Cada conjunto de 
 | Observações | R | S | Campo editável na revisão para registrar ocorrências, dúvidas e contexto. |
 
 Os valores de exemplo da aba `Banco 02` servem apenas para interpretar o modelo. Os totais e a média que aparecem nas abas não compõem a extração por contrato. O modelo tem uma soma na coluna de avalista (`Banco 01!I7` e `Banco 02!I6`), sem correspondência com o cabeçalho. Essa fórmula não define cálculo para o diagnóstico.
+
+A instituição financeira permanece como identificação do banco, conforme decisão do usuário. A periodicidade é contexto da taxa, e a data-base é evidência do saldo, não colunas adicionais. Taxa anual separada, vencimento final e saldo histórico não são campos do novo espelho. Registros e revisões anteriores permanecem preservados; a consulta automática ao BACEN continua como referência separada do conteúdo contratual.
+
+De/para para os identificadores usados pela aplicação:
+
+| Planilha | Campo da Justina |
+| --- | --- |
+| Mutuário | `borrower` |
+| Nº do contrato | `contract_number` |
+| Título da operação | `operation_title` |
+| Finalidade da operação | `purpose` |
+| Origem dos recursos | `funding_source` |
+| Data da emissão | `issue_date` |
+| Valor do contrato | `contract_amount` |
+| Garantia | `collateral` |
+| Avalista | `guarantor` |
+| Saldo devedor vigente | `current_balance` |
+| Taxa de juros contratada / contratada a.a. | `contract_interest`, com `contract_interest_period` como contexto |
+| Indexador variável | `variable_index` |
+| Taxa de juros BACEN | `bacen_interest`, para taxa expressa no contrato; a referência SGS consultada é exibida separadamente |
+| Prazo de pagamento | `payment_term` |
+| Renegociação administrativa | `renegotiation`, revisão humana |
+| Alongamento MCR | `mcr_extension`, revisão humana |
+| Defesa judicial | `judicial_defense`, revisão humana |
+| Ação revisional | `revision_action`, revisão humana |
+| Observações | `notes`, revisão humana |
 
 ### Entidades principais
 

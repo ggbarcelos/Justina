@@ -68,6 +68,11 @@ public static partial class ContractFieldExtractor
         key is "annual_interest" or "balance_reference_date" or "historical_balance" or
             "historical_balance_reference_date" or "final_due_date";
 
+    // Older results retain their review keys; new AI proposals use only the spreadsheet
+    // fields and the interest-period metadata needed to interpret a quoted rate.
+    public static bool IsExtractionField(string key) => ExpectedFields.Contains(key, StringComparer.Ordinal) &&
+        key is not ("renegotiation" or "mcr_extension" or "judicial_defense" or "revision_action" or "notes");
+
     public static ContractFields Extract(IReadOnlyList<string> pages) =>
         ExtractDocument(pages.Select(text => new ContractPageText(text)).ToArray(), null);
 
@@ -108,7 +113,8 @@ public static partial class ContractFieldExtractor
             else extracted[documentTitle] = extracted[documentTitle] with { Key = "operation_title" };
         }
 
-        var covered = extracted.Select(field => field.Key == "final_due_date" ? "payment_term" : field.Key);
+        extracted.RemoveAll(field => !IsExtractionField(field.Key));
+        var covered = extracted.Select(field => field.Key);
         return new ContractFields(extracted.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(),
             ExpectedFields.Except(covered, StringComparer.Ordinal).ToArray());
     }
@@ -226,14 +232,15 @@ public static partial class ContractFieldExtractor
         if (Rate.IsMatch(remainder[suffix.Length..]) && (!alternate.Success || period.Length == 0))
             return;
 
-        interest.Add((new("contract_interest", match.Groups["rate"].Value.Trim(), page, evidence),
+        var index = match.Groups["index"].Value;
+        if (index.Length == 0) index = suffix.Groups["index"].Value;
+        var rateValue = index.Length > 0 ? value.Trim() : match.Groups["rate"].Value.Trim();
+        interest.Add((new("contract_interest", rateValue, page, evidence),
             period.Length == 0 ? null : period));
         if (alternate.Success && period.Length > 0)
             interest.Add((new("contract_interest", alternate.Groups["rate"].Value.Trim(), page, evidence),
                 alternate.Groups["period"].Value));
 
-        var index = match.Groups["index"].Value;
-        if (index.Length == 0) index = suffix.Groups["index"].Value;
         if (index.Length > 0) Add(candidates, new("variable_index", index, page, evidence));
     }
 

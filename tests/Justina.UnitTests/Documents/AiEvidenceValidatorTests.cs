@@ -5,9 +5,9 @@ namespace Justina.UnitTests.Documents;
 public sealed class AiEvidenceValidatorTests
 {
     [Fact]
-    public void AcceptsAdditionalReviewFieldsOnlyWithLiteralPageEvidence()
+    public void RejectsFieldsOutsideTheSpreadsheetWhileAcceptingInterestPeriodMetadata()
     {
-        var pages = new[] { new ContractPageText("Juros: 12% ao ano. Vencimento final: 31/12/2030.") };
+        var pages = new[] { new ContractPageText("Juros: 12% ao ano. Vencimento final: 31/12/2030. Renegociação: sim.") };
         var result = AiEvidenceValidator.Merge(new ContractFields([], ["contract_interest_period"]), pages,
         [
             new("annual_interest", "12%", 1, "Juros: 12% ao ano"),
@@ -16,7 +16,9 @@ public sealed class AiEvidenceValidatorTests
             new("renegotiation", "sim", 1, "renegociação: sim")
         ]);
 
-        Assert.Equal(3, result.Extracted.Length);
+        Assert.Single(result.Extracted);
+        Assert.Contains(result.Extracted, field => field.Key == "contract_interest_period");
+        Assert.DoesNotContain(result.Extracted, field => field.Key is "annual_interest" or "final_due_date");
         Assert.DoesNotContain(result.Extracted, field => field.Key == "renegotiation");
         Assert.Empty(result.Pending);
     }
