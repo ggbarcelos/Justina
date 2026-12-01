@@ -212,4 +212,42 @@ public sealed class ContractFieldExtractorTests
         Assert.Contains("contract_number", result.Pending);
         Assert.DoesNotContain(result.Extracted, field => field.Key == "contract_number");
     }
+
+    [Fact]
+    public void ReadsIssuerAndNominalAmountFromSplitPdfTableRows()
+    {
+        var text = """
+             3. EMITENTE(S)
+                                  MARIA EXEMPLO SILVA
+                                  CNPJ / CPF: 000.000.000-00
+             3.A         EMITENTE            Endereço: Rua Exemplo
+
+                     Desembolso do Valor
+             5.C                             R$ 42.000,00 (quarenta e dois mil reais)
+                        Total Nominal
+            """;
+        var result = ContractFieldExtractor.Extract([text]);
+        var borrower = Assert.Single(result.Extracted, item => item.Key == "borrower");
+        var amount = Assert.Single(result.Extracted, item => item.Key == "contract_amount");
+        Assert.Equal("MARIA EXEMPLO SILVA", borrower.Value);
+        Assert.Equal("R$ 42.000,00", amount.Value);
+        Assert.Contains("EMITENTE(S)\nMARIA EXEMPLO SILVA", borrower.Evidence);
+        Assert.Contains("Desembolso do Valor\n5.C", amount.Evidence);
+    }
+
+    [Fact]
+    public void DoesNotGuessWhenIssuerOrNominalAmountIsAmbiguous()
+    {
+        var text = """
+            3. EMITENTE(S)
+            MARIA EXEMPLO SILVA
+            Endereço: Rua Exemplo
+            Desembolso do Valor
+            5.C R$ 42.000,00 e R$ 20.000,00
+            Total Nominal
+            """;
+        var result = ContractFieldExtractor.Extract([text]);
+        Assert.Contains("borrower", result.Pending);
+        Assert.Contains("contract_amount", result.Pending);
+    }
 }

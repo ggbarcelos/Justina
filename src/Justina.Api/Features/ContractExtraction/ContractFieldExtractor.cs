@@ -135,6 +135,23 @@ public static partial class ContractFieldExtractor
             if (KnownTitle.IsMatch(line))
                 Add(candidates, new("document_title", line, page, line));
 
+            // In some text PDFs the section title is followed by a name and its
+            // CPF/CNPJ line, while the row label appears later in reading order.
+            if (row + 2 < lines.Length && IssuerSection().IsMatch(line) &&
+                IssuerName().IsMatch(lines[row + 1]) && TaxIdLabel().IsMatch(lines[row + 2]))
+                Add(candidates, new("borrower", lines[row + 1], page, $"{line}\n{lines[row + 1]}"));
+
+            // Layout extraction can split a nominal disbursement label around its
+            // value. Require the complete adjacent label and exactly one amount.
+            if (row + 2 < lines.Length && NominalDisbursementStart().IsMatch(line) &&
+                NominalDisbursementEnd().IsMatch(lines[row + 2]))
+            {
+                var amounts = ExplicitMoney().Matches(lines[row + 1]);
+                if (amounts.Count == 1)
+                    Add(candidates, new("contract_amount", amounts[0].Value.Trim(), page,
+                        $"{line}\n{lines[row + 1]}\n{lines[row + 2]}"));
+            }
+
             var cells = Columns().Split(line);
             var nextRow = row + 1;
             if (nextRow < lines.Length && lines[nextRow].Length == 0) nextRow++;
@@ -205,6 +222,7 @@ public static partial class ContractFieldExtractor
         if (extracted.Length == 0 || NonValueProse().IsMatch(extracted)) return;
         var key = cell.Rule.Key;
         if (key == "institution" && GenericInstitutionClause().IsMatch(extracted)) return;
+        if (key == "borrower" && PartyAttributeLabel().IsMatch(extracted)) return;
         if (key == "issue_date" && !TryDate(extracted, out _)) return;
         if (key == "payment_term" && TryDate(extracted, out _)) key = "final_due_date";
         if (key == "payment_term" && !TermUnit.IsMatch(extracted))
@@ -333,6 +351,20 @@ public static partial class ContractFieldExtractor
     private static partial Regex Words();
     [GeneratedRegex(@"^ou\s+entidade\b", Options)]
     private static partial Regex GenericInstitutionClause();
+    [GeneratedRegex(@"^(?:endere[cç]o|cnpj|cpf)\b", Options)]
+    private static partial Regex PartyAttributeLabel();
     [GeneratedRegex(@"\bemitid[ao]\b[^.!?;]{0,240}?\bem\s+favor\s+d[oa]\s+(?<name>banco\s+[\p{L}\d\s&-]{1,120}?\s+S\s*\.\s*A\s*\.)", Options)]
     private static partial Regex CreditorClause();
+    [GeneratedRegex(@"^\d{1,2}\s*[.)-]\s*emitente(?:\(s\)|s)?\s*$", Options)]
+    private static partial Regex IssuerSection();
+    [GeneratedRegex(@"^[\p{L}][\p{L}\s.&'’-]{2,179}$", Options)]
+    private static partial Regex IssuerName();
+    [GeneratedRegex(@"^(?:cnpj\s*/\s*cpf|cpf\s*/\s*cnpj|cnpj|cpf)\s*:", Options)]
+    private static partial Regex TaxIdLabel();
+    [GeneratedRegex(@"^desembolso\s+do\s+valor\s*$", Options)]
+    private static partial Regex NominalDisbursementStart();
+    [GeneratedRegex(@"^total\s+nominal\s*$", Options)]
+    private static partial Regex NominalDisbursementEnd();
+    [GeneratedRegex(@"R\$\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?", Options)]
+    private static partial Regex ExplicitMoney();
 }
