@@ -13,7 +13,8 @@ public static class AiEvidenceValidator
             !string.IsNullOrWhiteSpace(field.Evidence) && field.Evidence.Length <= 1000 &&
             Contains(field.Evidence, field.Value) &&
             (Contains(pages[field.Page - 1].Text, field.Evidence) ||
-             Contains(pages[field.Page - 1].RecognizedText, field.Evidence)))
+             Contains(pages[field.Page - 1].RecognizedText, field.Evidence) ||
+             Contains(pages[field.Page - 1].AlternateRecognizedText, field.Evidence)))
             .GroupBy(field => field.Key, StringComparer.Ordinal);
 
         var localByKey = local.Extracted.ToDictionary(field => field.Key, StringComparer.Ordinal);
@@ -33,8 +34,8 @@ public static class AiEvidenceValidator
             }
             var proposal = group.First();
             var hasLocal = localByKey.TryGetValue(group.Key, out var existing);
-            if (group.Any(field => !Equivalent(field.Value, proposal.Value)) ||
-                (hasLocal && !Equivalent(existing!.Value, proposal.Value)))
+            if (group.Any(field => !Equivalent(group.Key, field.Value, proposal.Value)) ||
+                (hasLocal && !Equivalent(group.Key, existing!.Value, proposal.Value)))
             {
                 localByKey.Remove(group.Key);
                 conflicts.Add(group.Key);
@@ -54,8 +55,26 @@ public static class AiEvidenceValidator
         return Normalize(source).Contains(Normalize(evidence), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool Equivalent(string left, string right) =>
-        string.Equals(NormalizeComparable(left), NormalizeComparable(right), StringComparison.OrdinalIgnoreCase);
+    private static bool Equivalent(string key, string left, string right) =>
+        string.Equals(NormalizeComparable(left), NormalizeComparable(right), StringComparison.OrdinalIgnoreCase) ||
+        (key is "contract_amount" or "current_balance" &&
+         TryMoney(left, out var leftAmount) && TryMoney(right, out var rightAmount) && leftAmount == rightAmount);
+
+    private static bool TryMoney(string value, out decimal amount)
+    {
+        var text = Normalize(value);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(text,
+            @"^(?:R\$\s*)?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+        {
+            amount = 0;
+            return false;
+        }
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"^R\$\s*", "",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        return decimal.TryParse(text, System.Globalization.NumberStyles.AllowThousands | System.Globalization.NumberStyles.AllowDecimalPoint,
+            System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), out amount);
+    }
 
     private static string NormalizeComparable(string value) =>
         System.Text.RegularExpressions.Regex.Replace(Normalize(value), @"(?<=\p{L})\.(?=\p{L}|\s|$)", "");

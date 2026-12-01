@@ -80,6 +80,19 @@ public sealed class OpenRouterContractClientTests
         Assert.Equal("unreadable", result.PendingReasons!["borrower"]);
     }
 
+    [Fact]
+    public async Task SendsTheAlternativeOcrAsASeparateReadingOfThePage()
+    {
+        var handler = new StubHandler();
+        using var http = new HttpClient(handler);
+        await new OpenRouterContractClient(http).ExtractAsync("test-key", "test/model", "prompt",
+            [new ContractPageText("", "Número: 7712345678", "Número: 12345678")], CancellationToken.None);
+        using var body = System.Text.Json.JsonDocument.Parse(handler.Body);
+        var content = body.RootElement.GetProperty("messages")[1].GetProperty("content").GetString();
+        Assert.Contains("OCR: Número: 7712345678", content);
+        Assert.Contains("OCR alternativo da mesma página: Número: 12345678", content);
+    }
+
     private sealed class StubHandler(string? responseBody = null) : HttpMessageHandler
     {
         public string Body { get; private set; } = "";
