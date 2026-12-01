@@ -28,6 +28,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                     scope.ServiceProvider.GetRequiredService<IConfiguration>(),
                     scope.ServiceProvider.GetRequiredService<JustinaPartnerAccessAuthorizationPolicy>(),
                     scope.ServiceProvider.GetRequiredService<OpenRouterContractClient>(),
+                    scope.ServiceProvider.GetRequiredService<BacenRateClient>(),
                     stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -43,7 +44,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
 
     private async Task ProcessNextAsync(
         JustinaDbContext db, IPrivateStorageClient storage, IConfiguration configuration,
-        JustinaPartnerAccessAuthorizationPolicy permissions, OpenRouterContractClient ai, CancellationToken stoppingToken)
+        JustinaPartnerAccessAuthorizationPolicy permissions, OpenRouterContractClient ai, BacenRateClient bacen, CancellationToken stoppingToken)
     {
         var now = clock.GetUtcNow();
         var expired = db.ContractExtractions.Where(row =>
@@ -71,6 +72,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
             .ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Status, ContractExtractionEntity.Processing)
                 .SetProperty(row => row.Attempt, attempt)
+                .SetProperty(row => row.BacenReferenceJson, (string?)null)
                 .SetProperty(row => row.LeaseUntil, now.AddMinutes(10)), stoppingToken);
         if (acquired != 1) return;
 
@@ -79,6 +81,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
         var aiAttempted = false;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(8));
+        var bacenTask = bacen.GetLatestAsync(stoppingToken);
         try
         {
             if (!await db.Attendances.AnyAsync(row => row.Id == job.AttendanceId && !row.IsDeleted, deadline.Token))
@@ -168,6 +171,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
             failure = aiAttempted ? "ai_unavailable" : "document_unavailable";
         }
 
+        var bacenResult = await bacenTask;
         var owned = db.ContractExtractions.Where(row => row.DocumentId == job.DocumentId &&
             row.Status == ContractExtractionEntity.Processing && row.Attempt == attempt &&
             row.LeaseUntil > clock.GetUtcNow());
@@ -179,10 +183,12 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
         }
 
         var status = result is null ? ContractExtractionEntity.Failed : ContractExtractionEntity.Ready;
+        var bacenJson = JsonSerializer.Serialize(bacenResult);
         await owned.ExecuteUpdateAsync(set => set
             .SetProperty(row => row.Status, status)
             .SetProperty(row => row.LeaseUntil, (DateTimeOffset?)null)
             .SetProperty(row => row.ResultJson, result)
+            .SetProperty(row => row.BacenReferenceJson, bacenJson)
             .SetProperty(row => row.FailureCode, failure), stoppingToken);
     }
 }

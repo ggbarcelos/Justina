@@ -19,6 +19,7 @@ public sealed class ContractExtractionEntity
     public int Attempt { get; set; }
     public DateTimeOffset? LeaseUntil { get; set; }
     public string? ResultJson { get; set; }
+    public string? BacenReferenceJson { get; set; }
     public string? FailureCode { get; set; }
 }
 
@@ -44,6 +45,7 @@ internal sealed class ContractExtractionConfiguration : IEntityTypeConfiguration
         builder.Property(row => row.Attempt).HasColumnName("attempt");
         builder.Property(row => row.LeaseUntil).HasColumnName("lease_until");
         builder.Property(row => row.ResultJson).HasColumnName("result").HasColumnType("jsonb");
+        builder.Property(row => row.BacenReferenceJson).HasColumnName("bacen_reference").HasColumnType("jsonb");
         builder.Property(row => row.FailureCode).HasColumnName("failure_code").HasMaxLength(48);
         builder.HasIndex(row => new { row.Status, row.LeaseUntil });
         builder.HasOne(row => row.Document).WithOne().HasForeignKey<ContractExtractionEntity>(row => row.DocumentId)

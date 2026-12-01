@@ -80,6 +80,23 @@
         }
         else if (_retryMessage is not null) { <p class="extraction-notice" role="status">@_retryMessage</p> }
 
+        @if (_extraction.BacenReference is { } bacen)
+        {
+            <section class="extraction-notice" aria-labelledby="bacen-reference-title">
+                <strong id="bacen-reference-title">Referência do Banco Central · série SGS 20769</strong>
+                @if (bacen.Status == "ok" && bacen.AnnualRate is decimal annualRate)
+                {
+                    <p>@annualRate.ToString("0.############################", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))% ao ano · competência @bacen.ReferenceMonth · consulta @bacen.ConsultationDate</p>
+                    <p>Crédito rural, pessoas físicas, recursos direcionados e taxas de mercado. É uma média de referência; sua aplicação ao contrato exige análise.</p>
+                    <a href="@bacen.Source" target="_blank" rel="noopener">Consultar fonte do Banco Central</a>
+                }
+                else
+                {
+                    <p>@bacen.Message Consulta realizada em @bacen.ConsultationDate.</p>
+                }
+            </section>
+        }
+
         <div class="extraction-layout">
             <aside class="extraction-index" aria-label="Resumo da revisão">
                 <div>

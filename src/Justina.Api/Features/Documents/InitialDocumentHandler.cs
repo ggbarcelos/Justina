@@ -29,7 +29,8 @@ public sealed record InitialDocumentResponse(
     string Category = "other");
 
 public sealed record ContractExtractionResponse(
-    Guid DocumentId, string Status, string? FailureCode, ContractFields? Fields, ContractReviewView Review, bool CanEdit);
+    Guid DocumentId, string Status, string? FailureCode, ContractFields? Fields, ContractReviewView Review, bool CanEdit,
+    BacenRateResult? BacenReference = null);
 
 /// <summary>Handles private initial-PDF upload, metadata listing, and authorized streaming.</summary>
 public sealed class InitialDocumentHandler(
@@ -304,7 +305,7 @@ public sealed class InitialDocumentHandler(
             .Where(row => row.Document.AttendanceId == attendanceId &&
                 dbContext.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted));
         var extraction = await extractions.Where(row => row.DocumentId == documentId)
-            .Select(row => new { row.Status, row.FailureCode, row.ResultJson }).SingleOrDefaultAsync(cancellationToken);
+            .Select(row => new { row.Status, row.FailureCode, row.ResultJson, row.BacenReferenceJson }).SingleOrDefaultAsync(cancellationToken);
         if (extraction is null) return Results.NotFound();
 
         var currentDocument = await extractions.OrderByDescending(row => row.Document.UploadedAt)
@@ -316,7 +317,8 @@ public sealed class InitialDocumentHandler(
         return Results.Ok(new ContractExtractionResponse(documentId, extraction.Status, extraction.FailureCode,
             extraction.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson),
             ContractReviewView.From(review), currentDocument == documentId &&
-            extraction.Status is ContractExtractionEntity.Ready or ContractExtractionEntity.Failed));
+            extraction.Status is ContractExtractionEntity.Ready or ContractExtractionEntity.Failed,
+            extraction.BacenReferenceJson is null ? null : JsonSerializer.Deserialize<BacenRateResult>(extraction.BacenReferenceJson)));
     }
 
     public async Task<IResult> RetryContractExtractionAsync(
@@ -342,6 +344,7 @@ public sealed class InitialDocumentHandler(
             .ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Status, ContractExtractionEntity.Pending)
                 .SetProperty(row => row.Attempt, 0)
+                .SetProperty(row => row.BacenReferenceJson, (string?)null)
                 .SetProperty(row => row.FailureCode, (string?)null), cancellationToken);
         return updated == 1 ? Results.NoContent() : Results.Conflict();
     }

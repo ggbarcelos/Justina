@@ -336,9 +336,17 @@ internal sealed record AttendanceDocument(
     bool IsBankContract,
     string Category = "other");
 internal sealed record AttendanceContractExtraction(Guid DocumentId, string Status, string? FailureCode,
-    AttendanceContractFields? Fields, ContractReview? Review = null, bool CanEdit = false);
+    AttendanceContractFields? Fields, ContractReview? Review = null, bool CanEdit = false, BacenReference? BacenReference = null);
 internal sealed record ContractReview(int Revision, DateTimeOffset? SavedAt, IReadOnlyList<ContractReviewField> Fields);
 internal sealed record ContractReviewField(string Key, string? Value, string? Source);
 internal sealed record SaveContractReviewField(int ExpectedRevision, string Key, string? Value, string? Source);
 internal sealed record AttendanceContractFields(IReadOnlyList<AttendanceContractField> Extracted, IReadOnlyList<string> Pending);
+internal sealed record BacenReference(
+    [property: System.Text.Json.Serialization.JsonPropertyName("status")] string Status,
+    [property: System.Text.Json.Serialization.JsonPropertyName("serie_sgs")] int Series,
+    [property: System.Text.Json.Serialization.JsonPropertyName("data_consulta")] string ConsultationDate,
+    [property: System.Text.Json.Serialization.JsonPropertyName("competencia")] string? ReferenceMonth,
+    [property: System.Text.Json.Serialization.JsonPropertyName("taxa_percentual_aa")] decimal? AnnualRate,
+    [property: System.Text.Json.Serialization.JsonPropertyName("fonte")] string Source,
+    [property: System.Text.Json.Serialization.JsonPropertyName("mensagem")] string? Message);
 internal sealed record AttendanceContractField(string Key, string Value, int Page, string Evidence);

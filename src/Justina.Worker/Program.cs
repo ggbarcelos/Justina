@@ -31,6 +31,8 @@ builder.Services.AddPreContractsFeature();
 builder.Services.AddNotificationMessaging();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient<Justina.Api.Features.ContractExtraction.OpenRouterContractClient>();
+builder.Services.AddHttpClient<Justina.Api.Features.ContractExtraction.BacenRateClient>()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<Worker>();
 builder.Services.AddHostedService<ContractOcrWorker>();
 builder.Services.AddHostedService<NotificationDeliveryWorker>();
