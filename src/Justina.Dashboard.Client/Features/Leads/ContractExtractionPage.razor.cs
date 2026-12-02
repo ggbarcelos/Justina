@@ -54,6 +54,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private AttendanceContractExtraction? _extraction;
     private IReadOnlyDictionary<string, AttendanceContractField> _originals = new Dictionary<string, AttendanceContractField>();
     private IReadOnlyDictionary<string, ContractReviewField> _corrections = new Dictionary<string, ContractReviewField>();
+    private readonly HashSet<AttendanceContractField> _selectedCandidates = [];
     private string? _leadName;
     private string? _error;
     private bool _loading = true;
@@ -106,6 +107,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         _document = null;
         _extraction = null;
         _leadName = _error = _saveMessage = _saveError = _editingKey = null;
+        _selectedCandidates.Clear();
         _loading = true;
         _saving = false;
         try
@@ -192,7 +194,36 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         _draftSource = _corrections.GetValueOrDefault(field.Key)?.Source;
     }
 
-    private void CancelEdit() => _editingKey = _saveError = null;
+    private void SetCandidateSelection(AttendanceContractField candidate, bool selected)
+    {
+        if (selected)
+            _selectedCandidates.Add(candidate);
+        else
+            _selectedCandidates.Remove(candidate);
+    }
+
+    private void UseSelectedCandidates(FieldDefinition field, IReadOnlyList<AttendanceContractField> candidates)
+    {
+        if (_extraction is not { CanEdit: true } || _saving ||
+            (_editingKey is not null && _editingKey != field.Key))
+            return;
+
+        var selected = candidates.Where(_selectedCandidates.Contains).ToArray();
+        if (selected.Length == 0) return;
+
+        Edit(field);
+        _draftValue = string.Join("\n", selected.Select(candidate => candidate.Value).Distinct());
+        var pages = selected.Select(candidate => candidate.Page).Distinct().Order().ToArray();
+        _draftSource = pages.Length == 1
+            ? $"Contrato · página {pages[0]}"
+            : $"Contrato · páginas {string.Join(", ", pages)}";
+    }
+
+    private void CancelEdit()
+    {
+        _selectedCandidates.RemoveWhere(candidate => candidate.Key == _editingKey);
+        _editingKey = _saveError = null;
+    }
 
     private async Task RetryAsync()
     {
@@ -227,6 +258,16 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
         var token = _request.Token;
         _saveError = null;
+        if (_draftValue is { Length: > 4000 })
+        {
+            _saveError = "Use até 4.000 caracteres no valor revisado.";
+            return;
+        }
+        if (_draftSource is { Length: > 500 })
+        {
+            _saveError = "Use até 500 caracteres na fonte ou observação.";
+            return;
+        }
         _saving = true;
         try
         {
@@ -243,6 +284,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
             _extraction = extraction with { Review = response.Value };
             ReadCorrections(response.Value);
+            _selectedCandidates.RemoveWhere(candidate => candidate.Key == key);
             _editingKey = null;
             _saveMessage = "Campo salvo na revisão.";
         }

@@ -40,11 +40,16 @@ public sealed class ContractDiagnosisBoardTests
             if (path == $"{extractionPath}/review" && route.Request.Method == "PUT")
             {
                 using var body = JsonDocument.Parse(route.Request.PostData!);
-                Assert.Equal(0, body.RootElement.GetProperty("expectedRevision").GetInt32());
-                Assert.Equal("bacen_interest", body.RootElement.GetProperty("key").GetString());
-                Assert.Equal("15,30%", body.RootElement.GetProperty("value").GetString());
-                revision = 1;
-                reviewFields = [new { key = "bacen_interest", value = "15,30%", source = "Série de referência de teste" }];
+                Assert.Equal(revision, body.RootElement.GetProperty("expectedRevision").GetInt32());
+                var key = body.RootElement.GetProperty("key").GetString();
+                var value = body.RootElement.GetProperty("value").GetString();
+                var source = body.RootElement.GetProperty("source").GetString();
+                Assert.Equal(revision == 0
+                    ? ("bacen_interest", "15,30%", "Série de referência de teste")
+                    : ("collateral", "Penhor de safra\nHipoteca do imóvel rural", "Contrato · páginas 4, 5"),
+                    (key, value, source));
+                revision++;
+                reviewFields = [.. reviewFields, new { key, value, source }];
                 await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(Review()) });
                 return;
             }
@@ -87,13 +92,16 @@ public sealed class ContractDiagnosisBoardTests
                             new { key = "contract_number", value = "00042-A", page = 2, evidence = "Número do contrato: 00042-A" },
                             new { key = "contract_interest", value = "12,9%", page = 2, evidence = "Juros: 12,9% a.a." },
                             new { key = "contract_interest_period", value = "a.a.", page = 2, evidence = "Juros: 12,9% a.a." },
+                            new { key = "collateral", value = "Penhor rural", page = 4, evidence = "Garantia: penhor rural" },
                             new { key = "historical_balance", value = "R$ 99,00", page = 2, evidence = "Saldo histórico: R$ 99,00" }
                         },
                         pending = new[] { "bacen_interest", "contract_amount" },
                         pendingReasons = new { contract_amount = "conflicting" },
                         candidates = new[] {
                             new { key = "contract_amount", value = "R$ 100.000,00", page = 2, evidence = "Principal: R$ 100.000,00" },
-                            new { key = "contract_amount", value = "R$ 101.000,00", page = 3, evidence = "Principal: R$ 101.000,00" }
+                            new { key = "contract_amount", value = "R$ 101.000,00", page = 3, evidence = "Principal: R$ 101.000,00" },
+                            new { key = "collateral", value = "Penhor de safra", page = 4, evidence = "I. Penhor de safra" },
+                            new { key = "collateral", value = "Hipoteca", page = 5, evidence = "II. Hipoteca do imóvel rural" }
                         }
                     }
                 },
@@ -120,14 +128,14 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(page.GetByText("12,9% a.a.", new() { Exact = true })).ToBeVisibleAsync();
         var amount = page.Locator("#field-contract_amount");
         await Assertions.Expect(amount.GetByText("Há valores divergentes; confira o contrato.")).ToBeVisibleAsync();
-        await amount.GetByText("R$ 100.000,00 · Página 2").ClickAsync();
+        await amount.GetByText("Ver trecho do contrato", new() { Exact = true }).First.ClickAsync();
         await Assertions.Expect(amount.GetByText("Principal: R$ 100.000,00")).ToBeVisibleAsync();
         await Assertions.Expect(amount.GetByRole(AriaRole.Link, new() { Name = "Abrir página 2 do PDF" }))
             .ToHaveAttributeAsync("href", $"{attendancePath}/documents/{documentId:D}/content#page=2");
         await Assertions.Expect(amount.GetByText("R$ 101.000,00 · Página 3")).ToBeVisibleAsync();
         var summary = page.GetByRole(AriaRole.Complementary, new() { Name = "Resumo da revisão" });
-        await Assertions.Expect(summary.GetByText("2", new() { Exact = true })).ToBeVisibleAsync();
-        await Assertions.Expect(summary.GetByText("13", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(summary.GetByText("3", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(summary.GetByText("12", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(summary.GetByText("Encaminhamentos e observações são preenchidos pela equipe e não entram nesta contagem.")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Saldo devedor histórico", new() { Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByText("Outros dados extraídos", new() { Exact = true })).ToHaveCountAsync(0);
@@ -149,6 +157,34 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(page.GetByText("15,30%", new() { Exact = true }))
             .ToBeVisibleAsync(new() { Timeout = 15000 });
         await Assertions.Expect(page.GetByText("Série de referência de teste", new() { Exact = false })).ToBeVisibleAsync();
+
+        var useAmount = amount.GetByRole(AriaRole.Button, new() { Name = "Usar texto selecionado" });
+        await Assertions.Expect(useAmount).ToBeDisabledAsync();
+        var amountOption = amount.GetByRole(AriaRole.Checkbox, new() { Name = "R$ 100.000,00 · Página 2" });
+        await amountOption.CheckAsync();
+        await useAmount.ClickAsync();
+        await Assertions.Expect(amount.GetByLabel("Valor revisado")).ToHaveValueAsync("R$ 100.000,00");
+        await Assertions.Expect(amount.GetByLabel("Fonte ou observação")).ToHaveValueAsync("Contrato · página 2");
+        await amount.GetByRole(AriaRole.Button, new() { Name = "Cancelar" }).ClickAsync();
+        await Assertions.Expect(amountOption).Not.ToBeCheckedAsync();
+        await Assertions.Expect(amount.GetByText("A preencher", new() { Exact = true })).ToBeVisibleAsync();
+
+        var collateral = page.Locator("#field-collateral");
+        await collateral.GetByRole(AriaRole.Checkbox, new() { Name = "Hipoteca · Página 5" }).CheckAsync();
+        await collateral.GetByRole(AriaRole.Checkbox, new() { Name = "Penhor de safra · Página 4" }).CheckAsync();
+        await collateral.GetByRole(AriaRole.Button, new() { Name = "Usar texto selecionado" }).ClickAsync();
+        var reviewedValue = collateral.GetByLabel("Valor revisado");
+        await Assertions.Expect(reviewedValue).ToHaveValueAsync("Penhor de safra\nHipoteca");
+        await Assertions.Expect(reviewedValue).ToBeFocusedAsync();
+        await Assertions.Expect(collateral.GetByLabel("Fonte ou observação")).ToHaveValueAsync("Contrato · páginas 4, 5");
+        await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Penhor rural");
+        await reviewedValue.FillAsync("Penhor de safra\nHipoteca do imóvel rural");
+        await collateral.GetByRole(AriaRole.Button, new() { Name = "Salvar campo" }).ClickAsync();
+        await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Hipoteca do imóvel rural");
+        await page.ReloadAsync();
+        await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Hipoteca do imóvel rural");
+        await collateral.GetByText("Ver valor original e evidência").ClickAsync();
+        await Assertions.Expect(collateral.GetByText("Garantia: penhor rural")).ToBeVisibleAsync();
         Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
     }
 }

@@ -198,6 +198,56 @@
                                                         @onclick="() => Edit(field)">@(value is null ? "Preencher" : "Editar")</button>
                                             }
                                         </div>
+                                        @if (original is not null)
+                                        {
+                                            <details class="extraction-evidence">
+                                                <summary>@(correction is null ? "Ver evidência do PDF" : "Ver valor original e evidência") <span>· Página @original.Page</span></summary>
+                                                @if (correction is not null)
+                                                {
+                                                    <p>Valor extraído <strong>@original.Value</strong></p>
+                                                }
+                                                <blockquote>@original.Evidence</blockquote>
+                                                <a href="@PdfUrl(original.Page)" target="_blank" rel="noopener">Abrir página @original.Page do PDF</a>
+                                            </details>
+                                        }
+                                        @if (_extraction.Fields?.Candidates?.Where(candidate => candidate.Key == field.Key).Distinct().ToArray() is { Length: > 0 } candidates)
+                                        {
+                                            var canSelect = _extraction.CanEdit && (_editingKey is null || _editingKey == field.Key) && !_saving;
+                                            <fieldset class="extraction-evidence extraction-proposals">
+                                                <legend class="extraction-pending">Propostas para conferência no contrato</legend>
+                                                @if (_extraction.CanEdit)
+                                                {
+                                                    <p class="extraction-meta">Marque uma ou mais propostas para preencher o campo.</p>
+                                                }
+                                                @foreach (var candidate in candidates)
+                                                {
+                                                    <div class="extraction-proposal" @key="candidate">
+                                                        @if (_extraction.CanEdit)
+                                                        {
+                                                            <label class="extraction-proposal__option">
+                                                                <input type="checkbox" checked="@_selectedCandidates.Contains(candidate)"
+                                                                       disabled="@(!canSelect)" @onchange="args => SetCandidateSelection(candidate, args.Value is true)" />
+                                                                <span>@candidate.Value · Página @candidate.Page</span>
+                                                            </label>
+                                                        }
+                                                        else
+                                                        {
+                                                            <p class="extraction-proposal__value">@candidate.Value · Página @candidate.Page</p>
+                                                        }
+                                                        <details>
+                                                            <summary>Ver trecho do contrato</summary>
+                                                            <blockquote>@candidate.Evidence</blockquote>
+                                                            <a href="@PdfUrl(candidate.Page)" target="_blank" rel="noopener">Abrir página @candidate.Page do PDF</a>
+                                                        </details>
+                                                    </div>
+                                                }
+                                                @if (_extraction.CanEdit)
+                                                {
+                                                    <button class="extraction-button" type="button" disabled="@(!canSelect || !candidates.Any(_selectedCandidates.Contains))"
+                                                            @onclick="() => UseSelectedCandidates(field, candidates)">Usar texto selecionado</button>
+                                                }
+                                            </fieldset>
+                                        }
                                         @if (_editingKey == field.Key)
                                         {
                                             <form class="extraction-editor" @onsubmit="SaveAsync" @onsubmit:preventDefault>
@@ -219,32 +269,6 @@
                                                     <button class="extraction-button" type="button" @onclick="CancelEdit" disabled="@_saving">Cancelar</button>
                                                 </div>
                                             </form>
-                                        }
-                                        @if (original is not null)
-                                        {
-                                            <details class="extraction-evidence">
-                                                <summary>@(correction is null ? "Ver evidência do PDF" : "Ver valor original e evidência") <span>· Página @original.Page</span></summary>
-                                                @if (correction is not null)
-                                                {
-                                                    <p>Valor extraído <strong>@original.Value</strong></p>
-                                                }
-                                                <blockquote>@original.Evidence</blockquote>
-                                                <a href="@PdfUrl(original.Page)" target="_blank" rel="noopener">Abrir página @original.Page do PDF</a>
-                                            </details>
-                                        }
-                                        @if (_extraction.Fields?.Candidates?.Where(candidate => candidate.Key == field.Key).ToArray() is { Length: > 0 } candidates)
-                                        {
-                                            <div class="extraction-evidence">
-                                                <p class="extraction-pending">Propostas para conferência no contrato</p>
-                                                @foreach (var candidate in candidates)
-                                                {
-                                                    <details>
-                                                        <summary>@candidate.Value · Página @candidate.Page</summary>
-                                                        <blockquote>@candidate.Evidence</blockquote>
-                                                        <a href="@PdfUrl(candidate.Page)" target="_blank" rel="noopener">Abrir página @candidate.Page do PDF</a>
-                                                    </details>
-                                                }
-                                            </div>
                                         }
                                     </dd>
                                 </div>
