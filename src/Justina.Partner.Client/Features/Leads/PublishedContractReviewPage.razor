@@ -8,9 +8,9 @@
     <a class="report-back" href="/leads">← Voltar ao CRM</a>
     <header class="report-header">
         <div>
-            <p class="report-eyebrow">CONTRATO BANCÁRIO</p>
+            <p class="report-eyebrow">DOCUMENTO CONFERIDO</p>
             <h1>Revisão do contrato</h1>
-            <p class="report-intro">Dados conferidos pela equipe para acompanhar as condições do contrato.</p>
+            <p class="report-intro">Informações contratuais revisadas pela equipe jurídica.</p>
         </div>
         @if (_review is not null)
         {
@@ -34,6 +34,7 @@
     }
     else
     {
+        <div class="report-document">
         @if (_review.Fields.Count == 0)
         {
             <div class="report-state">Nenhum dado contratual foi disponibilizado nesta revisão.</div>
@@ -58,19 +59,19 @@
                 </section>
             }
         }
-        var otherFields = _review.Fields.Where(field => !Groups.Any(group => group.Keys.Contains(field.Key))).ToArray();
-        @if (otherFields.Length > 0)
+        @if (_review.Fields.Any(field => !Groups.Any(group => group.Keys.Contains(field.Key))))
         {
             <section class="report-section" aria-labelledby="report-other">
                 <div class="report-section__heading"><h2 id="report-other">Outros dados</h2></div>
                 <dl class="report-fields">
-                    @foreach (var field in otherFields)
+                    @foreach (var field in _review.Fields.Where(field => !Groups.Any(group => group.Keys.Contains(field.Key))))
                     {
                         <div class="report-field" @key="field.Key"><dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd></div>
                     }
                 </dl>
             </section>
         }
+        </div>
     }
 </main>
 
