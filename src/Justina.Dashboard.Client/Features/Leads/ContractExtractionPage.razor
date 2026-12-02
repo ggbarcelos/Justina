@@ -192,34 +192,12 @@
                                                     </p>
                                                 }
                                             </div>
-                                            @if (_extraction.CanEdit && _editingKey is null)
+                                            @if (_extraction.CanEdit && _editingKey is null && !_suggesting)
                                             {
                                                 <button type="button" class="extraction-edit" aria-label="Editar @field.Label"
                                                         @onclick="() => Edit(field)">@(value is null ? "Preencher" : "Editar")</button>
                                             }
                                         </div>
-                                        @if (_editingKey == field.Key)
-                                        {
-                                            <form class="extraction-editor" @onsubmit="SaveAsync" @onsubmit:preventDefault>
-                                                <label for="review-value">Valor revisado</label>
-                                                <textarea id="review-value" @ref="_valueInput" rows="3" maxlength="4000" @bind="_draftValue" @bind:event="oninput" disabled="@_saving"></textarea>
-                                                <label for="review-source">Fonte ou observação <span class="extraction-meta">@(SourceRequired ? "(obrigatória para confirmar este campo)" : "(opcional)")</span></label>
-                                                <input id="review-source" maxlength="500" @bind="_draftSource"
-                                                       placeholder="Ex.: página 2, quadro de condições da operação"
-                                                       required="@(SourceRequired && !string.IsNullOrWhiteSpace(_draftValue))" disabled="@_saving" />
-                                                @if (_saveError is not null)
-                                                {
-                                                    <p class="extraction-error" role="alert">@_saveError</p>
-                                                    <button class="extraction-edit" type="button" @onclick="LoadAsync">Descartar edição e atualizar</button>
-                                                }
-                                                <div class="extraction-editor__actions">
-                                                    <button class="extraction-button extraction-button--primary" type="submit" disabled="@_saving">
-                                                        @(_saving ? "Salvando…" : "Salvar campo")
-                                                    </button>
-                                                    <button class="extraction-button" type="button" @onclick="CancelEdit" disabled="@_saving">Cancelar</button>
-                                                </div>
-                                            </form>
-                                        }
                                         @if (original is not null)
                                         {
                                             <details class="extraction-evidence">
@@ -232,19 +210,78 @@
                                                 <a href="@PdfUrl(original.Page)" target="_blank" rel="noopener">Abrir página @original.Page do PDF</a>
                                             </details>
                                         }
-                                        @if (_extraction.Fields?.Candidates?.Where(candidate => candidate.Key == field.Key).ToArray() is { Length: > 0 } candidates)
+                                        @if (_extraction.Fields?.Candidates?.Where(candidate => candidate.Key == field.Key).Distinct().ToArray() is { Length: > 0 } candidates)
                                         {
-                                            <div class="extraction-evidence">
-                                                <p class="extraction-pending">Propostas para conferência no contrato</p>
+                                            var canSelect = _extraction.CanEdit && (_editingKey is null || _editingKey == field.Key) && !_saving && !_suggesting;
+                                            <fieldset class="extraction-evidence extraction-proposals">
+                                                <legend class="extraction-pending">Propostas para conferência no contrato</legend>
+                                                @if (_extraction.CanEdit)
+                                                {
+                                                    <p class="extraction-meta">Marque uma ou mais propostas para preencher o campo.</p>
+                                                }
                                                 @foreach (var candidate in candidates)
                                                 {
-                                                    <details>
-                                                        <summary>@candidate.Value · Página @candidate.Page</summary>
-                                                        <blockquote>@candidate.Evidence</blockquote>
-                                                        <a href="@PdfUrl(candidate.Page)" target="_blank" rel="noopener">Abrir página @candidate.Page do PDF</a>
-                                                    </details>
+                                                    <div class="extraction-proposal" @key="candidate">
+                                                        @if (_extraction.CanEdit)
+                                                        {
+                                                            <label class="extraction-proposal__option">
+                                                                <input type="checkbox" checked="@_selectedCandidates.Contains(candidate)"
+                                                                       disabled="@(!canSelect)" @onchange="args => SetCandidateSelection(candidate, args.Value is true)" />
+                                                                <span>@candidate.Value · Página @candidate.Page</span>
+                                                            </label>
+                                                        }
+                                                        else
+                                                        {
+                                                            <p class="extraction-proposal__value">@candidate.Value · Página @candidate.Page</p>
+                                                        }
+                                                        <details>
+                                                            <summary>Ver trecho do contrato</summary>
+                                                            <blockquote>@candidate.Evidence</blockquote>
+                                                            <a href="@PdfUrl(candidate.Page)" target="_blank" rel="noopener">Abrir página @candidate.Page do PDF</a>
+                                                        </details>
+                                                    </div>
                                                 }
-                                            </div>
+                                                @if (_extraction.CanEdit)
+                                                {
+                                                    var canUse = canSelect && candidates.Any(_selectedCandidates.Contains);
+                                                    <div class="extraction-editor__actions">
+                                                        <button class="extraction-button extraction-button--primary" type="button" disabled="@(!canUse)"
+                                                                @onclick="() => SuggestAsync(field, candidates)">
+                                                            @(_suggesting && _suggestionKey == field.Key ? "Analisando…" : "Analisar com IA")
+                                                        </button>
+                                                        <button class="extraction-button" type="button" disabled="@(!canUse)"
+                                                                @onclick="() => UseSelectedCandidates(field, candidates)">Usar texto selecionado</button>
+                                                    </div>
+                                                    <div role="status">
+                                                        @if (_suggestionKey == field.Key && _suggestionMessage is not null)
+                                                        {
+                                                            <p class="extraction-meta">@_suggestionMessage</p>
+                                                        }
+                                                    </div>
+                                                }
+                                            </fieldset>
+                                        }
+                                        @if (_editingKey == field.Key)
+                                        {
+                                            <form class="extraction-editor" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                                                <label for="review-value">Valor revisado</label>
+                                                <textarea id="review-value" @ref="_valueInput" rows="3" maxlength="4000" @bind="_draftValue" @bind:event="oninput" disabled="@(_saving || _suggesting)"></textarea>
+                                                <label for="review-source">Fonte ou observação <span class="extraction-meta">@(SourceRequired ? "(obrigatória para confirmar este campo)" : "(opcional)")</span></label>
+                                                <input id="review-source" maxlength="500" @bind="_draftSource"
+                                                       placeholder="Ex.: página 2, quadro de condições da operação"
+                                                       required="@(SourceRequired && !string.IsNullOrWhiteSpace(_draftValue))" disabled="@(_saving || _suggesting)" />
+                                                @if (_saveError is not null)
+                                                {
+                                                    <p class="extraction-error" role="alert">@_saveError</p>
+                                                    <button class="extraction-edit" type="button" @onclick="LoadAsync">Descartar edição e atualizar</button>
+                                                }
+                                                <div class="extraction-editor__actions">
+                                                    <button class="extraction-button extraction-button--primary" type="submit" disabled="@(_saving || _suggesting)">
+                                                        @(_saving ? "Salvando…" : "Salvar campo")
+                                                    </button>
+                                                    <button class="extraction-button" type="button" @onclick="CancelEdit" disabled="@(_saving || _suggesting)">Cancelar</button>
+                                                </div>
+                                            </form>
                                         }
                                     </dd>
                                 </div>

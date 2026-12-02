@@ -15,6 +15,7 @@ public static class DocumentEndpoints
     {
         services.AddScoped<InitialDocumentHandler>();
         services.AddScoped<ContractReviewHandler>();
+        services.AddScoped<SuggestContractReviewField>();
         services.AddScoped<DocumentObjectCleanupHandler>();
 
         var baseUrl = configuration["Storage:BaseUrl"];
@@ -94,6 +95,15 @@ public static class DocumentEndpoints
                 [FromServices] ContractReviewHandler handler,
                 CancellationToken cancellationToken) =>
                 await handler.SaveFieldAsync(context, attendanceId, documentId, request, cancellationToken))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapPost("/attendances/{attendanceId:guid}/documents/{documentId:guid}/contract-extraction/review/suggestion", async (
+                Guid attendanceId, Guid documentId, HttpContext context,
+                [FromBody] SuggestContractReviewFieldRequest request,
+                [FromServices] SuggestContractReviewField handler,
+                CancellationToken cancellationToken) =>
+                await handler.ExecuteAsync(context, attendanceId, documentId, request, cancellationToken))
             .RequireAuthorization()
             .AddEndpointFilter<CsrfEndpointFilter>();
 

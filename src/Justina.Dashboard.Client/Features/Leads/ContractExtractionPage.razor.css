@@ -273,6 +273,46 @@
     max-inline-size: 68ch;
 }
 
+.extraction-proposals {
+    min-inline-size: 0;
+    margin: .75rem 0 0;
+    padding: .4rem .75rem .75rem;
+    border: 1px solid var(--extraction-rule);
+    border-radius: .5rem;
+}
+
+.extraction-proposals legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding-inline: .3rem;
+    font-weight: 650;
+}
+
+.extraction-proposal {
+    margin-block: .45rem;
+    overflow-wrap: anywhere;
+}
+
+.extraction-proposal__option {
+    display: flex;
+    align-items: baseline;
+    gap: .55rem;
+    padding-block: .5rem .15rem;
+    color: var(--extraction-ink);
+    cursor: pointer;
+}
+
+.extraction-proposal__option input {
+    flex: none;
+    accent-color: var(--extraction-brand);
+}
+
+.extraction-proposal__value {
+    margin: 0;
+    color: var(--extraction-ink);
+}
+
 .extraction-editor {
     display: grid;
     gap: .4rem;

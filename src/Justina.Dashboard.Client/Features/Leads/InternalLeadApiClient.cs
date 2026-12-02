@@ -89,6 +89,12 @@ internal sealed class InternalLeadApiClient(HttpClient http)
             $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/review",
             request, idempotencyKey: null, cancellationToken);
 
+    public Task<LeadApiResponse<ContractFieldSuggestionResult>> SuggestContractReviewFieldAsync(Guid attendanceId,
+        Guid documentId, SuggestContractReviewField request, CancellationToken cancellationToken) =>
+        SendJsonAsync<SuggestContractReviewField, ContractFieldSuggestionResult>(HttpMethod.Post,
+            $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/review/suggestion",
+            request, idempotencyKey: null, cancellationToken);
+
     public Task<LeadApiResponse<object>> RetryContractExtractionAsync(Guid attendanceId, Guid documentId,
         CancellationToken cancellationToken) =>
         SendJsonAsync<object, object>(HttpMethod.Post,
@@ -342,6 +348,9 @@ internal sealed record ContractReview(int Revision, DateTimeOffset? SavedAt, IRe
 internal sealed record ContractAnalysisStatus(IReadOnlyList<string> MissingFields, bool Complete);
 internal sealed record ContractReviewField(string Key, string? Value, string? Source);
 internal sealed record SaveContractReviewField(int ExpectedRevision, string Key, string? Value, string? Source);
+internal sealed record SuggestContractReviewField(Guid OperationId, int ExpectedRevision, string Key, int[] Candidates);
+internal sealed record ContractFieldSuggestion(string Value, string Source);
+internal sealed record ContractFieldSuggestionResult(ContractFieldSuggestion? Suggestion);
 internal sealed record AttendanceContractFields(IReadOnlyList<AttendanceContractField> Extracted, IReadOnlyList<string> Pending,
     IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false,
     IReadOnlyList<AttendanceContractField>? Candidates = null);

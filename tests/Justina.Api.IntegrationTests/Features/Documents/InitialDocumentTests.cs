@@ -268,6 +268,117 @@ public sealed class InitialDocumentTests
         }
     }
 
+    [Fact]
+    public async Task Contract_review_ai_uses_only_selected_evidence_and_does_not_save_a_revision()
+    {
+        const string activity = "extracao-dados-bancarios";
+        var token = TestContext.Current.CancellationToken;
+        using var factory = new InitialDocumentTestFactory();
+        await LeadFlowTestSupport.RequireDatabaseAsync(factory, token);
+        await using var partner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, token);
+        var admin = await factory.CreateUserAsync(emailConfirmed: true, token, administrator: true);
+        Guid? attendanceId = null;
+        Guid? usageId = null;
+        AiPrompt? originalPrompt = null;
+        var configured = false;
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            var csrf = await AccessEndpointTestSupport.LoginInternalAsync(client, admin, token);
+            attendanceId = await LeadFlowTestSupport.RegisterLeadAsync(client, csrf, partner.PartnerId, token);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.Created));
+            using var upload = await UploadAsync(client, csrf, attendanceId.Value, "synthetic.pdf", "application/pdf",
+                ValidPdf, token, kind: "bank_contract");
+            Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+            using var body = JsonDocument.Parse(await upload.Content.ReadAsStringAsync(token));
+            var documentId = ReadDocumentId(body.RootElement);
+            var extractionPath = $"/api/v1/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction";
+            var path = $"{extractionPath}/review/suggestion";
+            var request = new { operationId = Guid.NewGuid(), expectedRevision = 0, key = "collateral", candidates = new[] { 1 } };
+
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var fields = JsonSerializer.Serialize(new ContractFields([], ["collateral"], Candidates:
+            [
+                new("collateral", "Penhor", 2, "Penhor de safra"),
+                new("collateral", "Hipoteca", 3, "Hipoteca do imóvel rural")
+            ]));
+            await db.ContractExtractions.Where(row => row.DocumentId == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.Status, ContractExtractionEntity.Ready)
+                    .SetProperty(row => row.ResultJson, fields), token);
+            var prompt = await db.Set<AiPrompt>().FindAsync([activity], token);
+            originalPrompt = prompt;
+            var enabled = new AiPrompt(activity, "openai/gpt-6-luna", "Prompt only for extraction", true);
+            if (prompt is null) db.Add(enabled);
+            else db.Entry(prompt).CurrentValues.SetValues(enabled);
+            await db.SaveChangesAsync(token);
+            configured = true;
+
+            using var denied = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post, path,
+                partner.CsrfToken, request, token);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            using var invalid = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, path, csrf,
+                request with { candidates = [2] }, token);
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            using var stale = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, path, csrf,
+                request with { expectedRevision = 1 }, token);
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+            Assert.Single(factory.ExternalTransport.Requests);
+
+            const string output = """{"parts":[{"index":0,"text":"Hipoteca do imóvel rural"}]}""";
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new
+                {
+                    usage = new { cost = 0.017m },
+                    choices = new[] { new { finish_reason = "stop", message = new { content = output } } }
+                }))
+            });
+            using var suggested = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, path, csrf, request, token);
+            Assert.Equal(HttpStatusCode.OK, suggested.StatusCode);
+            Assert.True(suggested.Headers.CacheControl?.NoStore);
+            using var suggestion = JsonDocument.Parse(await suggested.Content.ReadAsStringAsync(token));
+            Assert.Equal("Hipoteca do imóvel rural", suggestion.RootElement.GetProperty("suggestion").GetProperty("value").GetString());
+            Assert.Equal("Contrato · página 3", suggestion.RootElement.GetProperty("suggestion").GetProperty("source").GetString());
+            using var replay = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, path, csrf, request, token);
+            Assert.Equal(HttpStatusCode.Conflict, replay.StatusCode);
+
+            var inference = Assert.Single(factory.ExternalTransport.Requests, item => item.Uri?.Host == "openrouter.ai");
+            using var sent = JsonDocument.Parse(inference.Content);
+            Assert.True(sent.RootElement.GetProperty("provider").GetProperty("zdr").GetBoolean());
+            Assert.False(sent.RootElement.GetProperty("provider").GetProperty("allow_fallbacks").GetBoolean());
+            Assert.Equal("json_schema", sent.RootElement.GetProperty("response_format").GetProperty("type").GetString());
+            using var content = JsonDocument.Parse(sent.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!);
+            var selected = Assert.Single(content.RootElement.GetProperty("proposals").EnumerateArray());
+            Assert.Equal("Hipoteca do imóvel rural", selected.GetProperty("evidence").GetString());
+            Assert.False(await db.ContractReviewRevisions.AnyAsync(row => row.DocumentId == documentId, token));
+            var charge = await db.Set<AiUsage>().SingleAsync(row => row.Activity == "revisao-propostas-contrato" &&
+                row.CostUsd == 0.017m, token);
+            usageId = charge.Id;
+            Assert.Equal("completed", charge.Status);
+        }
+        finally
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            if (usageId.HasValue)
+                await db.Set<AiUsage>().Where(row => row.Id == usageId).ExecuteDeleteAsync(token);
+            if (configured)
+            {
+                var prompt = await db.Set<AiPrompt>().FindAsync([activity], token);
+                if (prompt is not null && originalPrompt is null) db.Remove(prompt);
+                else if (prompt is not null && originalPrompt is not null) db.Entry(prompt).CurrentValues.SetValues(originalPrompt);
+                await db.SaveChangesAsync(token);
+            }
+            if (attendanceId is Guid id)
+            {
+                await db.ContractExtractions.Where(row => row.Document.AttendanceId == id).ExecuteDeleteAsync(token);
+                await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, token);
+            }
+            await factory.DeleteUserAsync(admin.Id, token);
+        }
+    }
+
     [Theory]
     [InlineData("administrator")]
     [InlineData("lawyer")]
@@ -1170,12 +1281,14 @@ internal sealed class InitialDocumentTestFactory : JustinaWebApplicationFactory
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Documents:ClassifierRole"] = "administrator",
-                ["Storage:DocumentsBucket"] = "private-documents"
+                ["Storage:DocumentsBucket"] = "private-documents",
+                ["OpenRouter:ApiKey"] = "synthetic-openrouter-key"
             }));
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IPrivateStorageClient>();
             services.AddSingleton(storageClient);
+            services.AddHttpClient("OpenRouterInference").ConfigurePrimaryHttpMessageHandler(() => ExternalTransport);
             if (FailDocumentSaveAfterUpload)
             {
                 services.AddSingleton(StorageState);

@@ -54,6 +54,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private AttendanceContractExtraction? _extraction;
     private IReadOnlyDictionary<string, AttendanceContractField> _originals = new Dictionary<string, AttendanceContractField>();
     private IReadOnlyDictionary<string, ContractReviewField> _corrections = new Dictionary<string, ContractReviewField>();
+    private readonly HashSet<AttendanceContractField> _selectedCandidates = [];
     private string? _leadName;
     private string? _error;
     private bool _loading = true;
@@ -65,6 +66,9 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private string? _draftSource;
     private string? _saveMessage;
     private string? _saveError;
+    private string? _suggestionKey;
+    private string? _suggestionMessage;
+    private bool _suggesting;
     private ElementReference _valueInput;
     private bool _focusEditor;
     private int PendingCount => Groups.SelectMany(group => group.Fields)
@@ -106,6 +110,9 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         _document = null;
         _extraction = null;
         _leadName = _error = _saveMessage = _saveError = _editingKey = null;
+        _selectedCandidates.Clear();
+        _suggestionKey = _suggestionMessage = null;
+        _suggesting = false;
         _loading = true;
         _saving = false;
         try
@@ -192,7 +199,92 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         _draftSource = _corrections.GetValueOrDefault(field.Key)?.Source;
     }
 
-    private void CancelEdit() => _editingKey = _saveError = null;
+    private void SetCandidateSelection(AttendanceContractField candidate, bool selected)
+    {
+        if (selected)
+            _selectedCandidates.Add(candidate);
+        else
+            _selectedCandidates.Remove(candidate);
+        if (_suggestionKey == candidate.Key) _suggestionKey = _suggestionMessage = null;
+    }
+
+    private void UseSelectedCandidates(FieldDefinition field, IReadOnlyList<AttendanceContractField> candidates)
+    {
+        if (_extraction is not { CanEdit: true } || _saving || _suggesting ||
+            (_editingKey is not null && _editingKey != field.Key))
+            return;
+
+        var selected = candidates.Where(_selectedCandidates.Contains).ToArray();
+        if (selected.Length == 0) return;
+
+        Edit(field);
+        _suggestionKey = _suggestionMessage = null;
+        _draftValue = string.Join("\n", selected.Select(candidate => candidate.Value).Distinct());
+        var pages = selected.Select(candidate => candidate.Page).Distinct().Order().ToArray();
+        _draftSource = pages.Length == 1
+            ? $"Contrato · página {pages[0]}"
+            : $"Contrato · páginas {string.Join(", ", pages)}";
+    }
+
+    private async Task SuggestAsync(FieldDefinition field, IReadOnlyList<AttendanceContractField> candidates)
+    {
+        if (_extraction is not { CanEdit: true } extraction || _document is not { } document || _request is null ||
+            _saving || _suggesting || (_editingKey is not null && _editingKey != field.Key))
+            return;
+
+        var selected = Enumerable.Range(0, candidates.Count)
+            .Where(index => _selectedCandidates.Contains(candidates[index])).ToArray();
+        if (selected.Length == 0) return;
+
+        var token = _request.Token;
+        _suggestionKey = field.Key;
+        _suggestionMessage = null;
+        _suggesting = true;
+        try
+        {
+            var response = await _api.SuggestContractReviewFieldAsync(AttendanceId, document.DocumentId,
+                new(Guid.NewGuid(), extraction.Review?.Revision ?? 0, field.Key, selected), token);
+            if (token.IsCancellationRequested) return;
+
+            if (!response.IsSuccess)
+            {
+                _suggestionMessage = response.StatusCode switch
+                {
+                    HttpStatusCode.Conflict => "Atualize a conferência antes de pedir uma nova análise.",
+                    HttpStatusCode.Forbidden => "A análise com IA não está autorizada para este contrato.",
+                    HttpStatusCode.BadRequest => "Selecione menos propostas e tente novamente.",
+                    _ => "A análise com IA está indisponível. Você pode usar o texto selecionado."
+                };
+                return;
+            }
+            if (response.Value?.Suggestion is not { } suggestion)
+            {
+                _suggestionMessage = "Os trechos não sustentam uma sugestão segura. Confira as páginas do contrato.";
+                return;
+            }
+
+            Edit(field);
+            _draftValue = suggestion.Value;
+            _draftSource = suggestion.Source;
+            _suggestionMessage = "Sugestão da IA carregada. Confira o texto e a fonte antes de salvar.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            if (!token.IsCancellationRequested)
+                _suggestionMessage = "Não foi possível analisar com IA. Você pode usar o texto selecionado.";
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested) _suggesting = false;
+        }
+    }
+
+    private void CancelEdit()
+    {
+        _selectedCandidates.RemoveWhere(candidate => candidate.Key == _editingKey);
+        _suggestionKey = _suggestionMessage = null;
+        _editingKey = _saveError = null;
+    }
 
     private async Task RetryAsync()
     {
@@ -222,11 +314,21 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private async Task SaveAsync()
     {
         if (_editingKey is not { } key || _document is not { } document ||
-            _extraction is not { CanEdit: true } extraction || _request is null || _saving)
+            _extraction is not { CanEdit: true } extraction || _request is null || _saving || _suggesting)
             return;
 
         var token = _request.Token;
         _saveError = null;
+        if (_draftValue is { Length: > 4000 })
+        {
+            _saveError = "Use até 4.000 caracteres no valor revisado.";
+            return;
+        }
+        if (_draftSource is { Length: > 500 })
+        {
+            _saveError = "Use até 500 caracteres na fonte ou observação.";
+            return;
+        }
         _saving = true;
         try
         {
@@ -243,6 +345,8 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
             _extraction = extraction with { Review = response.Value };
             ReadCorrections(response.Value);
+            _selectedCandidates.RemoveWhere(candidate => candidate.Key == key);
+            _suggestionKey = _suggestionMessage = null;
             _editingKey = null;
             _saveMessage = "Campo salvo na revisão.";
         }

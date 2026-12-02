@@ -33,6 +33,14 @@ O ambiente de teste deve conter somente arquivos sintéticos. A homologação da
 
 No Dashboard, entre no CRM e abra **Ver extração** em um cartão com contrato. Confira os campos agrupados e localize um que precise de complemento. Use **Editar**, informe o valor e a fonte consultada e salve o campo. Reabra a página e confira a revisão gravada. Em um campo que veio do OCR, expanda **Ver valor original e evidência** depois de editá-lo.
 
+Em **Propostas para conferência no contrato**, expanda **Ver trecho do contrato** para comparar as evidências no PDF. Marque uma ou mais propostas do mesmo campo e clique em **Usar texto selecionado**. Confira o texto e as páginas preenchidos no editor, ajuste se precisar e clique em **Salvar campo**. Confira o valor na revisão após recarregar a página. Repita a seleção e use **Cancelar** para verificar que o valor salvo permanece.
+
+Para testar **Analisar com IA**, configure a chave do OpenRouter e habilite a ação **extracao-dados-bancarios** com um modelo no ambiente de teste. Use um contrato sintético com propostas de natureza diferente para o mesmo campo e outro com itens complementares em garantias ou avalistas. Confira o texto sugerido e as páginas, ajuste se necessário e salve. Em caso de divergência sem evidência suficiente, confira a mensagem e use o preenchimento manual.
+
+Em 2026-12-02, passaram 306 testes unitários, 14 testes HTTP de documentos com PostgreSQL 16 descartável e dois cenários no Edge. A validação usou o OpenRouter simulado e confirmou a seleção de evidências, o registro do uso, a recusa de operação repetida e a aplicação somente após salvar. A execução com o modelo real no ambiente de teste permanece pendente.
+
+Em 2026-12-02, a compilação do Dashboard e dois cenários Playwright no Edge passaram com respostas HTTP sintéticas, em larguras de 1.440 e 390 pixels. Os cenários cobriram seleção única e múltipla, fonte sugerida, cancelamento, ajuste manual do texto e leitura da revisão após recarregar.
+
 Na mesma tela, abra um link de **Dados essenciais pendentes para análise**. Para confirmar juros sem indexador, preencha **Regime dos juros** com `Taxa fixa` e informe a página ou cláusula que comprova o regime. Quando o contrato informar um índice, registre-o em **Indexador variável** com a fonte. Confira que correções sem fonte mantêm o dado pendente ou são rejeitadas e que **Dados essenciais com fonte** aparece após resolver todas as pendências essenciais.
 
 

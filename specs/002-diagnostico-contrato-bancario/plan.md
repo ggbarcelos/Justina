@@ -22,3 +22,7 @@ Se faltar um dado essencial (FR-004c), o worker tenta a ordem original de leitur
 ## Conferência dos dados
 
 A ação do cartão abre a extração do contrato mais recente. O detalhe do atendimento também permite consultar versões anteriores pelo PDF vinculado. A página reúne os campos das duas abas do espelho e grava correções pontuais em revisões com autoria e fonte.
+
+Na conferência das propostas, o Dashboard preenche o editor existente com os valores marcados e as páginas correspondentes. A gravação usa a mesma operação de revisão por campo.
+
+A análise solicitada na revisão usa o modelo habilitado para extração e um prompt próprio de conferência. A API carrega as evidências selecionadas, valida as referências e carrega o texto fundamentado no mesmo editor de revisão.
