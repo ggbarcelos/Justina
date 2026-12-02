@@ -37,6 +37,29 @@ public sealed class ContractDiagnosisBoardTests
         await page.RouteAsync("**/api/v1/**", async route =>
         {
             var path = new Uri(route.Request.Url).AbsolutePath;
+            if (path == $"{extractionPath}/review/suggestion" && route.Request.Method == "POST")
+            {
+                using var body = JsonDocument.Parse(route.Request.PostData!);
+                Assert.Equal(revision, body.RootElement.GetProperty("expectedRevision").GetInt32());
+                var key = body.RootElement.GetProperty("key").GetString();
+                Assert.True(body.RootElement.GetProperty("operationId").TryGetGuid(out _));
+                var candidates = body.RootElement.GetProperty("candidates").EnumerateArray()
+                    .Select(item => item.GetInt32()).ToArray();
+                object? suggestion = null;
+                if (key == "collateral")
+                {
+                    Assert.Equal(new[] { 0, 1 }, candidates);
+                    suggestion = new { value = "Penhor de safra\nHipoteca do imóvel rural", source = "Contrato · páginas 4, 5" };
+                }
+                else
+                {
+                    Assert.Equal("contract_amount", key);
+                    Assert.Equal(new[] { 0 }, candidates);
+                }
+                await route.FulfillAsync(new() { Status = 200, ContentType = "application/json",
+                    Body = JsonSerializer.Serialize(new { suggestion }) });
+                return;
+            }
             if (path == $"{extractionPath}/review" && route.Request.Method == "PUT")
             {
                 using var body = JsonDocument.Parse(route.Request.PostData!);
@@ -46,7 +69,7 @@ public sealed class ContractDiagnosisBoardTests
                 var source = body.RootElement.GetProperty("source").GetString();
                 Assert.Equal(revision == 0
                     ? ("bacen_interest", "15,30%", "Série de referência de teste")
-                    : ("collateral", "Penhor de safra\nHipoteca do imóvel rural", "Contrato · páginas 4, 5"),
+                    : ("collateral", "Penhor de safra\nHipoteca do imóvel rural (conferida no PDF)", "Contrato · páginas 4, 5"),
                     (key, value, source));
                 revision++;
                 reviewFields = [.. reviewFields, new { key, value, source }];
@@ -162,6 +185,9 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(useAmount).ToBeDisabledAsync();
         var amountOption = amount.GetByRole(AriaRole.Checkbox, new() { Name = "R$ 100.000,00 · Página 2" });
         await amountOption.CheckAsync();
+        await amount.GetByRole(AriaRole.Button, new() { Name = "Analisar com IA" }).ClickAsync();
+        await Assertions.Expect(amount.GetByRole(AriaRole.Status))
+            .ToContainTextAsync("Os trechos não sustentam uma sugestão segura");
         await useAmount.ClickAsync();
         await Assertions.Expect(amount.GetByLabel("Valor revisado")).ToHaveValueAsync("R$ 100.000,00");
         await Assertions.Expect(amount.GetByLabel("Fonte ou observação")).ToHaveValueAsync("Contrato · página 2");
@@ -172,17 +198,18 @@ public sealed class ContractDiagnosisBoardTests
         var collateral = page.Locator("#field-collateral");
         await collateral.GetByRole(AriaRole.Checkbox, new() { Name = "Hipoteca · Página 5" }).CheckAsync();
         await collateral.GetByRole(AriaRole.Checkbox, new() { Name = "Penhor de safra · Página 4" }).CheckAsync();
-        await collateral.GetByRole(AriaRole.Button, new() { Name = "Usar texto selecionado" }).ClickAsync();
+        await collateral.GetByRole(AriaRole.Button, new() { Name = "Analisar com IA" }).ClickAsync();
         var reviewedValue = collateral.GetByLabel("Valor revisado");
-        await Assertions.Expect(reviewedValue).ToHaveValueAsync("Penhor de safra\nHipoteca");
+        await Assertions.Expect(reviewedValue).ToHaveValueAsync("Penhor de safra\nHipoteca do imóvel rural");
+        await Assertions.Expect(collateral.GetByRole(AriaRole.Status)).ToContainTextAsync("Sugestão da IA carregada");
         await Assertions.Expect(reviewedValue).ToBeFocusedAsync();
         await Assertions.Expect(collateral.GetByLabel("Fonte ou observação")).ToHaveValueAsync("Contrato · páginas 4, 5");
         await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Penhor rural");
-        await reviewedValue.FillAsync("Penhor de safra\nHipoteca do imóvel rural");
+        await reviewedValue.FillAsync("Penhor de safra\nHipoteca do imóvel rural (conferida no PDF)");
         await collateral.GetByRole(AriaRole.Button, new() { Name = "Salvar campo" }).ClickAsync();
-        await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Hipoteca do imóvel rural");
+        await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Hipoteca do imóvel rural (conferida no PDF)");
         await page.ReloadAsync();
-        await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Hipoteca do imóvel rural");
+        await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Hipoteca do imóvel rural (conferida no PDF)");
         await collateral.GetByText("Ver valor original e evidência").ClickAsync();
         await Assertions.Expect(collateral.GetByText("Garantia: penhor rural")).ToBeVisibleAsync();
         Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
