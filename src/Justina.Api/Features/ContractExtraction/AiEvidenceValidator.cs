@@ -20,7 +20,18 @@ public static class AiEvidenceValidator
             .GroupBy(item => item.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Select(item => item.Reason).Distinct().Count() == 1
                 ? group.First().Reason : "ambiguous", StringComparer.Ordinal);
-        foreach (var key in reasons.Keys) localByKey.Remove(key);
+        foreach (var (key, reason) in reasons.ToArray())
+        {
+            // An omission by the model does not invalidate a literal result from the local reader.
+            // A simultaneous AI proposal and pending reason is still treated as inconsistent.
+            if (reason == "absent" && !proposed.Any(field => field.Key == key) &&
+                localByKey.TryGetValue(key, out var localField) && ValidateAndLocate(localField, pages) is { } verified)
+            {
+                localByKey[key] = verified;
+                reasons.Remove(key);
+            }
+            else localByKey.Remove(key);
+        }
         foreach (var group in candidates)
         {
             if (reasons.ContainsKey(group.Key))
@@ -46,6 +57,12 @@ public static class AiEvidenceValidator
                      .Select(item => item.Key).Distinct(StringComparer.Ordinal))
             if (!validKeys.Contains(key) && !localByKey.ContainsKey(key) && !reasons.ContainsKey(key))
                 reasons[key] = "evidence_invalid";
+
+        if (ContractFieldExtractor.ReadPurposeOptions(pages) is (true, null))
+        {
+            localByKey.Remove("purpose");
+            reasons["purpose"] = "ambiguous";
+        }
 
         var pending = local.Pending.Where(key => !localByKey.ContainsKey(key))
             .Concat(conflicts).Concat(reasons.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
@@ -93,20 +110,22 @@ public static class AiEvidenceValidator
     private static bool Equivalent(string key, string left, string right) =>
         string.Equals(NormalizeComparable(left), NormalizeComparable(right), StringComparison.OrdinalIgnoreCase) ||
         (key is "contract_amount" or "current_balance" &&
-         TryMoney(left, out var leftAmount) && TryMoney(right, out var rightAmount) && leftAmount == rightAmount);
+         TryMoney(left, out var leftAmount) && TryMoney(right, out var rightAmount) && leftAmount == rightAmount) ||
+        (key is "contract_interest_period" && ContractFieldExtractor.EquivalentInterestPeriods(left, right));
 
     private static bool TryMoney(string value, out decimal amount)
     {
         var text = Normalize(value);
         if (!System.Text.RegularExpressions.Regex.IsMatch(text,
-            @"^(?:R\$\s*)?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2})?$",
+            @"^(?:R\$\s*)?(?:\d{1,3}(?:[. ]\d{3})+|\d+)(?:, ?\d{2})?$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
         {
             amount = 0;
             return false;
         }
         text = System.Text.RegularExpressions.Regex.Replace(text, @"^R\$\s*", "",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+            .Replace(" ", "", StringComparison.Ordinal);
         return decimal.TryParse(text, System.Globalization.NumberStyles.AllowThousands | System.Globalization.NumberStyles.AllowDecimalPoint,
             System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), out amount);
     }

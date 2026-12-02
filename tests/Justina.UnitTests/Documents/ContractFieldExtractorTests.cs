@@ -5,6 +5,56 @@ namespace Justina.UnitTests.Documents;
 public sealed class ContractFieldExtractorTests
 {
     [Fact]
+    public void ReadsRuralCoverColumnsWithTraceableEvidence()
+    {
+        var pages = new[] { new ContractPageText("""
+            CÉDULA RURAL PIGNORATÍCIA E HIPOTECÁRIA
+            NÚMERO        DATA DA EMISSÃO        VENCIMENTO       VALOR (R$)
+            123-45/2026-2     10/02/2026          10/02/2030      R$ 150.000, 00
+            EMITENTE: Pessoa Exemplo, brasileira
+            Pagaremos por esta Cédula Rural Pignoratícia e Hipotecária ao Banco Exemplo S/A.
+            """) };
+        var local = ContractFieldExtractor.ExtractDocument(pages, null);
+        var result = AiEvidenceValidator.Merge(new ContractFields([], local.Pending), pages, local.Extracted);
+
+        Assert.Contains(result.Extracted, field => field is { Key: "contract_number", Value: "123-45/2026-2" });
+        Assert.Contains(result.Extracted, field => field is { Key: "issue_date", Value: "10/02/2026" });
+        Assert.Contains(result.Extracted, field => field is { Key: "contract_amount", Value: "R$ 150.000, 00" });
+        Assert.Contains(result.Extracted, field => field is { Key: "borrower", Value: "Pessoa Exemplo" });
+        Assert.Contains(result.Extracted, field => field is { Key: "institution", Value: "Banco Exemplo S/A" });
+    }
+
+    [Fact]
+    public void KeepsMismatchingOcrLoanIdentifiersPending()
+    {
+        const string heading = "Cédula de Crédito Bancário Empréstimo - Capital de Giro Aval - ";
+        var result = ContractFieldExtractor.ExtractDocument(
+            [new("", heading + "12345678", heading + "12345578")], null);
+
+        Assert.Contains(result.Extracted, field => field.Key == "operation_title");
+        Assert.DoesNotContain(result.Extracted, field => field.Key == "contract_number");
+        Assert.Contains("contract_number", result.Pending);
+    }
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("[X] ", "Produção Agropecuária")]
+    public void RequiresAMarkBeforeChoosingAContractPurpose(string mark, string? expected)
+    {
+        var text = $"""
+            {mark}Produção Agropecuária – Aplicação dos recursos na produção.
+            Primeira Industrialização de Produtos Rurais – Crédito para insumos.
+            Finalidade do Crédito     (matéria-prima) de produtores rurais.
+            """;
+        var pages = new[] { new ContractPageText(text) };
+        var local = ContractFieldExtractor.ExtractDocument(pages, null);
+        var result = AiEvidenceValidator.Merge(local, pages, []);
+        var purpose = result.Extracted.SingleOrDefault(field => field.Key == "purpose");
+        Assert.Equal(expected, purpose?.Value);
+        if (expected is null) Assert.Equal("ambiguous", result.PendingReasons!["purpose"]);
+    }
+
+    [Fact]
     public void Finds_the_creditor_in_an_issuance_clause_and_preserves_the_evidence()
     {
         var text = "Cédula emitida nesta data por Empresa Exemplo Ltda,\nem favor do Banco Exemplo S.A., no valor de R$ 50.000,00.";
@@ -130,7 +180,10 @@ public sealed class ContractFieldExtractorTests
         Assert.Equal("Banco Sintético S.A.", result.Extracted.Single(field => field.Key == "institution").Value);
         Assert.Equal("Cooperativa de Teste Ltda.", result.Extracted.Single(field => field.Key == "borrower").Value);
         Assert.Contains(result.Extracted, field => field is
-            { Key: "contract_number", Value: "000571-A", Page: 1, Evidence: "Numero da CCB\n000571-A" });
+        {
+            Key: "contract_number", Value: "000571-A", Page: 1,
+            Evidence: "Numero da CCB     Valor do crédito      Data de emissao\n000571-A          R$ 39.500,00          14/03/2025"
+        });
         Assert.Contains(result.Extracted, field => field is { Key: "issue_date", Value: "14/03/2025" });
         Assert.Contains(result.Extracted, field => field is { Key: "contract_amount", Value: "R$ 39.500,00" });
         Assert.Contains(result.Extracted, field => field is { Key: "purpose", Value: "Aquisição de implementos agrícolas" });

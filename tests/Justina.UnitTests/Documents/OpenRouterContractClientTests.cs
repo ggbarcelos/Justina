@@ -93,6 +93,24 @@ public sealed class OpenRouterContractClientTests
         Assert.Contains("OCR alternativo da mesma página: Número: 12345678", content);
     }
 
+    [Fact]
+    public async Task LunaRequiresStructuredOutputsWithoutRelaxingRetentionRestrictions()
+    {
+        var handler = new StubHandler();
+        using var http = new HttpClient(handler);
+        await new OpenRouterContractClient(http).ExtractAsync("test-key", "openai/gpt-6-luna", "prompt",
+            [new ContractPageText("Credor: Banco A")], CancellationToken.None);
+
+        using var body = System.Text.Json.JsonDocument.Parse(handler.Body);
+        var provider = body.RootElement.GetProperty("provider");
+        Assert.True(provider.GetProperty("require_parameters").GetBoolean());
+        Assert.True(provider.GetProperty("zdr").GetBoolean());
+        Assert.False(provider.GetProperty("allow_fallbacks").GetBoolean());
+        var format = body.RootElement.GetProperty("response_format");
+        Assert.Equal("json_schema", format.GetProperty("type").GetString());
+        Assert.True(format.GetProperty("json_schema").GetProperty("strict").GetBoolean());
+    }
+
     private sealed class StubHandler(string? responseBody = null) : HttpMessageHandler
     {
         public string Body { get; private set; } = "";

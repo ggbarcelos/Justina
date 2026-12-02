@@ -38,21 +38,22 @@ internal static partial class LocalContractOcr
             var images = await RunAsync("pdfimages", ["-list", pdf], "pdf_image_inspection_failed", cancellationToken);
             var rasterPages = ReadRasterPages(images);
             var pages = new ContractPageText[pageCount];
-            var textPath = Path.Combine(directory.FullName, "page.txt");
-            var imagePrefix = Path.Combine(directory.FullName, "render");
-            for (var page = 1; page <= pageCount; page++)
+            var options = new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = cancellationToken };
+            await Parallel.ForEachAsync(Enumerable.Range(1, pageCount), options, async (page, pageToken) =>
             {
                 var pageNumber = page.ToString(CultureInfo.InvariantCulture);
+                var textPath = Path.Combine(directory.FullName, $"page-{pageNumber}.txt");
                 await RunAsync("pdftotext",
                     ["-f", pageNumber, "-l", pageNumber, "-layout", "-enc", "UTF-8", pdf, textPath],
-                    "pdf_text_failed", cancellationToken);
-                var text = await ReadPageAsync(textPath, cancellationToken);
-                var (recognized, alternate) = rasterPages.Contains(page) || !ContractFieldExtractor.HasUsefulText(text)
-                    ? await RecognizePageAsync(pdf, pageNumber, imagePrefix,
-                        page == 1 && !ContractFieldExtractor.HasUsefulText(text), cancellationToken)
+                    "pdf_text_failed", pageToken);
+                var text = await ReadPageAsync(textPath, pageToken);
+                var hasNativeText = ContractFieldExtractor.HasUsefulText(text);
+                var (recognized, alternate) = rasterPages.Contains(page) || !hasNativeText
+                    ? await RecognizePageAsync(pdf, pageNumber, Path.Combine(directory.FullName, $"render-{pageNumber}"),
+                        page <= 2, pageToken)
                     : (null, null);
                 pages[page - 1] = new ContractPageText(text, recognized, alternate);
-            }
+            });
 
             var fields = ContractFieldExtractor.ExtractDocument(pages, asOf);
             if (fields.Extracted.Length == 0 && !pages.Any(page => ContractFieldExtractor.HasUsefulText(page.Text)
