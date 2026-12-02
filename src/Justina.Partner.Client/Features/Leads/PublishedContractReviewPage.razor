@@ -4,19 +4,15 @@
 @inject HttpClient Http
 
 <PageTitle>Revisão do contrato — Justina</PageTitle>
-<main class="published-review">
-    <a class="report-back" href="/leads">← Voltar ao CRM</a>
+<section class="published-review" aria-labelledby="report-title">
+    <a class="report-back" href="/leads"><span aria-hidden="true">←</span> Voltar ao CRM</a>
     <header class="report-header">
-        <div>
-            <p class="report-eyebrow">DOCUMENTO CONFERIDO</p>
-            <h1>Revisão do contrato</h1>
-            <p class="report-intro">Informações contratuais revisadas pela equipe jurídica.</p>
-        </div>
+        <h1 id="report-title">Revisão do contrato</h1>
         @if (_review is not null)
         {
-            <div class="report-completion">
-                <span class="report-check" aria-hidden="true">✓</span>
-                <span><strong>Revisão concluída</strong><small>@_review.CompletedAt.ToLocalTime().ToString("dd/MM/yyyy")</small></span>
+            <div class="report-status">
+                <span class="report-status__icon" aria-hidden="true">✓</span>
+                <span>Concluída em <time datetime="@_review.CompletedAt.ToString("O")">@_review.CompletedAt.ToLocalTime().ToString("dd/MM/yyyy")</time></span>
             </div>
         }
     </header>
@@ -32,56 +28,83 @@
             <button class="report-retry" type="button" @onclick="LoadAsync">Tentar novamente</button>
         </div>
     }
+    else if (_review.Fields.Count == 0)
+    {
+        <div class="report-state">Nenhum dado contratual foi disponibilizado nesta revisão.</div>
+    }
     else
     {
-        <div class="report-document">
-        @if (_review.Fields.Count == 0)
+        var summary = SummaryKeys.Select(key => _review.Fields.FirstOrDefault(field => field.Key == key))
+            .OfType<PublishedContractField>().ToArray();
+        if (summary.Length > 0)
         {
-            <div class="report-state">Nenhum dado contratual foi disponibilizado nesta revisão.</div>
-        }
-        @foreach (var group in Groups)
-        {
-            var fields = _review.Fields.Where(field => group.Keys.Contains(field.Key)).OrderBy(field => Array.IndexOf(group.Keys, field.Key)).ToArray();
-            @if (fields.Length > 0)
-            {
-                <section class="report-section" aria-labelledby="report-@group.Id" @key="group.Id">
-                    <div class="report-section__heading">
-                        <h2 id="report-@group.Id">@group.Title</h2>
-                    </div>
-                    <dl class="report-fields">
-                        @foreach (var field in fields)
+            <section class="report-summary" aria-labelledby="report-summary-title">
+                <div class="report-summary__content">
+                    <h2 id="report-summary-title">Resumo do contrato</h2>
+                    <dl class="report-summary__fields">
+                        @foreach (var field in summary)
                         {
-                            <div class="report-field @((field.Key is "collateral" or "guarantor" or "purpose") ? "report-field--wide" : "")" @key="field.Key">
-                                <dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd>
-                            </div>
+                            <div @key="field.Key"><dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd></div>
+                        }
+                    </dl>
+                </div>
+                <div class="report-illustration" aria-hidden="true">
+                    <div class="report-illustration__sheet"><i></i><i></i><i></i></div>
+                    <span>✓</span>
+                </div>
+            </section>
+        }
+
+        <div class="report-document">
+            @foreach (var group in Groups)
+            {
+                var fields = group.Keys
+                    .Select(key => _review.Fields.FirstOrDefault(field => field.Key == key))
+                    .OfType<PublishedContractField>().ToArray();
+                if (fields.Length > 0)
+                {
+                    <section class="report-section" aria-labelledby="report-@group.Id" @key="group.Id">
+                        <header class="report-section__heading">
+                            <span class="report-symbol" aria-hidden="true">@group.Symbol</span>
+                            <h2 id="report-@group.Id">@group.Title</h2>
+                        </header>
+                        <dl class="report-fields">
+                            @foreach (var field in fields)
+                            {
+                                <div class="report-field" @key="field.Key">
+                                    <dt>@FieldLabel(field.Key)</dt>
+                                    <dd>@field.Value</dd>
+                                </div>
+                            }
+                        </dl>
+                    </section>
+                }
+            }
+            @{ var otherFields = _review.Fields.Where(field => !Groups.Any(group => group.Keys.Contains(field.Key))).ToArray(); }
+            @if (otherFields.Length > 0)
+            {
+                <section class="report-section" aria-labelledby="report-other">
+                    <header class="report-section__heading"><h2 id="report-other">Outros dados</h2></header>
+                    <dl class="report-fields">
+                        @foreach (var field in otherFields)
+                        {
+                            <div class="report-field" @key="field.Key"><dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd></div>
                         }
                     </dl>
                 </section>
             }
-        }
-        @if (_review.Fields.Any(field => !Groups.Any(group => group.Keys.Contains(field.Key))))
-        {
-            <section class="report-section" aria-labelledby="report-other">
-                <div class="report-section__heading"><h2 id="report-other">Outros dados</h2></div>
-                <dl class="report-fields">
-                    @foreach (var field in _review.Fields.Where(field => !Groups.Any(group => group.Keys.Contains(field.Key))))
-                    {
-                        <div class="report-field" @key="field.Key"><dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd></div>
-                    }
-                </dl>
-            </section>
-        }
         </div>
     }
-</main>
+</section>
 
 @code {
     [Parameter] public Guid AttendanceId { get; set; }
-    private static readonly (string Id, string Title, string[] Keys)[] Groups =
+    private static readonly string[] SummaryKeys = ["contract_number", "contract_amount", "contract_interest"];
+    private static readonly (string Id, string Title, string Symbol, string[] Keys)[] Groups =
     [
-        ("identification", "Identificação do contrato", ["institution", "borrower", "contract_number", "operation_title", "issue_date", "purpose", "funding_source"]),
-        ("financial", "Condições financeiras", ["contract_amount", "current_balance", "contract_interest", "contract_interest_period", "interest_regime", "variable_index", "bacen_interest", "payment_term"]),
-        ("guarantees", "Garantias e avalistas", ["collateral", "guarantor"])
+        ("identification", "Identificação do contrato", "▤", ["institution", "borrower", "contract_number", "operation_title", "issue_date", "purpose", "funding_source"]),
+        ("financial", "Condições financeiras", "%", ["contract_amount", "current_balance", "contract_interest", "contract_interest_period", "interest_regime", "variable_index", "bacen_interest", "payment_term"]),
+        ("guarantees", "Garantias e avalistas", "◇", ["collateral", "guarantor"])
     ];
     private CancellationTokenSource? _request;
     private PublishedContractReview? _review;
