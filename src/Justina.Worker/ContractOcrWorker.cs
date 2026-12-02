@@ -81,6 +81,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
         var aiAttempted = false;
         var aiSucceeded = false;
         decimal? aiCost = null;
+        ContractFields? localAfterAiFailure = null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(8));
         var bacenTask = bacen.GetLatestAsync(stoppingToken);
@@ -133,6 +134,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                                     user.PartnerContactId == contact.Id)), deadline.Token) ||
                         !await permissions.IsAllowedAsync(job.UploadedByUserId, grant, deadline.Token))
                         throw new ContractOcrException("ai_not_authorized");
+                    localAfterAiFailure = ocr.Fields;
                     response = await ai.ExtractAsync(key, settings.Model, settings.Prompt, ocr.Pages, deadline.Token);
                 }
                 finally
@@ -172,6 +174,12 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
             exception is IOException or HttpRequestException)
         {
             failure = aiAttempted ? "ai_unavailable" : "document_unavailable";
+        }
+
+        if (!aiSucceeded && result is null && localAfterAiFailure is { Extracted.Length: > 0 })
+        {
+            result = JsonSerializer.Serialize(localAfterAiFailure with { AiUnavailable = true });
+            failure = null;
         }
 
         var bacenResult = await bacenTask;

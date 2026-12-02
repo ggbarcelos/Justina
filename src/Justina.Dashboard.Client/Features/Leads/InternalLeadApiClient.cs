@@ -337,11 +337,13 @@ internal sealed record AttendanceDocument(
     string Category = "other");
 internal sealed record AttendanceContractExtraction(Guid DocumentId, string Status, string? FailureCode,
     AttendanceContractFields? Fields, ContractReview? Review = null, bool CanEdit = false, BacenReference? BacenReference = null);
-internal sealed record ContractReview(int Revision, DateTimeOffset? SavedAt, IReadOnlyList<ContractReviewField> Fields);
+internal sealed record ContractReview(int Revision, DateTimeOffset? SavedAt, IReadOnlyList<ContractReviewField> Fields,
+    ContractAnalysisStatus? Analysis = null);
+internal sealed record ContractAnalysisStatus(IReadOnlyList<string> MissingFields, bool Complete);
 internal sealed record ContractReviewField(string Key, string? Value, string? Source);
 internal sealed record SaveContractReviewField(int ExpectedRevision, string Key, string? Value, string? Source);
 internal sealed record AttendanceContractFields(IReadOnlyList<AttendanceContractField> Extracted, IReadOnlyList<string> Pending,
-    IReadOnlyDictionary<string, string>? PendingReasons = null);
+    IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false);
 internal sealed record BacenReference(
     [property: System.Text.Json.Serialization.JsonPropertyName("status")] string Status,
     [property: System.Text.Json.Serialization.JsonPropertyName("serie_sgs")] int Series,

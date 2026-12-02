@@ -6,9 +6,14 @@ namespace Justina.Api.Features.ContractExtraction;
 
 public sealed record ExtractedContractField(string Key, string Value, int Page, string Evidence);
 public sealed record ContractFields(ExtractedContractField[] Extracted, string[] Pending,
-    IReadOnlyDictionary<string, string>? PendingReasons = null);
+    IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false);
 public sealed record AiPendingField(string Key, string Reason);
-public sealed record ContractPageText(string Text, string? RecognizedText = null, string? AlternateRecognizedText = null);
+public sealed record ContractPageText(string Text, string? RecognizedText = null, string? AlternateRecognizedText = null,
+    string? RawText = null, string? FocusedRecognizedText = null, string? PartiesRecognizedText = null)
+{
+    internal IEnumerable<string> OpticalReadings() =>
+        new[] { RecognizedText, AlternateRecognizedText, FocusedRecognizedText, PartiesRecognizedText }.OfType<string>();
+}
 
 public static partial class ContractFieldExtractor
 {
@@ -65,7 +70,7 @@ public static partial class ContractFieldExtractor
     private static readonly Regex KnownTitle = Pattern(@"^c[eé]dula (?:de cr[eé]dito (?:banc[aá]rio|rural|industrial|comercial)|de produto rural(?: com liquida[cç][aã]o financeira)?|rural (?:pignorat[ií]cia(?: e hipotec[aá]ria)?|hipotec[aá]ria))(?:[ \t]*\([A-Z]+\))?$");
 
     public static bool IsReviewField(string key) => ExpectedFields.Contains(key, StringComparer.Ordinal) ||
-        key is "annual_interest" or "balance_reference_date" or "historical_balance" or
+        key is "interest_regime" or "annual_interest" or "balance_reference_date" or "historical_balance" or
             "historical_balance_reference_date" or "final_due_date";
 
     // Older results retain their review keys; new AI proposals use only the spreadsheet
@@ -122,21 +127,24 @@ public static partial class ContractFieldExtractor
         }
 
         extracted.RemoveAll(field => !IsExtractionField(field.Key));
+        var pendingReasons = new Dictionary<string, string>(StringComparer.Ordinal);
+        EssentialContractEvidence.Recover(pages, extracted, pendingReasons);
         var (isChoiceTable, selectedPurpose) = ReadPurposeOptions(pages);
         if (isChoiceTable) extracted.RemoveAll(field => field.Key == "purpose");
         if (selectedPurpose is not null) extracted.Add(selectedPurpose);
+        if (isChoiceTable && selectedPurpose is null) pendingReasons["purpose"] = "ambiguous";
         var covered = extracted.Select(field => field.Key);
         return new ContractFields(extracted.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(),
             ExpectedFields.Except(covered, StringComparer.Ordinal).ToArray(),
-            isChoiceTable && selectedPurpose is null ? new Dictionary<string, string> { ["purpose"] = "ambiguous" } : null);
+            pendingReasons.Count == 0 ? null : pendingReasons);
     }
 
     internal static (bool IsChoiceTable, ExtractedContractField? Selected) ReadPurposeOptions(IReadOnlyList<ContractPageText> pages)
     {
         if (pages.Count == 0) return (false, null);
         var cover = pages[0];
-        var readings = new[] { cover.Text, cover.RecognizedText, cover.AlternateRecognizedText }
-            .OfType<string>().Select(text => text.Normalize(NormalizationForm.FormC)).ToArray();
+        var readings = cover.OpticalReadings().Prepend(cover.Text)
+            .Select(text => text.Normalize(NormalizationForm.FormC)).ToArray();
         if (!readings.Any(text => text.Contains("Produção Agropecuária", StringComparison.OrdinalIgnoreCase) &&
                 text.Contains("Primeira Industrialização de Produtos Rurais", StringComparison.OrdinalIgnoreCase) &&
                 text.Contains("Finalidade do Crédito", StringComparison.OrdinalIgnoreCase))) return (false, null);

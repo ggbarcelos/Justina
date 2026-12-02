@@ -56,6 +56,58 @@ internal static partial class LocalContractOcr
             });
 
             var fields = ContractFieldExtractor.ExtractDocument(pages, asOf);
+            if (!ContractAnalysisReadiness.Evaluate(fields, []).Complete)
+            {
+                using var recoveryDeadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                recoveryDeadline.CancelAfter(TimeSpan.FromSeconds(65));
+                try
+                {
+                    var rawPath = Path.Combine(directory.FullName, "contract-raw.txt");
+                    await RunAsync("pdftotext", ["-raw", "-enc", "UTF-8", pdf, rawPath],
+                        "pdf_text_failed", recoveryDeadline.Token);
+                    if (new FileInfo(rawPath).Length <= MaximumTextBytesPerPage * pageCount)
+                    {
+                        var rawPages = (await File.ReadAllTextAsync(rawPath, recoveryDeadline.Token)).Split('\f');
+                        // A missing page separator must never shift the evidence to the wrong PDF page.
+                        if (rawPages.Length == pageCount + 1 && string.IsNullOrWhiteSpace(rawPages[^1]))
+                            for (var index = 0; index < pageCount; index++)
+                                if (rawPages[index].Length <= MaximumTextBytesPerPage)
+                                    pages[index] = pages[index] with { RawText = rawPages[index] };
+                    }
+                    fields = ContractFieldExtractor.ExtractDocument(pages, asOf);
+                    var missing = ContractAnalysisReadiness.Evaluate(fields, []).MissingFields;
+                    if (missing.Length > 0)
+                    {
+                        var hasFinancialGap = missing.Any(key => key is "contract_amount" or "contract_interest" or "variable_index");
+                        var hasPartyGap = missing.Any(key => key is "borrower" or "institution" or "contract_number");
+                        await Parallel.ForEachAsync(Enumerable.Range(0, Math.Min(2, pageCount)),
+                            new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = recoveryDeadline.Token },
+                            async (index, pageToken) =>
+                            {
+                                if (hasFinancialGap)
+                                    pages[index] = pages[index] with { FocusedRecognizedText = await ReadRegionAsync(true) };
+                                if (hasPartyGap)
+                                    pages[index] = pages[index] with { PartiesRecognizedText = await ReadRegionAsync(false) };
+
+                                async Task<string?> ReadRegionAsync(bool readFinancialTable)
+                                {
+                                    try
+                                    {
+                                        return await RecognizeFocusedAsync(pdf, index + 1, directory.FullName,
+                                            readFinancialTable, pageToken);
+                                    }
+                                    catch (ContractOcrException)
+                                    {
+                                        return null;
+                                    }
+                                }
+                            });
+                    }
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+                catch (ContractOcrException) { }
+                fields = ContractFieldExtractor.ExtractDocument(pages, asOf);
+            }
             if (fields.Extracted.Length == 0 && !pages.Any(page => ContractFieldExtractor.HasUsefulText(page.Text)
                 || page.RecognizedText is { } recognized && ContractFieldExtractor.HasUsefulText(recognized)))
                 throw new ContractOcrException("no_readable_text");
@@ -65,6 +117,21 @@ internal static partial class LocalContractOcr
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private static async Task<string> RecognizeFocusedAsync(string pdf, int page, string directory,
+        bool readFinancialTable, CancellationToken cancellationToken)
+    {
+        var number = page.ToString(CultureInfo.InvariantCulture);
+        var prefix = Path.Combine(directory, $"{(readFinancialTable ? "finance" : "parties")}-{number}");
+        // Read the operation table from the lower part, or the qualification from the upper part.
+        // Keep that region as an independent source to avoid pretending it is a continuous full page.
+        await RunAsync("pdftoppm", ["-f", number, "-l", number, "-scale-to", "4200",
+            "-y", readFinancialTable ? "2150" : "0", "-H", readFinancialTable ? "2050" : "2750",
+            "-singlefile", "-gray", "-png", pdf, prefix], "pdf_render_failed", cancellationToken);
+        await RunAsync("tesseract", [prefix + ".png", prefix, "-l", "por", "--psm", "6",
+            "-c", "preserve_interword_spaces=1"], "ocr_failed", cancellationToken);
+        return await ReadPageAsync(prefix + ".txt", cancellationToken);
     }
 
     private static HashSet<int> ReadRasterPages(string images)

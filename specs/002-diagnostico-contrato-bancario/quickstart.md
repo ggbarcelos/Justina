@@ -33,5 +33,7 @@ O ambiente de teste deve conter somente arquivos sintéticos. A homologação da
 
 No Dashboard, entre no CRM e abra **Ver extração** em um cartão com contrato. Confira os campos agrupados e localize um que precise de complemento. Use **Editar**, informe o valor e a fonte consultada e salve o campo. Reabra a página e confira a revisão gravada. Em um campo que veio do OCR, expanda **Ver valor original e evidência** depois de editá-lo.
 
+Na mesma tela, abra um link de **Dados essenciais pendentes para análise**. Para confirmar juros sem indexador, preencha **Regime dos juros** com `Taxa fixa` e informe a página ou cláusula que comprova o regime. Quando o contrato informar um índice, registre-o em **Indexador variável** com a fonte. Confira que correções sem fonte mantêm o dado pendente ou são rejeitadas e que **Dados essenciais com fonte** aparece após resolver todas as pendências essenciais.
+
 
 A compilação, 203 testes unitários, 13 testes HTTP com PostgreSQL descartável e dois cenários no Edge passaram. A checagem HTTP confirmou a preservação da extração, a versão esperada e a recusa de edição pelo parceiro. O teste de interface percorreu o cartão, a evidência, a edição com fonte e a reabertura em desktop e celular. A verificação na VPS requer a publicação da migração e dos aplicativos.

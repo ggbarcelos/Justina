@@ -63,6 +63,12 @@ public static class AiEvidenceValidator
             localByKey.Remove("purpose");
             reasons["purpose"] = "ambiguous";
         }
+        foreach (var (key, reason) in local.PendingReasons ?? new Dictionary<string, string>())
+        {
+            if (reason != "conflicting") continue;
+            localByKey.Remove(key);
+            reasons[key] = reason;
+        }
 
         var pending = local.Pending.Where(key => !localByKey.ContainsKey(key))
             .Concat(conflicts).Concat(reasons.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
@@ -84,7 +90,8 @@ public static class AiEvidenceValidator
     }
 
     private static bool PageContains(ContractPageText page, string evidence) =>
-        Contains(page.Text, evidence) || Contains(page.RecognizedText, evidence) || Contains(page.AlternateRecognizedText, evidence);
+        Contains(page.Text, evidence) || Contains(page.RawText, evidence) ||
+        page.OpticalReadings().Any(text => Contains(text, evidence));
 
     private static bool HasAmbiguousOcrIdentifier(ExtractedContractField field, ContractPageText page)
     {
@@ -107,13 +114,14 @@ public static class AiEvidenceValidator
         return Normalize(source).Contains(Normalize(evidence), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool Equivalent(string key, string left, string right) =>
+    internal static bool Equivalent(string key, string left, string right) =>
         string.Equals(NormalizeComparable(left), NormalizeComparable(right), StringComparison.OrdinalIgnoreCase) ||
         (key is "contract_amount" or "current_balance" &&
          TryMoney(left, out var leftAmount) && TryMoney(right, out var rightAmount) && leftAmount == rightAmount) ||
-        (key is "contract_interest_period" && ContractFieldExtractor.EquivalentInterestPeriods(left, right));
+        (key is "contract_interest_period" && ContractFieldExtractor.EquivalentInterestPeriods(left, right)) ||
+        (key is "interest_regime" && ContractAnalysisReadiness.ExplicitFixedRate(left) && ContractAnalysisReadiness.ExplicitFixedRate(right));
 
-    private static bool TryMoney(string value, out decimal amount)
+    internal static bool TryMoney(string value, out decimal amount)
     {
         var text = Normalize(value);
         if (!System.Text.RegularExpressions.Regex.IsMatch(text,
