@@ -206,7 +206,6 @@ public sealed class AiEvidenceValidatorTests
     }
 
     [Theory]
-    [InlineData("absent")]
     [InlineData("unreadable")]
     [InlineData("ambiguous")]
     [InlineData("conflicting")]
@@ -217,6 +216,30 @@ public sealed class AiEvidenceValidatorTests
         Assert.Empty(result.Extracted);
         Assert.Equal(reason, result.PendingReasons!["institution"]);
         Assert.Contains("institution", result.Pending);
+    }
+
+    [Theory]
+    [InlineData("Credor: Banco A", true)]
+    [InlineData("Credor: Banco B", false)]
+    public void UsesLocalEvidenceToResolveAnAiOmission(string page, bool verified)
+    {
+        var local = new ContractFields([new("institution", "Banco A", 1, "Credor: Banco A")], []);
+        var result = AiEvidenceValidator.Merge(local, [new(page)], [], [new("institution", "absent")]);
+        Assert.Equal(verified, result.Extracted.Length == 1);
+        Assert.Equal(!verified, result.Pending.Contains("institution"));
+    }
+
+    [Theory]
+    [InlineData("ao ano", true)]
+    [InlineData("ao mês", false)]
+    public void ComparesExplicitInterestPeriodsAcrossSources(string aiPeriod, bool equivalent)
+    {
+        var local = new ContractFields([new("contract_interest_period", "a.a.", 1, "Taxa: 9% a.a.")], []);
+        var pages = new[] { new ContractPageText($"Taxa: 9% a.a.\nTaxa: 9% {aiPeriod}") };
+        var result = AiEvidenceValidator.Merge(local, pages,
+            [new("contract_interest_period", aiPeriod, 1, $"Taxa: 9% {aiPeriod}")]);
+        Assert.Equal(equivalent, result.Extracted.Length == 1);
+        Assert.Equal(!equivalent, result.Pending.Contains("contract_interest_period"));
     }
 
     [Fact]
