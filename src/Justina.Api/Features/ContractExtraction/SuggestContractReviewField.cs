@@ -66,11 +66,15 @@ internal sealed class SuggestContractReviewField(
             return InvalidSelection();
 
         var apiKey = configuration["OpenRouter:ApiKey"];
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return Results.Json(new { code = "review_ai_key_missing" }, statusCode: 503);
+
+        // Enabled controls the administrative sample. Use the same model as the extraction worker.
         var model = await db.Set<AiPrompt>().AsNoTracking()
-            .Where(prompt => prompt.Activity == ExtractionActivity && prompt.Enabled)
+            .Where(prompt => prompt.Activity == ExtractionActivity)
             .Select(prompt => prompt.Model).SingleOrDefaultAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(model))
-            return Results.Json(new { code = "review_ai_unavailable" }, statusCode: 503);
+        if (string.IsNullOrWhiteSpace(model))
+            return Results.Json(new { code = "review_ai_model_missing" }, statusCode: 503);
 
         var uploader = extraction.UploadedByUserId;
         var internalUpload = await db.AdminUsers.AnyAsync(user => user.Id == uploader &&

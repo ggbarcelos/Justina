@@ -31,6 +31,7 @@ public sealed class ContractDiagnosisBoardTests
         var attendancePath = $"/api/v1/attendances/{id:D}";
         var extractionPath = $"{attendancePath}/documents/{documentId:D}/contract-extraction";
         var revision = 0;
+        var amountSuggestionRequests = 0;
         object[] reviewFields = [];
         object Review() => new { revision, savedAt = revision == 0 ? (DateTimeOffset?)null : DateTimeOffset.UtcNow, fields = reviewFields,
             analysis = new { complete = false, missingFields = new[] { "borrower", "variable_index" } } };
@@ -55,6 +56,12 @@ public sealed class ContractDiagnosisBoardTests
                 {
                     Assert.Equal("contract_amount", key);
                     Assert.Equal(new[] { 0 }, candidates);
+                    if (amountSuggestionRequests++ == 0)
+                    {
+                        await route.FulfillAsync(new() { Status = 503, ContentType = "application/json",
+                            Body = """{"code":"review_ai_model_missing"}""" });
+                        return;
+                    }
                 }
                 await route.FulfillAsync(new() { Status = 200, ContentType = "application/json",
                     Body = JsonSerializer.Serialize(new { suggestion }) });
@@ -185,6 +192,8 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(useAmount).ToBeDisabledAsync();
         var amountOption = amount.GetByRole(AriaRole.Checkbox, new() { Name = "R$ 100.000,00 · Página 2" });
         await amountOption.CheckAsync();
+        await amount.GetByRole(AriaRole.Button, new() { Name = "Analisar com IA" }).ClickAsync();
+        await Assertions.Expect(amount.GetByRole(AriaRole.Status)).ToContainTextAsync("Falta configurar o modelo de extração");
         await amount.GetByRole(AriaRole.Button, new() { Name = "Analisar com IA" }).ClickAsync();
         await Assertions.Expect(amount.GetByRole(AriaRole.Status))
             .ToContainTextAsync("Os trechos não sustentam uma sugestão segura");

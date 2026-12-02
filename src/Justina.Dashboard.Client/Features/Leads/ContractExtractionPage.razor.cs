@@ -248,11 +248,15 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
             if (!response.IsSuccess)
             {
-                _suggestionMessage = response.StatusCode switch
+                _suggestionMessage = (response.StatusCode, response.ErrorCode) switch
                 {
-                    HttpStatusCode.Conflict => "Atualize a conferência antes de pedir uma nova análise.",
-                    HttpStatusCode.Forbidden => "A análise com IA não está autorizada para este contrato.",
-                    HttpStatusCode.BadRequest => "Selecione menos propostas e tente novamente.",
+                    (HttpStatusCode.ServiceUnavailable, "review_ai_key_missing") =>
+                        "Falta configurar a chave do OpenRouter no servidor. Você pode usar o texto selecionado.",
+                    (HttpStatusCode.ServiceUnavailable, "review_ai_model_missing") =>
+                        "Falta configurar o modelo de extração no OpenRouter da Justina. Você pode usar o texto selecionado.",
+                    (HttpStatusCode.Conflict, _) => "Atualize a conferência antes de pedir uma nova análise.",
+                    (HttpStatusCode.Forbidden, _) => "A análise com IA não está autorizada para este contrato.",
+                    (HttpStatusCode.BadRequest, _) => "Selecione menos propostas e tente novamente.",
                     _ => "A análise com IA está indisponível. Você pode usar o texto selecionado."
                 };
                 return;
