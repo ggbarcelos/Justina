@@ -52,8 +52,11 @@ internal sealed class SuggestContractReviewField(
             extraction.ResultJson is null)
             return Results.Conflict(new { code = "contract_review_unavailable" });
 
-        var revision = await db.ContractReviewRevisions.Where(row => row.DocumentId == documentId)
-            .MaxAsync(row => (int?)row.Revision, cancellationToken) ?? 0;
+        var review = await db.ContractReviewRevisions.Where(row => row.DocumentId == documentId)
+            .OrderByDescending(row => row.Revision).Select(row => new { row.Revision, row.Completed })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (review?.Completed == true) return Results.Conflict(new { code = "contract_review_completed" });
+        var revision = review?.Revision ?? 0;
         if (revision != request.ExpectedRevision)
             return Results.Conflict(new { code = "stale_contract_review" });
 

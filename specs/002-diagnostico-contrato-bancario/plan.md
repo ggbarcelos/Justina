@@ -26,3 +26,5 @@ A ação do cartão abre a extração do contrato mais recente. O detalhe do ate
 Na conferência das propostas, o Dashboard preenche o editor existente com os valores marcados e as páginas correspondentes. A gravação usa a mesma operação de revisão por campo.
 
 A análise solicitada na revisão usa o modelo configurado para extração e um prompt próprio de conferência. A API carrega as evidências selecionadas, valida as referências e carrega o texto fundamentado no mesmo editor de revisão.
+
+A confirmação acrescenta uma revisão final e publica os campos contratuais para consulta da própria parceria. O deploy aplica a migração pelo serviço existente antes de iniciar a API. A exclusão lógica exige administrador interno, versão atual do atendimento e confirmação no quadro.

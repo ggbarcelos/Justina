@@ -7,14 +7,15 @@ public static class DiagnosisBoard
         ("awaiting_contract", "Aguardando contrato"),
         ("pending", "Em extração"),
         ("failed", "Com pendência"),
-        ("ready_for_review", "Em revisão")
+        ("ready_for_review", "Em revisão"),
+        ("review_completed", "Revisão concluída")
     ];
 
     public static string LaneFor(string? status) => status switch
     {
         "pending" or "processing" => "pending",
         "failed" => "failed",
-        "ready_for_review" => "ready_for_review",
+        "ready_for_review" or "review_completed" => status,
         _ => "awaiting_contract"
     };
 

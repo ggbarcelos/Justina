@@ -556,3 +556,10 @@
     .lead-filter-toggle { display: inline-flex; margin-bottom: .5rem; }
     .lead-filter:not(.lead-filter--open) { display: none; }
 }
+
+.lead-crm-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .6rem;
+}

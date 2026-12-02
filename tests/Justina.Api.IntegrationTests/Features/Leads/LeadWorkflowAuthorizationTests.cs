@@ -120,7 +120,7 @@ public sealed class LeadWorkflowAuthorizationTests
             Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
             using var lockedDelete = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Delete,
                 path + "?expectedVersion=4", owner.CsrfToken, new { }, ct);
-            Assert.Equal(HttpStatusCode.Conflict, lockedDelete.StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, lockedDelete.StatusCode);
             using var partnerAlerts = await owner.Client.GetAsync("/api/v1/meeting-requests", ct);
             Assert.NotEqual(HttpStatusCode.OK, partnerAlerts.StatusCode);
             using var alerts = await internalClient.GetAsync("/api/v1/meeting-requests", ct);
@@ -431,6 +431,9 @@ public sealed class LeadWorkflowAuthorizationTests
         using var factory = new AuthApiFactory();
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var owner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
+        var admin = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        using var adminClient = factory.CreateInternalClient();
+        var adminCsrf = await AccessEndpointTestSupport.LoginInternalAsync(adminClient, admin, ct);
         Guid? attendanceId = null;
         try
         {
@@ -444,7 +447,7 @@ public sealed class LeadWorkflowAuthorizationTests
             var lockDb = lockScope.ServiceProvider.GetRequiredService<JustinaDbContext>();
             await using var transaction = await lockDb.Database.BeginTransactionAsync(ct);
             await lockDb.Database.ExecuteSqlAsync($"SELECT id FROM justina.attendances WHERE id = {attendanceId.Value} FOR UPDATE", ct);
-            Task<HttpResponseMessage> Delete() => AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Delete, path, owner.CsrfToken, new { }, ct);
+            Task<HttpResponseMessage> Delete() => AccessEndpointTestSupport.SendJsonAsync(adminClient, HttpMethod.Delete, path, adminCsrf, new { }, ct);
             var first = Delete();
             var second = Delete();
             try
@@ -477,6 +480,7 @@ public sealed class LeadWorkflowAuthorizationTests
         finally
         {
             if (attendanceId is { } id) await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, ct);
+            await factory.DeleteUserAsync(admin.Id, ct);
         }
     }
 
@@ -488,6 +492,9 @@ public sealed class LeadWorkflowAuthorizationTests
         await LeadFlowTestSupport.RequireDatabaseAsync(factory, ct);
         await using var owner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
         await using var other = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, ct);
+        var admin = await factory.CreateUserAsync(emailConfirmed: true, ct);
+        using var adminClient = factory.CreateInternalClient();
+        var adminCsrf = await AccessEndpointTestSupport.LoginInternalAsync(adminClient, admin, ct);
         Guid? attendanceId = null;
         try
         {
@@ -497,18 +504,18 @@ public sealed class LeadWorkflowAuthorizationTests
             using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             attendanceId = createdBody.RootElement.GetProperty("attendanceId").GetGuid();
             var path = $"/api/v1/attendances/{attendanceId:D}/lead";
-            using var missing = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Delete, path, owner.CsrfToken, new { }, ct);
+            using var missing = await AccessEndpointTestSupport.SendJsonAsync(adminClient, HttpMethod.Delete, path, adminCsrf, new { }, ct);
             Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
             using var foreign = await AccessEndpointTestSupport.SendJsonAsync(other.Client, HttpMethod.Delete, path + "?expectedVersion=1", other.CsrfToken, new { }, ct);
-            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
             using var updated = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Put, path, owner.CsrfToken,
                 new { name = "Atualizado", contact = "Contato", email = "test@example.test", reason = "Consulta", source = "website", expectedVersion = 1 }, ct);
             Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
-            using var stale = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Delete, path + "?expectedVersion=1", owner.CsrfToken, new { }, ct);
+            using var stale = await AccessEndpointTestSupport.SendJsonAsync(adminClient, HttpMethod.Delete, path + "?expectedVersion=1", adminCsrf, new { }, ct);
             Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
             using var beforeDelete = await owner.Client.GetAsync($"/api/v1/attendances/{attendanceId:D}", ct);
             Assert.Equal(HttpStatusCode.OK, beforeDelete.StatusCode);
-            using var deleted = await AccessEndpointTestSupport.SendJsonAsync(owner.Client, HttpMethod.Delete, path + "?expectedVersion=2", owner.CsrfToken, new { }, ct);
+            using var deleted = await AccessEndpointTestSupport.SendJsonAsync(adminClient, HttpMethod.Delete, path + "?expectedVersion=2", adminCsrf, new { }, ct);
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
             using var afterDelete = await owner.Client.GetAsync($"/api/v1/attendances/{attendanceId:D}", ct);
             Assert.Equal(HttpStatusCode.NotFound, afterDelete.StatusCode);
@@ -517,11 +524,12 @@ public sealed class LeadWorkflowAuthorizationTests
             var persisted = await db.Attendances.AsNoTracking().SingleAsync(x => x.Id == attendanceId, ct);
             Assert.True(persisted.IsDeleted);
             Assert.Equal(3, persisted.Revision);
-            Assert.True(await db.AttendanceEvents.AnyAsync(x => x.AttendanceId == attendanceId && x.Action == "lead.deleted" && x.ActorUserId == owner.PartnerAdminUserId, ct));
+            Assert.True(await db.AttendanceEvents.AnyAsync(x => x.AttendanceId == attendanceId && x.Action == "lead.deleted" && x.ActorUserId == admin.AdminUserId, ct));
         }
         finally
         {
             if (attendanceId is { } id) await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, ct);
+            await factory.DeleteUserAsync(admin.Id, ct);
         }
     }
 

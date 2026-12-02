@@ -14,6 +14,37 @@ public partial class LeadQueue : ComponentBase, IAsyncDisposable
     private InternalLeadApiClient _api = default!;
     private AttendanceQueueResponse? _queue;
     private bool _showFilters;
+    private Guid? _deleteLead;
+    private bool _deleting;
+    private string? _deleteError;
+
+    private async Task DeleteLeadAsync(AttendanceQueueItem item)
+    {
+        if (_deleting || _deleteLead != item.Id) return;
+        _deleting = true;
+        _deleteError = null;
+        try
+        {
+            var response = await _api.DeleteLeadAsync(item.Id, item.Version, _hubLifetime.Token);
+            if (!response.IsSuccess)
+            {
+                _deleteError = response.UserMessage;
+                return;
+            }
+            _deleteLead = null;
+            await LoadQueueAsync(_queue?.Items.Count == 1 ? Math.Max(1, _queue.Page - 1) : _queue?.Page ?? 1);
+        }
+        catch (HttpRequestException)
+        {
+            _deleteError = "Não foi possível excluir o lead. Tente novamente.";
+        }
+        catch (TaskCanceledException)
+        {
+            _deleteError = "A solicitação de exclusão foi interrompida. Atualize o quadro.";
+        }
+        finally { _deleting = false; }
+    }
+
     private string _stageFilter = string.Empty;
     private string _statusFilter = string.Empty;
     private string _temperatureFilter = string.Empty;

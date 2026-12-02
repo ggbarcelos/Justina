@@ -11,14 +11,15 @@ using Npgsql;
 namespace Justina.Api.Features.ContractExtraction;
 
 public sealed record ContractReviewField(string Key, string? Value, string? Source);
+public sealed record CompleteContractReviewRequest(int ExpectedRevision);
 public sealed record SaveContractReviewFieldRequest(int ExpectedRevision, string? Key, string? Value, string? Source);
 public sealed record ContractReviewView(int Revision, DateTimeOffset? SavedAt, ContractReviewField[] Fields,
-    ContractAnalysisReadiness? Analysis = null)
+    ContractAnalysisReadiness? Analysis = null, bool Completed = false)
 {
     public static ContractReviewView From(ContractReviewRevision? revision) => revision is null
         ? new(0, null, [])
         : new(revision.Revision, revision.SavedAt,
-            JsonSerializer.Deserialize<ContractReviewField[]>(revision.FieldsJson) ?? []);
+            JsonSerializer.Deserialize<ContractReviewField[]>(revision.FieldsJson) ?? [], Completed: revision.Completed);
 
     public ContractReviewView WithAnalysis(string? extractionJson) => this with
     {
@@ -27,12 +28,13 @@ public sealed record ContractReviewView(int Revision, DateTimeOffset? SavedAt, C
     };
 }
 
-public sealed class ContractReviewRevision(Guid documentId, int revision, Guid actorId, DateTimeOffset savedAt, string fieldsJson)
+public sealed class ContractReviewRevision(Guid documentId, int revision, Guid actorId, DateTimeOffset savedAt, string fieldsJson, bool completed = false)
 {
     public Guid DocumentId { get; private set; } = documentId;
     public int Revision { get; private set; } = revision;
     public Guid ActorId { get; private set; } = actorId;
     public DateTimeOffset SavedAt { get; private set; } = savedAt;
+    public bool Completed { get; private set; } = completed;
     public string FieldsJson { get; private set; } = fieldsJson;
 }
 
@@ -47,6 +49,7 @@ internal sealed class ContractReviewRevisionConfiguration : IEntityTypeConfigura
         builder.Property(item => item.Revision).HasColumnName("revision");
         builder.Property(item => item.ActorId).HasColumnName("actor_id");
         builder.Property(item => item.SavedAt).HasColumnName("saved_at");
+        builder.Property(item => item.Completed).HasColumnName("completed").HasDefaultValue(false);
         builder.Property(item => item.FieldsJson).HasColumnName("fields").HasColumnType("jsonb");
         builder.HasOne<ContractExtractionEntity>().WithMany().HasForeignKey(item => item.DocumentId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -58,8 +61,16 @@ internal sealed class ContractReviewHandler(
     UserManager<AppIdentityUser> users,
     TimeProvider clock)
 {
-    public async Task<IResult> SaveFieldAsync(HttpContext context, Guid attendanceId, Guid documentId,
-        SaveContractReviewFieldRequest request, CancellationToken cancellationToken)
+    public Task<IResult> SaveFieldAsync(HttpContext context, Guid attendanceId, Guid documentId,
+        SaveContractReviewFieldRequest request, CancellationToken cancellationToken) =>
+        SaveAsync(context, attendanceId, documentId, request, false, cancellationToken);
+
+    public Task<IResult> CompleteAsync(HttpContext context, Guid attendanceId, Guid documentId,
+        int expectedRevision, CancellationToken cancellationToken) =>
+        SaveAsync(context, attendanceId, documentId, new(expectedRevision, null, null, null), true, cancellationToken);
+
+    private async Task<IResult> SaveAsync(HttpContext context, Guid attendanceId, Guid documentId,
+        SaveContractReviewFieldRequest request, bool complete, CancellationToken cancellationToken)
     {
         if (context.Items[SessionValidator.ValidatedSessionItemKey] is not ValidatedSession session)
             return Results.Unauthorized();
@@ -68,7 +79,7 @@ internal sealed class ContractReviewHandler(
             session.User.AdminUserId == Guid.Empty || !await InternalLeadDocumentAccess.HasAccessAsync(users, session.User))
             return Results.Forbid();
 
-        var errors = Validate(request);
+        var errors = Validate(request, complete);
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
@@ -80,25 +91,33 @@ internal sealed class ContractReviewHandler(
 
         var latest = await extractions.OrderByDescending(item => item.Document.UploadedAt).ThenByDescending(item => item.DocumentId)
             .Select(item => item.DocumentId).FirstOrDefaultAsync(cancellationToken);
-        if (latest != documentId || extraction.Status is not (ContractExtractionEntity.Ready or ContractExtractionEntity.Failed))
+        if (latest != documentId || (extraction.Status != ContractExtractionEntity.Ready &&
+            (complete || extraction.Status != ContractExtractionEntity.Failed)))
             return Results.Conflict(new { code = "contract_review_unavailable" });
 
         var current = ContractReviewView.From(await db.ContractReviewRevisions
             .AsNoTracking().Where(item => item.DocumentId == documentId).OrderByDescending(item => item.Revision)
             .FirstOrDefaultAsync(cancellationToken));
+        if (current.Completed)
+            return complete && (current.Revision == request.ExpectedRevision || current.Revision - 1 == request.ExpectedRevision)
+                ? Results.Ok(current.WithAnalysis(extraction.ResultJson))
+                : Results.Conflict(new { code = "contract_review_completed" });
         if (current.Revision != request.ExpectedRevision)
             return Results.Conflict(new { code = "stale_contract_review" });
 
         var field = new ContractReviewField(request.Key!, Normalize(request.Value), Normalize(request.Source));
-        if (current.Fields.Any(item => item == field))
+        if (complete && current.WithAnalysis(extraction.ResultJson).Analysis?.Complete != true)
+            return Results.Conflict(new { code = "contract_review_incomplete" });
+
+        if (!complete && current.Fields.Any(item => item == field))
         {
             context.Response.Headers.CacheControl = "no-store";
             return Results.Ok(current.WithAnalysis(extraction.ResultJson));
         }
 
-        var fields = current.Fields.Where(item => item.Key != field.Key).Append(field).ToArray();
+        var fields = complete ? current.Fields : current.Fields.Where(item => item.Key != field.Key).Append(field).ToArray();
         var next = new ContractReviewRevision(documentId, current.Revision + 1, session.User.AdminUserId,
-            clock.GetUtcNow(), JsonSerializer.Serialize(fields));
+            clock.GetUtcNow(), JsonSerializer.Serialize(fields), complete);
         db.ContractReviewRevisions.Add(next);
         try
         {
@@ -111,14 +130,23 @@ internal sealed class ContractReviewHandler(
         }
 
         context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new ContractReviewView(next.Revision, next.SavedAt, fields).WithAnalysis(extraction.ResultJson));
+        if (complete)
+        {
+            var publisher = context.RequestServices.GetRequiredService<Justina.Api.Features.Leads.LeadCrmRealtimePublisher>();
+            var partnerId = await db.Attendances.Where(row => row.Id == attendanceId)
+                .Select(row => row.PartnerId).SingleAsync(cancellationToken);
+            await publisher.PublishChangedAsync(cancellationToken);
+            await publisher.PublishPartnerChangedAsync(partnerId, cancellationToken);
+        }
+        return Results.Ok(ContractReviewView.From(next).WithAnalysis(extraction.ResultJson));
     }
 
-    private static Dictionary<string, string[]> Validate(SaveContractReviewFieldRequest request)
+    private static Dictionary<string, string[]> Validate(SaveContractReviewFieldRequest request, bool complete)
     {
         var errors = new Dictionary<string, string[]>();
         if (request.ExpectedRevision is < 0 or int.MaxValue)
             errors["expectedRevision"] = ["Informe uma revisão válida."];
+        if (complete) return errors;
         if (request.Key is null || !ContractFieldExtractor.IsReviewField(request.Key))
             errors["key"] = ["Selecione um campo do diagnóstico."];
         if (request.Value is { Length: > 4000 } || request.Value?.Contains('\0') == true)

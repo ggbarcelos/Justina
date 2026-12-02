@@ -766,6 +766,12 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Justina.Api.Features.ContractExtraction.ContractReviewRevision", b =>
             {
+                b.Property<bool>("Completed")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("completed");
+
                 b.Property<Guid>("DocumentId")
                     .HasColumnType("uuid")
                     .HasColumnName("document_id");

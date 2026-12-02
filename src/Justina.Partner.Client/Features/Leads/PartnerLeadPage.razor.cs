@@ -47,7 +47,6 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private void ShowClients() => _showClients = true;
     private bool _showForm;
     private Guid? _editingAttendanceId;
-    private Guid? _leadIdPendingDeletion;
     private long _editingVersion;
     private bool _loadingList = true;
     private bool _hasLoadedList;
@@ -333,33 +332,6 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         }
     }
 
-    private long _deleteExpectedVersion;
-    private void AskToDeleteLead(PartnerAttendanceDetail attendance)
-    {
-        _leadIdPendingDeletion = attendance.Id;
-        _deleteExpectedVersion = attendance.Version;
-    }
-    private void CancelDeleteLead() => _leadIdPendingDeletion = null;
-
-    private async Task ConfirmDeleteLeadAsync(PartnerAttendanceDetail attendance)
-    {
-        _busy = true;
-        try
-        {
-            var result = await Api.DeleteAsync(attendance.Id, _deleteExpectedVersion, CancellationToken.None);
-            if (!result.IsSuccess)
-            {
-                ShowApiError(result.StatusCode, result.Errors, "Não foi possível excluir o lead. Atualize o CRM e tente novamente.");
-                return;
-            }
-            _leadIdPendingDeletion = null;
-            _message = $"Lead de {attendance.Lead.Name} removido do CRM.";
-            _messageIsError = false;
-            await LoadListAsync();
-        }
-        catch (HttpRequestException) { _message = "Não foi possível conectar à Justina. Tente novamente."; _messageIsError = true; }
-        finally { _busy = false; }
-    }
     private async Task ReturnToListAsync()
     {
         _showForm = false;

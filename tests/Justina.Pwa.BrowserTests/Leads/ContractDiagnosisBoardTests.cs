@@ -31,13 +31,23 @@ public sealed class ContractDiagnosisBoardTests
         var attendancePath = $"/api/v1/attendances/{id:D}";
         var extractionPath = $"{attendancePath}/documents/{documentId:D}/contract-extraction";
         var revision = 0;
+        var completed = false;
         var amountSuggestionRequests = 0;
         object[] reviewFields = [];
-        object Review() => new { revision, savedAt = revision == 0 ? (DateTimeOffset?)null : DateTimeOffset.UtcNow, fields = reviewFields,
-            analysis = new { complete = false, missingFields = new[] { "borrower", "variable_index" } } };
+        object Review() => new { revision, savedAt = revision == 0 ? (DateTimeOffset?)null : DateTimeOffset.UtcNow, fields = reviewFields, completed,
+            analysis = new { complete = revision >= 2, missingFields = revision >= 2 ? Array.Empty<string>() : new[] { "borrower", "variable_index" } } };
         await page.RouteAsync("**/api/v1/**", async route =>
         {
             var path = new Uri(route.Request.Url).AbsolutePath;
+            if (path == $"{extractionPath}/review/complete" && route.Request.Method == "POST")
+            {
+                using var body = JsonDocument.Parse(route.Request.PostData!);
+                Assert.Equal(revision, body.RootElement.GetProperty("expectedRevision").GetInt32());
+                completed = true;
+                revision++;
+                await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = JsonSerializer.Serialize(Review()) });
+                return;
+            }
             if (path == $"{extractionPath}/review/suggestion" && route.Request.Method == "POST")
             {
                 using var body = JsonDocument.Parse(route.Request.PostData!);
@@ -95,7 +105,7 @@ public sealed class ContractDiagnosisBoardTests
                     items = new[]
                     {
                         new { id, leadName = "Lead de teste", partnerName = "Parceiro de teste", stage = "new", status = "active",
-                            temperature = "warm", meetingRequestStatus = "forwarded", diagnosisStatus = "ready_for_review",
+                            temperature = "warm", meetingRequestStatus = "forwarded", diagnosisStatus = completed ? "review_completed" : "ready_for_review",
                             createdAt = DateTimeOffset.UtcNow, version = 1 }
                     },
                     page = 1, pageSize = 25, totalCount = 1
@@ -108,7 +118,7 @@ public sealed class ContractDiagnosisBoardTests
                 },
                 _ when path == extractionPath => new
                 {
-                    documentId, status = "ready_for_review", canEdit = true, review = Review(),
+                    documentId, status = "ready_for_review", canEdit = !completed, review = Review(),
                     bacenReference = new
                     {
                         status = "ok", serie_sgs = 20769, data_consulta = "2026-12-01",
@@ -146,6 +156,7 @@ public sealed class ContractDiagnosisBoardTests
         var card = lane.GetByRole(AriaRole.Article, new() { Name = "Lead de teste" });
         await Assertions.Expect(card).ToBeVisibleAsync();
         var extraction = card.GetByRole(AriaRole.Link, new() { Name = "Ver extração", Exact = true });
+        await Assertions.Expect(card.GetByRole(AriaRole.Link, new() { Name = "Abrir atendimento" })).ToHaveCountAsync(0);
         await Assertions.Expect(extraction).ToHaveAttributeAsync("href", $"/attendances/{id:D}/contract-extraction");
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Alertas de reunião" })).ToHaveCountAsync(0);
         await extraction.ClickAsync();
@@ -221,6 +232,11 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Hipoteca do imóvel rural (conferida no PDF)");
         await collateral.GetByText("Ver valor original e evidência").ClickAsync();
         await Assertions.Expect(collateral.GetByText("Garantia: penhor rural")).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Concluir revisão" }).ClickAsync();
+        await Assertions.Expect(page.GetByText("Revisão concluída.", new() { Exact = true })).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Navigation, new() { Name = "Navegação do atendimento" }).GetByRole(AriaRole.Link, new() { Name = "CRM" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Revisão concluída" })
+            .GetByRole(AriaRole.Article, new() { Name = "Lead de teste" })).ToBeVisibleAsync();
         Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
     }
 }

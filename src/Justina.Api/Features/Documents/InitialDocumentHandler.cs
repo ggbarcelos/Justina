@@ -316,7 +316,7 @@ public sealed class InitialDocumentHandler(
         context.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new ContractExtractionResponse(documentId, extraction.Status, extraction.FailureCode,
             extraction.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson),
-            ContractReviewView.From(review).WithAnalysis(extraction.ResultJson), currentDocument == documentId &&
+            ContractReviewView.From(review).WithAnalysis(extraction.ResultJson), currentDocument == documentId && review?.Completed != true &&
             extraction.Status is ContractExtractionEntity.Ready or ContractExtractionEntity.Failed,
             extraction.BacenReferenceJson is null ? null : JsonSerializer.Deserialize<BacenRateResult>(extraction.BacenReferenceJson)));
     }

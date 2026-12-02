@@ -75,13 +75,13 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
         return new(response.StatusCode, body, response.IsSuccessStatusCode ? new Dictionary<string, string[]>() : await ReadErrorsAsync(response, cancellationToken).ConfigureAwait(false));
     }
 
-    public async Task<PartnerLeadApiResult<bool>> DeleteAsync(Guid attendanceId, long expectedVersion, CancellationToken cancellationToken)
+    public async Task<PublishedContractReview?> GetPublishedReviewAsync(Guid attendanceId, CancellationToken cancellationToken)
     {
-        var csrf = await GetCsrfTokenAsync(cancellationToken).ConfigureAwait(false);
-        using var request = CreateRequest(HttpMethod.Delete, $"{Api}/attendances/{attendanceId:D}/lead?expectedVersion={expectedVersion}");
-        request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
-        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        return new(response.StatusCode, response.IsSuccessStatusCode, response.IsSuccessStatusCode ? new Dictionary<string, string[]>() : await ReadErrorsAsync(response, cancellationToken).ConfigureAwait(false));
+        using var request = CreateRequest(HttpMethod.Get, $"{Api}/attendances/{attendanceId:D}/published-contract-review");
+        using var response = await http.SendAsync(request, cancellationToken);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<PublishedContractReview>(JsonOptions, cancellationToken)
+            : null;
     }
 
     public async Task<IReadOnlyList<PartnerDocument>?> ListDocumentsAsync(Guid attendanceId, CancellationToken cancellationToken)
@@ -195,3 +195,6 @@ internal sealed record PartnerLeadEditRequest(string Name, string Contact, strin
 internal sealed record PartnerLeadActionResult(Guid AttendanceId, long Version);
 
 internal sealed record PartnerDocument(Guid DocumentId, string Category, bool IsBankContract, DateTimeOffset UploadedAt);
+
+internal sealed record PublishedContractReview(DateTimeOffset CompletedAt, IReadOnlyList<PublishedContractField> Fields);
+internal sealed record PublishedContractField(string Key, string Value);

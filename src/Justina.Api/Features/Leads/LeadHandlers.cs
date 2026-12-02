@@ -1,3 +1,4 @@
+using Justina.Api.Features.ContractExtraction;
 using Justina.AdminCore.Administration;
 using Justina.Api.Features.Access;
 using Justina.Api.Features.Documents;
@@ -33,7 +34,7 @@ public sealed record AttendanceQueueItem(Guid Id, string Stage, string Status, i
     Guid? MeetingParticipantUserId, string? MeetingParticipantName,
     string Temperature, string LeadName, string PartnerName, string MeetingRequestStatus,
     DateTimeOffset? MeetingRequestedAt, DateTimeOffset? MeetingScheduledAt, string? MeetingUrl,
-    DateTimeOffset CreatedAt, long Version, string DiagnosisStatus = "awaiting_contract");
+    DateTimeOffset CreatedAt, long Version, string DiagnosisStatus = "awaiting_contract", bool CanDelete = false);
 
 public sealed record AttendanceQueueResponse(
     IReadOnlyList<AttendanceQueueItem> Items,
@@ -403,7 +404,8 @@ public sealed class LeadCommandHandler(
         join extraction in dbContext.ContractExtractions on document.Id equals extraction.DocumentId
         where document.AttendanceId == attendanceId
         orderby document.UploadedAt descending, document.Id descending
-        select extraction.Status;
+        select dbContext.ContractReviewRevisions.Any(review => review.DocumentId == document.Id && review.Completed)
+                     ? "review_completed" : extraction.Status;
 
 
     public async Task<IResult> ListAsync(HttpContext context, CancellationToken cancellationToken)
@@ -438,6 +440,8 @@ public sealed class LeadCommandHandler(
             return InvalidField("page", "Page must be positive and pageSize must be between 1 and 100.");
         }
 
+        var canDelete = actor.Audience == PublicAudience.Internal &&
+            await userManager.IsInRoleAsync(actor.IdentityUser, "administrator");
         var query = dbContext.Attendances.AsNoTracking().Where(item => !item.IsDeleted);
         var stage = context.Request.Query["stage"].ToString().Trim();
         var status = context.Request.Query["status"].ToString().Trim();
@@ -529,7 +533,8 @@ public sealed class LeadCommandHandler(
                  join extraction in dbContext.ContractExtractions on document.Id equals extraction.DocumentId
                  where document.AttendanceId == attendance.Id
                  orderby document.UploadedAt descending, document.Id descending
-                 select extraction.Status).FirstOrDefault() ?? "awaiting_contract"))
+                 select dbContext.ContractReviewRevisions.Any(review => review.DocumentId == document.Id && review.Completed)
+                     ? "review_completed" : extraction.Status).FirstOrDefault() ?? "awaiting_contract", canDelete))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(new AttendanceQueueResponse(items, page, pageSize, totalCount));
@@ -632,6 +637,8 @@ public sealed class LeadCommandHandler(
         var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId
             && item.PartnerId == actor.PartnerIdentity!.PartnerId, cancellationToken).ConfigureAwait(false);
         if (attendance is null || attendance.IsDeleted) return Results.NotFound();
+        if (await DiagnosisStatuses(attendance.Id).FirstOrDefaultAsync(cancellationToken) == "review_completed")
+            return Results.Conflict(new { code = "contract_review_completed" });
         if (attendance.MeetingRequestStatus != MeetingRequestStates.None)
             return Results.Conflict(new { code = "lead_locked_after_meeting_request" });
         if (attendance.Revision != request.ExpectedVersion)
@@ -649,20 +656,51 @@ public sealed class LeadCommandHandler(
         return Results.Ok(new LeadEditResponse(attendance.Id, attendance.Revision));
     }
 
-    public async Task<IResult> DeletePartnerLeadAsync(HttpContext context, Guid attendanceId, long? expectedVersion, CancellationToken cancellationToken)
+    public async Task<IResult> GetPublishedContractReviewAsync(HttpContext context, Guid attendanceId,
+        CancellationToken cancellationToken)
     {
-        var actor = await TryGetPartnerLeadActorAsync(context, cancellationToken).ConfigureAwait(false);
-        if (actor is null) return Results.Forbid();
+        if (!TryGetActor(context, out var actor) || actor.Audience != PublicAudience.Partner ||
+            actor.PartnerIdentity is null ||
+            !await partnerAccessPolicy.IsAllowedAsync(actor.AdminUserId, LeadReadGrant, cancellationToken))
+            return Results.Forbid();
+
+        var contract = await dbContext.ContractExtractions.AsNoTracking()
+            .Where(row => row.Document.AttendanceId == attendanceId && dbContext.Attendances.Any(attendance =>
+                attendance.Id == attendanceId && !attendance.IsDeleted && attendance.PartnerId == actor.PartnerIdentity.PartnerId))
+            .OrderByDescending(row => row.Document.UploadedAt).ThenByDescending(row => row.DocumentId)
+            .Select(row => new
+            {
+                row.ResultJson,
+                Review = dbContext.ContractReviewRevisions.Where(review => review.DocumentId == row.DocumentId && review.Completed)
+                    .OrderByDescending(review => review.Revision).FirstOrDefault()
+            }).FirstOrDefaultAsync(cancellationToken);
+        if (contract?.Review is not { } revision) return Results.NotFound();
+
+        var fields = (contract.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(contract.ResultJson))?.Extracted
+            .ToDictionary(field => field.Key, field => (string?)field.Value) ?? [];
+        foreach (var field in ContractReviewView.From(revision).Fields)
+            fields[field.Key] = field.Value;
+
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new
+        {
+            completedAt = revision.SavedAt,
+            fields = fields.Where(field => (ContractFieldExtractor.IsExtractionField(field.Key) || field.Key == "interest_regime")
+                && !string.IsNullOrWhiteSpace(field.Value)).Select(field => new { key = field.Key, value = field.Value }).ToArray()
+        });
+    }
+
+    public async Task<IResult> DeleteLeadAsync(HttpContext context, Guid attendanceId, long? expectedVersion, CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor) || actor.Audience != PublicAudience.Internal ||
+            !await userManager.IsInRoleAsync(actor.IdentityUser, "administrator")) return Results.Forbid();
         if (expectedVersion is null or < 1) return InvalidField("expectedVersion", "Informe uma revisão válida.");
-        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId
-            && item.PartnerId == actor.PartnerIdentity!.PartnerId, cancellationToken).ConfigureAwait(false);
+        var attendance = await dbContext.Attendances.SingleOrDefaultAsync(item => item.Id == attendanceId, cancellationToken).ConfigureAwait(false);
         if (attendance is null || attendance.IsDeleted) return Results.NotFound();
-        if (attendance.MeetingRequestStatus != MeetingRequestStates.None)
-            return Results.Conflict(new { code = "lead_locked_after_meeting_request" });
         if (attendance.Revision != expectedVersion)
             return Results.Conflict(new { code = "stale_attendance_version" });
         var now = timeProvider.GetUtcNow();
-        attendance.DeleteByPartner(now);
+        attendance.Delete(now);
         dbContext.AttendanceEvents.Add(new AttendanceEvent(attendance.Id, actor.AdminUserId, "lead.deleted", "attendance",
             attendance.Id, attendance.Revision, now, "active", "deleted"));
         try { await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false); }

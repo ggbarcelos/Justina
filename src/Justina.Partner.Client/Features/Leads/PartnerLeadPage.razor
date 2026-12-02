@@ -86,6 +86,10 @@
                                                    OnChange="args => SendContractAsync(lead.Id, args)" disabled="@_busy" />
                                     </div>
                                 }
+                                @if (lane.Status == "review_completed")
+                                {
+                                    <a class="crm-action" href="/leads/@lead.Id/contract-review">Ver revisão</a>
+                                }
                                 <details class="crm-details">
                                     <summary>Detalhes</summary>
                                     <dl>
@@ -116,19 +120,10 @@
                                     {
                                         <button type="button" class="crm-action" @onclick="() => ShowDocumentsAsync(lead.Id)">Ver documentos</button>
                                     }
-                                    @if (lead.MeetingRequestStatus == "none")
+                                    @if (lead.MeetingRequestStatus == "none" && lane.Status != "review_completed")
                                     {
                                         <div class="crm-card__actions crm-card__actions--secondary">
                                             <button type="button" class="crm-action" @onclick="() => OpenEditForm(lead)" disabled="@_busy">Editar</button>
-                                            @if (_leadIdPendingDeletion == lead.Id)
-                                            {
-                                                <button type="button" class="crm-action" @onclick="() => ConfirmDeleteLeadAsync(lead)" disabled="@_busy">Confirmar exclusão</button>
-                                                <button type="button" class="crm-action" @onclick="CancelDeleteLead">Cancelar</button>
-                                            }
-                                            else
-                                            {
-                                                <button type="button" class="crm-action" @onclick="() => AskToDeleteLead(lead)" disabled="@_busy">Excluir</button>
-                                            }
                                         </div>
                                     }
                                 </details>

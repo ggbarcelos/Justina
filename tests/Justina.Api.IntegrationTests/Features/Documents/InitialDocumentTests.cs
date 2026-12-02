@@ -243,6 +243,53 @@ public sealed class InitialDocumentTests
             Assert.Equal(new[] { "00043-A", "15,30%" },
                 reviewedFields.Select(field => field.GetProperty("value").GetString()).ToArray());
 
+            var completePath = $"{reviewPath}/complete";
+            var publishedPath = $"/api/v1/attendances/{attendanceId:D}/published-contract-review";
+            using var hiddenReview = await partner.Client.GetAsync(publishedPath, token);
+            Assert.Equal(HttpStatusCode.NotFound, hiddenReview.StatusCode);
+            using var incomplete = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, completePath, csrf,
+                new { expectedRevision = 2 }, token);
+            Assert.Equal(HttpStatusCode.Conflict, incomplete.StatusCode);
+            using var partnerComplete = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post,
+                completePath, partner.CsrfToken, new { expectedRevision = 2 }, token);
+            Assert.Equal(HttpStatusCode.Forbidden, partnerComplete.StatusCode);
+
+            var revision = 2;
+            foreach (var (fieldKey, value) in new (string, string)[]
+            {
+                ("institution", "Banco de teste"), ("borrower", "Tomador de teste"), ("contract_amount", "R$ 100.000,00"),
+                ("contract_interest", "12% a.a."), ("interest_regime", "Taxa fixa"), ("notes", "Observação interna")
+            })
+            {
+                using var updated = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
+                    new { expectedRevision = revision++, key = fieldKey, value, source = "Página 2" }, token);
+                Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+            }
+            using var approved = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, completePath, csrf,
+                new { expectedRevision = revision }, token);
+            Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+            using var approval = JsonDocument.Parse(await approved.Content.ReadAsStringAsync(token));
+            Assert.True(approval.RootElement.GetProperty("completed").GetBoolean());
+            using var repeated = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, completePath, csrf,
+                new { expectedRevision = revision }, token);
+            Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+            using var locked = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
+                new { expectedRevision = revision + 1, key = "notes", value = "Alteração tardia" }, token);
+            Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
+            using var published = await partner.Client.GetAsync(publishedPath, token);
+            Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+            using var publishedBody = JsonDocument.Parse(await published.Content.ReadAsStringAsync(token));
+            var publishedFields = publishedBody.RootElement.GetProperty("fields").EnumerateArray().ToArray();
+            Assert.Contains(publishedFields, field => field.GetProperty("value").GetString() == "00043-A");
+            Assert.DoesNotContain(publishedFields, field => field.GetProperty("key").GetString() == "notes" ||
+                field.TryGetProperty("source", out _));
+            await using var otherPartner = await LeadFlowTestSupport.CreatePartnerAccountAsync(factory, token);
+            using var foreign = await otherPartner.Client.GetAsync(publishedPath, token);
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+            using var partnerDetail = await partner.Client.GetAsync($"/api/v1/attendances/{attendanceId:D}", token);
+            using var partnerBody = JsonDocument.Parse(await partnerDetail.Content.ReadAsStringAsync(token));
+            Assert.Equal("review_completed", partnerBody.RootElement.GetProperty("diagnosisStatus").GetString());
+
             var largerPdf = new byte[10 * 1024 * 1024 + 1];
             ValidPdf.CopyTo(largerPdf, 0);
             using var normalUpload = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,

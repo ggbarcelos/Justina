@@ -20,7 +20,6 @@ public sealed class LeadWorkflowRulesTests
         Assert.Equal(2, attendance.Revision);
         Assert.Throws<InvalidOperationException>(() => attendance.RequestMeeting(
             Now, requesterContactId, "Partner contact", "partner@example.test"));
-        Assert.Throws<InvalidOperationException>(() => attendance.DeleteByPartner(Now));
         Assert.Throws<InvalidOperationException>(() => attendance.RecordLeadUpdate(Now));
 
         attendance.ForwardMeetingRequest(Guid.NewGuid(), Now);
@@ -35,13 +34,13 @@ public sealed class LeadWorkflowRulesTests
     public void Deleted_lead_cannot_be_edited_or_request_a_meeting()
     {
         var attendance = NewAttendance();
-        attendance.DeleteByPartner(Now);
+        attendance.Delete(Now);
         Assert.True(attendance.IsDeleted);
         Assert.Equal(2, attendance.Revision);
         Assert.Throws<InvalidOperationException>(() => attendance.RecordLeadUpdate(Now));
         Assert.Throws<InvalidOperationException>(() => attendance.RequestMeeting(
             Now, Guid.NewGuid(), "Partner contact", "partner@example.test"));
-        Assert.Throws<InvalidOperationException>(() => attendance.DeleteByPartner(Now));
+        Assert.Throws<InvalidOperationException>(() => attendance.Delete(Now));
     }
 
     [Fact]

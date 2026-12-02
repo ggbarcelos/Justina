@@ -30,6 +30,7 @@ public sealed class PartnerCrmLayoutTests
 
         var id = Guid.NewGuid();
         var processingId = Guid.NewGuid();
+        var completedId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         const string leadName = "Mariana de Oliveira e Albuquerque";
         const string email = "mariana.contato.comercial.com.nome.extenso@example.test";
@@ -49,10 +50,11 @@ public sealed class PartnerCrmLayoutTests
                 "/api/v1/attendances" => new
                 {
                     items = new[] { new { id, stage = "registered", status = "active", temperature = "warm" },
-                        new { id = processingId, stage = "registered", status = "active", temperature = "warm" } },
+                        new { id = processingId, stage = "registered", status = "active", temperature = "warm" },
+                        new { id = completedId, stage = "registered", status = "active", temperature = "warm" } },
                     page = 1,
                     pageSize = 25,
-                    totalCount = 2
+                    totalCount = 3
                 },
                 _ when path == $"/api/v1/attendances/{id:D}" => new
                 {
@@ -75,6 +77,14 @@ public sealed class PartnerCrmLayoutTests
                         partyKind = "individual", reason = "Análise contratual", createdAt = now
                     }
                 },
+                _ when path == $"/api/v1/attendances/{completedId:D}" => new
+                {
+                    id = completedId, stage = "registered", status = "active", temperature = "warm", version = 1,
+                    diagnosisStatus = "review_completed", meetingRequestStatus = "none",
+                    lead = new { name = "Contrato conferido", email, contact = "Contato", partyKind = "individual", reason = "Teste", createdAt = now }
+                },
+                _ when path == $"/api/v1/attendances/{completedId:D}/published-contract-review" =>
+                    new { completedAt = now, fields = new[] { new { key = "contract_number", value = "TESTE-1" } } },
                 _ => null
             };
             await route.FulfillAsync(new()
@@ -109,6 +119,11 @@ public sealed class PartnerCrmLayoutTests
             .ToContainTextAsync("A Justina está extraindo os dados");
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Reuniões", Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Solicitar reunião" })).ToHaveCountAsync(0);
+        var completedLane = page.GetByRole(AriaRole.Region, new() { Name = "Revisão concluída" });
+        await completedLane.GetByRole(AriaRole.Link, new() { Name = "Ver revisão" }).ClickAsync();
+        await Assertions.Expect(page.GetByText("TESTE-1")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Textbox)).ToHaveCountAsync(0);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Voltar ao CRM" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead" }).ClickAsync();
         await Assertions.Expect(page.Locator("#lead-contract")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#lead-statements")).ToBeVisibleAsync();

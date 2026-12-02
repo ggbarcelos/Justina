@@ -80,6 +80,11 @@
         }
         else if (_retryMessage is not null) { <p class="extraction-notice" role="status">@_retryMessage</p> }
 
+        @if (_extraction.Review?.Completed == true)
+        {
+            <p class="extraction-notice" role="status"><strong>Revisão concluída.</strong> Os dados revisados estão disponíveis no Portal do Parceiro.</p>
+        }
+
         @if (_extraction.Fields?.AiUnavailable is true)
         {
             <p class="extraction-notice extraction-notice--warning" role="status">
@@ -192,7 +197,7 @@
                                                     </p>
                                                 }
                                             </div>
-                                            @if (_extraction.CanEdit && _editingKey is null && !_suggesting)
+                                            @if (_extraction.CanEdit && _editingKey is null && !_suggesting && !_completing)
                                             {
                                                 <button type="button" class="extraction-edit" aria-label="Editar @field.Label"
                                                         @onclick="() => Edit(field)">@(value is null ? "Preencher" : "Editar")</button>
@@ -212,7 +217,7 @@
                                         }
                                         @if (_extraction.Fields?.Candidates?.Where(candidate => candidate.Key == field.Key).Distinct().ToArray() is { Length: > 0 } candidates)
                                         {
-                                            var canSelect = _extraction.CanEdit && (_editingKey is null || _editingKey == field.Key) && !_saving && !_suggesting;
+                                            var canSelect = _extraction.CanEdit && (_editingKey is null || _editingKey == field.Key) && !_saving && !_suggesting && !_completing;
                                             <fieldset class="extraction-evidence extraction-proposals">
                                                 <legend class="extraction-pending">Propostas para conferência no contrato</legend>
                                                 @if (_extraction.CanEdit)
@@ -290,6 +295,20 @@
                     </section>
                 }
 
+                @if (_extraction is { CanEdit: true, Status: "ready_for_review" })
+                {
+                    <section class="extraction-notice" aria-label="Confirmação da revisão">
+                        <p>Conclua a conferência para disponibilizar os dados revisados ao parceiro.</p>
+                        @if (_completionError is not null)
+                        {
+                            <p role="alert">@_completionError</p>
+                            <button type="button" class="extraction-button" @onclick="LoadAsync">Atualizar conferência</button>
+                        }
+                        <button type="button" class="extraction-button extraction-button--primary"
+                                disabled="@(_extraction.Review?.Analysis?.Complete != true || _editingKey is not null || _suggesting || _completing || _retrying)"
+                                @onclick="CompleteReviewAsync">@(_completing ? "Concluindo…" : "Concluir revisão")</button>
+                    </section>
+                }
             </div>
         </div>
     }
