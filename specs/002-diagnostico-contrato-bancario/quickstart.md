@@ -4,7 +4,7 @@ Suba o ambiente isolado conforme [deploy/local/README.md](../../deploy/local/REA
 
 No Portal do Parceiro, abra **CRM → Cadastrar lead** e preencha os dados obrigatórios. Em **Documentos para análise**, selecione **Contrato bancário** e, se aplicável, **Extratos bancários** e **Outros documentos**. Teste o envio só com extrato e confirme que a tela solicita o contrato e preserva os dados. Adicione o contrato, conclua o cadastro e acompanhe a extração no quadro.
 
-No Dashboard, abra **CRM** e confira os mesmos estados. Um lead legado sem contrato aparece em **Aguardando contrato** e pode recebê-lo no Portal. No cartão, use **Ver extração** para abrir o espelho completo do contrato mais recente. A mesma ação em **PDFs vinculados** abre o contrato escolhido. Expanda a evidência de um campo para consultar o trecho e abrir a página original do PDF. Os quadros deixam de oferecer agendamento, encaminhamento e confirmação de reunião.
+No Dashboard, abra **CRM** e confira os mesmos estados. Um lead legado sem contrato aparece em **Com pendência** e pode recebê-lo no Portal. No cartão, use **Ver extração** para abrir o espelho completo do contrato mais recente. A mesma ação em **PDFs vinculados** abre o contrato escolhido. Expanda a evidência de um campo para consultar o trecho e abrir a página original do PDF. Os quadros deixam de oferecer agendamento, encaminhamento e confirmação de reunião.
 
 O ambiente de teste deve conter somente arquivos sintéticos. A homologação da qualidade em contratos reais ocorre separadamente, em ambiente autorizado.
 
@@ -47,3 +47,9 @@ Na mesma tela, abra um link de **Dados essenciais pendentes para análise**. Par
 
 
 A compilação, 203 testes unitários, 13 testes HTTP com PostgreSQL descartável e dois cenários no Edge passaram. A checagem HTTP confirmou a preservação da extração, a versão esperada e a recusa de edição pelo parceiro. O teste de interface percorreu o cartão, a evidência, a edição com fonte e a reabertura em desktop e celular. A verificação na VPS requer a publicação da migração e dos aplicativos.
+
+## Confirmar e publicar a revisão
+
+Com um contrato sintético em **Em revisão**, confira os dados essenciais e clique em **Concluir revisão**. Verifique **Revisão concluída** nos quadros interno e parceiro. No portal, abra **Ver revisão** e compare os valores. Teste o acesso com outra parceria e confirme que apenas o administrador interno vê e pode usar **Excluir**.
+
+A migração `20261202150000_CompleteContractReview` foi aplicada no PostgreSQL 16 descartável. Passaram 306 testes unitários, 29 testes HTTP de documentos e autorização e quatro cenários no Edge a 1440 e 390 pixels. Os testes usaram contratos sintéticos e respostas simuladas dos serviços externos.

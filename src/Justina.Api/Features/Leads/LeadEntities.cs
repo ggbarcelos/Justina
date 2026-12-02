@@ -375,10 +375,10 @@ public sealed class AttendanceEntity
         Touch(changedAt);
     }
 
-    public void DeleteByPartner(DateTimeOffset deletedAt)
+    public void Delete(DateTimeOffset deletedAt)
     {
-        if (IsDeleted || MeetingRequestStatus != MeetingRequestStates.None)
-            throw new InvalidOperationException("A lead can be deleted only before a meeting is requested.");
+        if (IsDeleted)
+            throw new InvalidOperationException("The lead has already been deleted.");
         IsDeleted = true;
         DeletedAt = deletedAt.ToUniversalTime();
         Touch(deletedAt);

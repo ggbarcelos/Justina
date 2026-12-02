@@ -63,15 +63,21 @@
     }
     else if (_queue is not null)
     {
+        @if (_deleteError is not null)
+        {
+            <p class="lead-notice lead-notice--error" role="alert">@_deleteError</p>
+        }
         <div class="lead-queue__summary" role="status" aria-live="polite">
             <h2>Quadro de leads</h2>
             <span><strong>@_queue.TotalCount</strong> @(_queue.TotalCount == 1 ? "lead" : "leads")</span>
         </div>
         <p id="lead-crm-scroll-help" class="lead-crm__guide">Deslize o quadro para ver mais etapas.</p>
         <section class="lead-crm__pipeline" role="region" tabindex="0" aria-label="Etapas do CRM" aria-describedby="lead-crm-scroll-help">
-            @foreach (var lane in DiagnosisBoard.Lanes)
+            @foreach (var lane in DiagnosisBoard.Lanes.Where(lane => lane.Status != "awaiting_contract"))
             {
-                var items = _queue.Items.Where(item => DiagnosisBoard.LaneFor(item.DiagnosisStatus) == lane.Status).ToArray();
+                var items = _queue.Items.Where(item =>
+                    (DiagnosisBoard.LaneFor(item.DiagnosisStatus) == "awaiting_contract"
+                        ? "failed" : DiagnosisBoard.LaneFor(item.DiagnosisStatus)) == lane.Status).ToArray();
                 <section class="lead-crm__lane" aria-labelledby="lane-@lane.Status">
                     <header class="lead-crm__lane-heading">
                         <h3 id="lane-@lane.Status">@lane.Title</h3>
@@ -81,9 +87,11 @@
                     {
                         <article class="lead-crm-card" aria-labelledby="lead-card-@item.Id" @key="item.Id">
                             <header>
-                                <span class="lead-crm-card__temperature lead-crm-card__temperature--@item.Temperature">@TemperatureLabel(item.Temperature)</span>
                                 <h4 id="lead-card-@item.Id">@item.LeadName</h4>
-                                <p class="lead-crm-card__partner">@item.PartnerName</p>
+                                <div class="lead-crm-card__meta">
+                                    <span class="lead-crm-card__partner">@item.PartnerName</span>
+                                    <span class="lead-crm-card__temperature lead-crm-card__temperature--@item.Temperature">@TemperatureLabel(item.Temperature)</span>
+                                </div>
                             </header>
                             @if (lane.Status == "pending")
                             {
@@ -96,14 +104,29 @@
                                 </div>
                             }
                             <div class="lead-crm-card__actions">
-                                @if (lane.Status != "awaiting_contract")
+                                @if (item.DiagnosisStatus != "awaiting_contract")
                                 {
                                     <a class="lead-crm-card__action" href="@ContractExtractionPage.Url(item.Id)">Ver extração</a>
-                                    <a class="lead-crm-card__control" href="/attendances/@item.Id">Abrir atendimento</a>
+                                    @if (lane.Status != "ready_for_review")
+                                    {
+                                        <a class="lead-crm-card__control" href="/attendances/@item.Id">Abrir atendimento</a>
+                                    }
                                 }
                                 else
                                 {
                                     <a class="lead-crm-card__action" href="/attendances/@item.Id">Abrir atendimento</a>
+                                }
+                                @if (item.CanDelete)
+                                {
+                                    @if (_deleteLead == item.Id)
+                                    {
+                                        <button class="lead-crm-card__control" type="button" disabled="@_deleting" @onclick="() => DeleteLeadAsync(item)">Confirmar exclusão</button>
+                                        <button class="lead-crm-card__control" type="button" disabled="@_deleting" @onclick="() => _deleteLead = null">Cancelar</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="lead-crm-card__control" type="button" disabled="@_deleting" @onclick="() => _deleteLead = item.Id">Excluir</button>
+                                    }
                                 }
                             </div>
                         </article>

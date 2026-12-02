@@ -59,6 +59,42 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private string? _error;
     private bool _loading = true;
     private bool _saving;
+    private bool _completing;
+    private string? _completionError;
+
+    private async Task CompleteReviewAsync()
+    {
+        if (_completing || _saving || _suggesting || _editingKey is not null ||
+            _document is not { } document || _request is null ||
+            _extraction is not { CanEdit: true, Review: { Analysis.Complete: true } review } extraction)
+            return;
+        var token = _request.Token;
+        _completing = true;
+        _completionError = null;
+        try
+        {
+            var response = await _api.CompleteContractReviewAsync(AttendanceId, document.DocumentId, review.Revision, token);
+            if (token.IsCancellationRequested) return;
+            if (!response.IsSuccess || response.Value is null)
+            {
+                _completionError = "Não foi possível concluir. Atualize a conferência e verifique os campos essenciais.";
+                return;
+            }
+
+            _extraction = extraction with { Review = response.Value, CanEdit = false };
+            _saveMessage = null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            if (!token.IsCancellationRequested)
+                _completionError = "Não foi possível confirmar a revisão. Tente novamente.";
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested) _completing = false;
+        }
+    }
+
     private bool _retrying;
     private string? _retryMessage;
     private string? _editingKey;
@@ -114,7 +150,8 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         _suggestionKey = _suggestionMessage = null;
         _suggesting = false;
         _loading = true;
-        _saving = false;
+        _saving = _completing = false;
+        _completionError = null;
         try
         {
             var attendanceTask = _api.GetAttendanceAsync(attendanceId, token);

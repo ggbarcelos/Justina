@@ -45,9 +45,14 @@ public static class LeadEndpoints
                 HttpContext context,
                 [FromServices] LeadCommandHandler handler,
                 CancellationToken cancellationToken) =>
-                await handler.DeletePartnerLeadAsync(context, attendanceId, expectedVersion, cancellationToken))
+                await handler.DeleteLeadAsync(context, attendanceId, expectedVersion, cancellationToken))
             .RequireAuthorization()
             .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapGet("/attendances/{attendanceId:guid}/published-contract-review",
+            (Guid attendanceId, HttpContext context, [FromServices] LeadCommandHandler handler, CancellationToken cancellationToken) =>
+                handler.GetPublishedContractReviewAsync(context, attendanceId, cancellationToken))
+            .RequireAuthorization();
 
         group.MapGet("/attendances", async (
                 HttpContext context,

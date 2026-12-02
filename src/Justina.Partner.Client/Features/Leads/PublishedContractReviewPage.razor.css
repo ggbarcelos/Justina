@@ -1,0 +1,16 @@
+.published-review {
+    max-inline-size: 56rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 4vw, 2rem);
+}
+.published-review dl {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+.published-review dl > div {
+    padding: .75rem 1rem;
+    border-block-start: 1px solid var(--justina-line, #d8e0da);
+}
+.published-review dt { font-weight: 650; }
+.published-review dd { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

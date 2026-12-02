@@ -1,0 +1,91 @@
+@page "/leads/{AttendanceId:guid}/contract-review"
+@namespace Justina.Partner.Client.Features.Leads
+@implements IDisposable
+@inject HttpClient Http
+
+<PageTitle>Revisão do contrato — Justina</PageTitle>
+<main class="published-review">
+    <a href="/leads">Voltar ao CRM</a>
+    <h1>Revisão do contrato</h1>
+    @if (_loading)
+    {
+        <p role="status">Carregando a revisão…</p>
+    }
+    else if (_review is null)
+    {
+        <p role="alert">Não foi possível consultar a revisão deste contrato.</p>
+        <button type="button" @onclick="LoadAsync">Tentar novamente</button>
+    }
+    else
+    {
+        <p>Concluída em @_review.CompletedAt.ToLocalTime().ToString("dd/MM/yyyy")</p>
+        <dl>
+            @foreach (var field in _review.Fields)
+            {
+                <div @key="field.Key"><dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd></div>
+            }
+        </dl>
+    }
+</main>
+
+@code {
+    [Parameter] public Guid AttendanceId { get; set; }
+    private CancellationTokenSource? _request;
+    private PublishedContractReview? _review;
+    private bool _loading;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        Dispose();
+        _request = new();
+        var token = _request.Token;
+        _loading = true;
+        _review = null;
+        try
+        {
+            var review = await new PartnerLeadApiClient(Http).GetPublishedReviewAsync(AttendanceId, token);
+            if (!token.IsCancellationRequested) _review = review;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested) _loading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _request?.Cancel();
+        _request?.Dispose();
+        _request = null;
+    }
+
+    private static string FieldLabel(string key) => key switch
+    {
+        "institution" => "Instituição financeira",
+        "borrower" => "Mutuário",
+        "contract_number" => "Número do contrato",
+        "operation_title" => "Título da operação",
+        "issue_date" => "Data de emissão",
+        "purpose" => "Finalidade da operação",
+        "funding_source" => "Origem dos recursos",
+        "contract_amount" => "Valor contratado",
+        "current_balance" => "Saldo devedor vigente",
+        "contract_interest" => "Taxa de juros contratada",
+        "contract_interest_period" => "Periodicidade da taxa de juros",
+        "interest_regime" => "Regime dos juros",
+        "variable_index" => "Indexador variável",
+        "bacen_interest" => "Taxa BACEN informada no contrato",
+        "payment_term" => "Prazo de pagamento",
+        "collateral" => "Garantias",
+        "guarantor" => "Avalistas (nome completo, CPF ou CNPJ)",
+        "mcr_extension" => "Alongamento pelo MCR",
+        "judicial_defense" => "Defesa judicial",
+        "revision_action" => "Ação revisional",
+        _ => key
+    };
+}

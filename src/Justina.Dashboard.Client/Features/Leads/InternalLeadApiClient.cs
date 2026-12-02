@@ -95,6 +95,17 @@ internal sealed class InternalLeadApiClient(HttpClient http)
             $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/review/suggestion",
             request, idempotencyKey: null, cancellationToken);
 
+    public Task<LeadApiResponse<ContractReview>> CompleteContractReviewAsync(Guid attendanceId, Guid documentId,
+        int expectedRevision, CancellationToken cancellationToken) =>
+        SendJsonAsync<object, ContractReview>(HttpMethod.Post,
+            $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/review/complete",
+            new { expectedRevision }, null, cancellationToken);
+
+    public Task<LeadApiResponse<object>> DeleteLeadAsync(Guid attendanceId, long expectedVersion, CancellationToken cancellationToken) =>
+        SendJsonAsync<object, object>(HttpMethod.Delete,
+            $"{Api}/attendances/{attendanceId:D}/lead?expectedVersion={expectedVersion}",
+            new { }, null, cancellationToken);
+
     public Task<LeadApiResponse<object>> RetryContractExtractionAsync(Guid attendanceId, Guid documentId,
         CancellationToken cancellationToken) =>
         SendJsonAsync<object, object>(HttpMethod.Post,
@@ -283,7 +294,7 @@ internal sealed record AttendanceQueueItem(Guid Id, string Stage, string Status,
     Guid? MeetingParticipantUserId, string? MeetingParticipantName,
     string Temperature, string LeadName, string PartnerName, string MeetingRequestStatus,
     DateTimeOffset? MeetingRequestedAt, DateTimeOffset? MeetingScheduledAt, string? MeetingUrl,
-    DateTimeOffset CreatedAt, long Version, string DiagnosisStatus = "awaiting_contract");
+    DateTimeOffset CreatedAt, long Version, string DiagnosisStatus = "awaiting_contract", bool CanDelete = false);
 internal sealed record AttendanceDetailResponse(
     Guid Id,
     string Stage,
@@ -344,7 +355,7 @@ internal sealed record AttendanceDocument(
 internal sealed record AttendanceContractExtraction(Guid DocumentId, string Status, string? FailureCode,
     AttendanceContractFields? Fields, ContractReview? Review = null, bool CanEdit = false, BacenReference? BacenReference = null);
 internal sealed record ContractReview(int Revision, DateTimeOffset? SavedAt, IReadOnlyList<ContractReviewField> Fields,
-    ContractAnalysisStatus? Analysis = null);
+    ContractAnalysisStatus? Analysis = null, bool Completed = false);
 internal sealed record ContractAnalysisStatus(IReadOnlyList<string> MissingFields, bool Complete);
 internal sealed record ContractReviewField(string Key, string? Value, string? Source);
 internal sealed record SaveContractReviewField(int ExpectedRevision, string Key, string? Value, string? Source);
