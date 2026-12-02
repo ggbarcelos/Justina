@@ -201,8 +201,14 @@ public sealed class InitialDocumentTests
             var extracted = readyBody.RootElement.GetProperty("fields").GetProperty("extracted")[0];
             Assert.Equal("00042-A", extracted.GetProperty("value").GetString());
             Assert.Equal(2, extracted.GetProperty("page").GetInt32());
+            var analysis = readyBody.RootElement.GetProperty("review").GetProperty("analysis");
+            Assert.False(analysis.GetProperty("complete").GetBoolean());
+            Assert.Contains(analysis.GetProperty("missingFields").EnumerateArray(), field => field.GetString() == "borrower");
 
             var reviewPath = $"{path}/review";
+            using var missingSource = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
+                new { expectedRevision = 0, key = "borrower", value = "Tomador de teste" }, token);
+            Assert.Equal(HttpStatusCode.BadRequest, missingSource.StatusCode);
             using var denied = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Put,
                 reviewPath, partner.CsrfToken, new { expectedRevision = 0, key = "contract_number", value = "00043-A" }, token);
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
@@ -214,7 +220,7 @@ public sealed class InitialDocumentTests
             Assert.Equal(1, correctedBody.RootElement.GetProperty("revision").GetInt32());
 
             using var stale = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
-                new { expectedRevision = 0, key = "contract_number", value = "00044-A" }, token);
+                new { expectedRevision = 0, key = "contract_number", value = "00044-A", source = "Página 2" }, token);
             Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
             using var invalid = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, reviewPath, csrf,
                 new { expectedRevision = 1, key = "unknown_field", value = "Teste" }, token);

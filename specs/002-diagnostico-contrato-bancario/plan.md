@@ -16,6 +16,8 @@ Entregar a extração e o registro contratual da US2 (FR-003, FR-004, FR-009 e F
 
 A leitura por página combina texto nativo e OCR em páginas com imagens relevantes. A identificação usa rótulos e contexto contratual em um segundo passo. Preserva a evidência, mantém divergências para revisão e reaproveita a operação existente no worker e o formato de resposta da API. A transcrição integral é temporária.
 
+Se faltar um dado essencial (FR-004c), o worker tenta a ordem original de leitura e recortes das páginas iniciais. O extrator busca qualificação das partes, quadro financeiro, cláusula de encargos e cronograma. Na revisão, a API recalcula as pendências sobre a versão do PDF e as correções com fonte. O critério para futura aprovação é a completude dos essenciais, seguida da ação explícita descrita em FR-005.
+
 
 ## Conferência dos dados
 

@@ -28,6 +28,20 @@ public sealed class OpenRouterContractClient(HttpClient http)
             return $"Página {index + 1}:\n{string.Join('\n', sources)}";
         }));
         if (content.Length > 500_000) throw new InvalidDataException("Contract text exceeds the AI request limit.");
+        var recoveryContent = string.Join("\n", pages.Select((page, index) =>
+        {
+            var readings = new[]
+            {
+                (Label: "Ordem original do PDF", Text: page.RawText),
+                (Label: "Recorte financeiro por OCR", Text: page.FocusedRecognizedText),
+                (Label: "Recorte de identificação por OCR", Text: page.PartiesRecognizedText)
+            };
+            return string.Join("\n", readings.Where(reading => !string.IsNullOrWhiteSpace(reading.Text) &&
+                    !string.Equals(page.Text.Trim(), reading.Text.Trim(), StringComparison.Ordinal))
+                .Select(reading => $"Página {index + 1}, {reading.Label}:\n{reading.Text}"));
+        }).Where(text => text.Length > 0));
+        if (recoveryContent.Length > 0 && content.Length + recoveryContent.Length < 500_000)
+            content += "\n" + recoveryContent;
         var useSchema = string.Equals(model, "openai/gpt-6-luna", StringComparison.Ordinal);
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://openrouter.ai/api/v1/chat/completions");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
@@ -133,5 +147,6 @@ public sealed class OpenRouterContractClient(HttpClient http)
         Em quadros com alternativas e caixas de seleção, só escolha uma opção se o texto fornecido mostrar claramente a marcação; a falta de marca no texto não comprova que a caixa está desmarcada. Se a opção selecionada não puder ser identificada, indique ambiguous.
         Se rótulo e valor estiverem em linhas diferentes de uma tabela, preserve o recorte contínuo com as linhas e células intermediárias necessárias para verificar a correspondência. Não limpe caracteres internos, remonte colunas nem faça a evidência saltar partes da linha. Use o menor trecho suficiente (até 1000 caracteres). Em cabeçalhos, confira se números repetidos em outras páginas realmente identificam o mesmo instrumento.
         Se o contrato informar uma taxa anual e outra mensal equivalentes para os mesmos juros, use a anual expressamente declarada e sua periodicidade. Uma taxa condicionada a desconto por adimplência não substitui a taxa contratual sem desconto. O nome de uma série mencionada em uma cláusula não basta para preenchê-la como indexador da operação.
+        Confira primeiro credor, emitente ou tomador, número, principal e condições de juros. Procure a qualificação das partes e a promessa de pagamento. Confirme um indexador na cláusula remuneratória ou em parcelas do cronograma que mostrem o mesmo indexador e os mesmos juros. Quando a taxa tiver condições diferentes, preserve a cláusula contínua aplicável, sem transformar taxa moratória ou CET em taxa remuneratória. Recortes de OCR são leituras parciais da página indicada. Não combine trechos de leituras diferentes.
         """;
 }

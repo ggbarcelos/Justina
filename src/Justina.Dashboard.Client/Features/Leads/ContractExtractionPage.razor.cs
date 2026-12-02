@@ -27,6 +27,8 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
             new("contract_amount", "Valor contratado"),
             new("current_balance", "Saldo devedor vigente"),
             new("contract_interest", "Taxa de juros contratada"),
+            new("contract_interest_period", "Periodicidade da taxa de juros", IsOptional: true),
+            new("interest_regime", "Regime dos juros", IsOptional: true),
             new("variable_index", "Indexador variável"),
             new("bacen_interest", "Taxa BACEN informada no contrato"),
             new("payment_term", "Prazo de pagamento")
@@ -69,6 +71,11 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         .Count(definition => !definition.IsOptional && !definition.IsHumanDecision && FieldValue(definition.Key) is null);
     private int FilledCount => Groups.SelectMany(group => group.Fields)
         .Count(definition => !definition.IsOptional && !definition.IsHumanDecision && FieldValue(definition.Key) is not null);
+    private bool SourceRequired => _editingKey is "institution" or "borrower" or "contract_number" or
+        "contract_amount" or "contract_interest" or "contract_interest_period" or "variable_index" or "interest_regime";
+
+    private static string FieldLabel(string key) => Groups.SelectMany(group => group.Fields)
+        .FirstOrDefault(field => field.Key == key)?.Label ?? key;
 
     internal static string Url(Guid attendanceId, Guid? documentId = null) => documentId is Guid id
         ? $"/attendances/{attendanceId:D}/documents/{id:D}/contract-extraction"

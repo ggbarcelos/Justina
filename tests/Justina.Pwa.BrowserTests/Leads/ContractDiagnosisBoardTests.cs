@@ -32,7 +32,8 @@ public sealed class ContractDiagnosisBoardTests
         var extractionPath = $"{attendancePath}/documents/{documentId:D}/contract-extraction";
         var revision = 0;
         object[] reviewFields = [];
-        object Review() => new { revision, savedAt = revision == 0 ? (DateTimeOffset?)null : DateTimeOffset.UtcNow, fields = reviewFields };
+        object Review() => new { revision, savedAt = revision == 0 ? (DateTimeOffset?)null : DateTimeOffset.UtcNow, fields = reviewFields,
+            analysis = new { complete = false, missingFields = new[] { "borrower", "variable_index" } } };
         await page.RouteAsync("**/api/v1/**", async route =>
         {
             var path = new Uri(route.Request.Url).AbsolutePath;
@@ -107,6 +108,9 @@ public sealed class ContractDiagnosisBoardTests
         await extraction.ClickAsync();
 
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Extração do contrato" })).ToBeVisibleAsync();
+        var essentials = page.GetByRole(AriaRole.Region, new() { Name = "Dados essenciais pendentes para análise" });
+        await Assertions.Expect(essentials.GetByRole(AriaRole.Link, new() { Name = "Mutuário" }))
+            .ToHaveAttributeAsync("href", "#field-borrower");
         await Assertions.Expect(page.GetByText("00042-A", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("12,9% a.a.", new() { Exact = true })).ToBeVisibleAsync();
         var summary = page.GetByRole(AriaRole.Complementary, new() { Name = "Resumo da revisão" });

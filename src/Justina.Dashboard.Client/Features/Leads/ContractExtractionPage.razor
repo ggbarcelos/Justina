@@ -80,6 +80,36 @@
         }
         else if (_retryMessage is not null) { <p class="extraction-notice" role="status">@_retryMessage</p> }
 
+        @if (_extraction.Fields?.AiUnavailable is true)
+        {
+            <p class="extraction-notice extraction-notice--warning" role="status">
+                A IA ficou indisponível. Os dados recuperados pela leitura local continuam disponíveis para conferência.
+            </p>
+        }
+
+        @if (_extraction.Status is "ready_for_review" or "failed" && _extraction.Review?.Analysis is { } analysis)
+        {
+            <section class="extraction-notice @(!analysis.Complete ? "extraction-notice--warning" : "")" aria-labelledby="analysis-title">
+                <strong id="analysis-title">@(analysis.Complete ? "Dados essenciais com fonte" : "Dados essenciais pendentes para análise")</strong>
+                @if (!analysis.Complete)
+                {
+                    <p>Confira o contrato e complete os campos indicados com a página, cláusula ou fonte.</p>
+                    <ul>
+                        @foreach (var key in analysis.MissingFields)
+                        {
+                            <li @key="key">
+                                <a href="#field-@key">@FieldLabel(key)</a>
+                                @if (key == "variable_index")
+                                {
+                                    <text> · Informe o índice ou confirme <a href="#field-interest_regime">taxa fixa</a> com a fonte.</text>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+
         @if (_extraction.BacenReference is { } bacen)
         {
             <section class="extraction-notice extraction-reference" aria-labelledby="bacen-reference-title">
@@ -131,7 +161,7 @@
                                 var value = FieldValue(field.Key);
                                 var original = _originals.GetValueOrDefault(field.Key);
                                 var correction = _corrections.GetValueOrDefault(field.Key);
-                                <div class="extraction-row" @key="field.Key">
+                                <div class="extraction-row" id="field-@field.Key" @key="field.Key">
                                     <dt>@field.Label</dt>
                                     <dd>
                                         <div class="extraction-field">
@@ -172,9 +202,11 @@
                                         {
                                             <form class="extraction-editor" @onsubmit="SaveAsync" @onsubmit:preventDefault>
                                                 <label for="review-value">Valor revisado</label>
-                                                <textarea id="review-value" @ref="_valueInput" rows="3" maxlength="4000" @bind="_draftValue" disabled="@_saving"></textarea>
-                                                <label for="review-source">Fonte ou observação <span class="extraction-meta">(opcional)</span></label>
-                                                <input id="review-source" maxlength="500" @bind="_draftSource" placeholder="Ex.: extrato bancário de novembro" disabled="@_saving" />
+                                                <textarea id="review-value" @ref="_valueInput" rows="3" maxlength="4000" @bind="_draftValue" @bind:event="oninput" disabled="@_saving"></textarea>
+                                                <label for="review-source">Fonte ou observação <span class="extraction-meta">@(SourceRequired ? "(obrigatória para confirmar este campo)" : "(opcional)")</span></label>
+                                                <input id="review-source" maxlength="500" @bind="_draftSource"
+                                                       placeholder="Ex.: página 2, quadro de condições da operação"
+                                                       required="@(SourceRequired && !string.IsNullOrWhiteSpace(_draftValue))" disabled="@_saving" />
                                                 @if (_saveError is not null)
                                                 {
                                                     <p class="extraction-error" role="alert">@_saveError</p>

@@ -12,12 +12,19 @@ namespace Justina.Api.Features.ContractExtraction;
 
 public sealed record ContractReviewField(string Key, string? Value, string? Source);
 public sealed record SaveContractReviewFieldRequest(int ExpectedRevision, string? Key, string? Value, string? Source);
-public sealed record ContractReviewView(int Revision, DateTimeOffset? SavedAt, ContractReviewField[] Fields)
+public sealed record ContractReviewView(int Revision, DateTimeOffset? SavedAt, ContractReviewField[] Fields,
+    ContractAnalysisReadiness? Analysis = null)
 {
     public static ContractReviewView From(ContractReviewRevision? revision) => revision is null
         ? new(0, null, [])
         : new(revision.Revision, revision.SavedAt,
             JsonSerializer.Deserialize<ContractReviewField[]>(revision.FieldsJson) ?? []);
+
+    public ContractReviewView WithAnalysis(string? extractionJson) => this with
+    {
+        Analysis = ContractAnalysisReadiness.Evaluate(
+            extractionJson is null ? null : JsonSerializer.Deserialize<ContractFields>(extractionJson), Fields)
+    };
 }
 
 public sealed class ContractReviewRevision(Guid documentId, int revision, Guid actorId, DateTimeOffset savedAt, string fieldsJson)
@@ -67,13 +74,13 @@ internal sealed class ContractReviewHandler(
 
         var extractions = db.ContractExtractions.AsNoTracking().Where(item => item.Document.AttendanceId == attendanceId &&
             db.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted));
-        var status = await extractions.Where(item => item.DocumentId == documentId).Select(item => item.Status)
+        var extraction = await extractions.Where(item => item.DocumentId == documentId).Select(item => new { item.Status, item.ResultJson })
             .SingleOrDefaultAsync(cancellationToken);
-        if (status is null) return Results.NotFound();
+        if (extraction is null) return Results.NotFound();
 
         var latest = await extractions.OrderByDescending(item => item.Document.UploadedAt).ThenByDescending(item => item.DocumentId)
             .Select(item => item.DocumentId).FirstOrDefaultAsync(cancellationToken);
-        if (latest != documentId || status is not (ContractExtractionEntity.Ready or ContractExtractionEntity.Failed))
+        if (latest != documentId || extraction.Status is not (ContractExtractionEntity.Ready or ContractExtractionEntity.Failed))
             return Results.Conflict(new { code = "contract_review_unavailable" });
 
         var current = ContractReviewView.From(await db.ContractReviewRevisions
@@ -86,7 +93,7 @@ internal sealed class ContractReviewHandler(
         if (current.Fields.Any(item => item == field))
         {
             context.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(current);
+            return Results.Ok(current.WithAnalysis(extraction.ResultJson));
         }
 
         var fields = current.Fields.Where(item => item.Key != field.Key).Append(field).ToArray();
@@ -104,7 +111,7 @@ internal sealed class ContractReviewHandler(
         }
 
         context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new ContractReviewView(next.Revision, next.SavedAt, fields));
+        return Results.Ok(new ContractReviewView(next.Revision, next.SavedAt, fields).WithAnalysis(extraction.ResultJson));
     }
 
     private static Dictionary<string, string[]> Validate(SaveContractReviewFieldRequest request)
@@ -118,6 +125,9 @@ internal sealed class ContractReviewHandler(
             errors["value"] = ["Use até 4.000 caracteres de texto no valor."];
         if (request.Source is { Length: > 500 } || request.Source?.Contains('\0') == true)
             errors["source"] = ["Use até 500 caracteres de texto na fonte."];
+        if (request.Key is { } key && ContractAnalysisReadiness.IsEssential(key) &&
+            !string.IsNullOrWhiteSpace(request.Value) && string.IsNullOrWhiteSpace(request.Source))
+            errors["source"] = ["Informe a página, cláusula ou fonte que comprova o dado essencial."];
         return errors;
     }
 
