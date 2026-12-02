@@ -343,7 +343,8 @@ internal sealed record ContractAnalysisStatus(IReadOnlyList<string> MissingField
 internal sealed record ContractReviewField(string Key, string? Value, string? Source);
 internal sealed record SaveContractReviewField(int ExpectedRevision, string Key, string? Value, string? Source);
 internal sealed record AttendanceContractFields(IReadOnlyList<AttendanceContractField> Extracted, IReadOnlyList<string> Pending,
-    IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false);
+    IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false,
+    IReadOnlyList<AttendanceContractField>? Candidates = null);
 internal sealed record BacenReference(
     [property: System.Text.Json.Serialization.JsonPropertyName("status")] string Status,
     [property: System.Text.Json.Serialization.JsonPropertyName("serie_sgs")] int Series,

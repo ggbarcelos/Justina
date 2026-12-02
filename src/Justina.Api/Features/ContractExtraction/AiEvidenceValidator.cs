@@ -72,8 +72,17 @@ public static class AiEvidenceValidator
 
         var pending = local.Pending.Where(key => !localByKey.ContainsKey(key))
             .Concat(conflicts).Concat(reasons.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        return new ContractFields(localByKey.Values.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(), pending, reasons);
+        var retained = VerifiedCandidates(pages, (local.Candidates ?? [])
+            .Concat(local.Extracted).Concat(candidates.SelectMany(group => group))
+            .Where(field => pending.Contains(field.Key, StringComparer.Ordinal)));
+        return new ContractFields(localByKey.Values.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(),
+            pending, reasons, local.AiUnavailable, retained);
     }
+
+    internal static ExtractedContractField[] VerifiedCandidates(IReadOnlyList<ContractPageText> pages,
+        IEnumerable<ExtractedContractField> candidates) =>
+        candidates.Select(field => ValidateAndLocate(field, pages)).OfType<ExtractedContractField>()
+            .Distinct().Take(100).ToArray();
 
     private static ExtractedContractField? ValidateAndLocate(ExtractedContractField field, IReadOnlyList<ContractPageText> pages)
     {

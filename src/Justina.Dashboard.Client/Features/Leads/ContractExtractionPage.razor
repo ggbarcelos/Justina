@@ -232,6 +232,20 @@
                                                 <a href="@PdfUrl(original.Page)" target="_blank" rel="noopener">Abrir página @original.Page do PDF</a>
                                             </details>
                                         }
+                                        @if (_extraction.Fields?.Candidates?.Where(candidate => candidate.Key == field.Key).ToArray() is { Length: > 0 } candidates)
+                                        {
+                                            <div class="extraction-evidence">
+                                                <p class="extraction-pending">Propostas para conferência no contrato</p>
+                                                @foreach (var candidate in candidates)
+                                                {
+                                                    <details>
+                                                        <summary>@candidate.Value · Página @candidate.Page</summary>
+                                                        <blockquote>@candidate.Evidence</blockquote>
+                                                        <a href="@PdfUrl(candidate.Page)" target="_blank" rel="noopener">Abrir página @candidate.Page do PDF</a>
+                                                    </details>
+                                                }
+                                            </div>
+                                        }
                                     </dd>
                                 </div>
                             }

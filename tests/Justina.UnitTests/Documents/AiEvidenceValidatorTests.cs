@@ -5,6 +5,19 @@ namespace Justina.UnitTests.Documents;
 public sealed class AiEvidenceValidatorTests
 {
     [Fact]
+    public void KeepsTheLocallyExtractedAmountAsAReviewCandidateWhenAiIsUncertain()
+    {
+        var pages = new[] { new ContractPageText("Desembolso do valor total nominal\nR$ 300.000,00") };
+        var local = new ContractFields(
+            [new("contract_amount", "R$ 300.000,00", 1, pages[0].Text)], []);
+        var result = AiEvidenceValidator.Merge(local, pages, [], [new("contract_amount", "ambiguous")]);
+        Assert.Contains("contract_amount", result.Pending);
+        Assert.DoesNotContain(result.Extracted, field => field.Key == "contract_amount");
+        Assert.Equal("R$ 300.000,00", Assert.Single(result.Candidates!).Value);
+        Assert.Contains("contract_amount", ContractAnalysisReadiness.Evaluate(result, []).MissingFields);
+    }
+
+    [Fact]
     public void RejectsFieldsOutsideTheSpreadsheetWhileAcceptingInterestPeriodMetadata()
     {
         var pages = new[] { new ContractPageText("Juros: 12% ao ano. Vencimento final: 31/12/2030. Renegociação: sim.") };
@@ -51,6 +64,9 @@ public sealed class AiEvidenceValidatorTests
 
         Assert.Empty(result.Extracted);
         Assert.Contains("institution", result.Pending);
+        Assert.Equal(2, result.Candidates!.Length);
+        Assert.Contains(result.Candidates, field => field.Value == "Banco A" && field.Evidence == "Banco A");
+        Assert.Contains(result.Candidates, field => field.Value == "Banco B" && field.Evidence == "Banco B");
     }
 
     [Fact]
@@ -79,6 +95,7 @@ public sealed class AiEvidenceValidatorTests
         Assert.Empty(result.Extracted);
         Assert.Contains("institution", result.Pending);
         Assert.Equal("evidence_invalid", result.PendingReasons!["institution"]);
+        Assert.Empty(result.Candidates!);
     }
 
     [Fact]
