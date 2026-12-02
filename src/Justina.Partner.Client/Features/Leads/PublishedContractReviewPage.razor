@@ -5,31 +5,84 @@
 
 <PageTitle>Revisão do contrato — Justina</PageTitle>
 <main class="published-review">
-    <a href="/leads">Voltar ao CRM</a>
-    <h1>Revisão do contrato</h1>
+    <a class="report-back" href="/leads">← Voltar ao CRM</a>
+    <header class="report-header">
+        <div>
+            <p class="report-eyebrow">DOCUMENTO CONFERIDO</p>
+            <h1>Revisão do contrato</h1>
+            <p class="report-intro">Informações contratuais revisadas pela equipe jurídica.</p>
+        </div>
+        @if (_review is not null)
+        {
+            <div class="report-completion">
+                <span class="report-check" aria-hidden="true">✓</span>
+                <span><strong>Revisão concluída</strong><small>@_review.CompletedAt.ToLocalTime().ToString("dd/MM/yyyy")</small></span>
+            </div>
+        }
+    </header>
+
     @if (_loading)
     {
-        <p role="status">Carregando a revisão…</p>
+        <div class="report-state" role="status">Carregando a revisão…</div>
     }
     else if (_review is null)
     {
-        <p role="alert">Não foi possível consultar a revisão deste contrato.</p>
-        <button type="button" @onclick="LoadAsync">Tentar novamente</button>
+        <div class="report-state" role="alert">
+            <p>Não foi possível consultar a revisão deste contrato.</p>
+            <button class="report-retry" type="button" @onclick="LoadAsync">Tentar novamente</button>
+        </div>
     }
     else
     {
-        <p>Concluída em @_review.CompletedAt.ToLocalTime().ToString("dd/MM/yyyy")</p>
-        <dl>
-            @foreach (var field in _review.Fields)
+        <div class="report-document">
+        @if (_review.Fields.Count == 0)
+        {
+            <div class="report-state">Nenhum dado contratual foi disponibilizado nesta revisão.</div>
+        }
+        @foreach (var group in Groups)
+        {
+            var fields = _review.Fields.Where(field => group.Keys.Contains(field.Key)).OrderBy(field => Array.IndexOf(group.Keys, field.Key)).ToArray();
+            @if (fields.Length > 0)
             {
-                <div @key="field.Key"><dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd></div>
+                <section class="report-section" aria-labelledby="report-@group.Id" @key="group.Id">
+                    <div class="report-section__heading">
+                        <h2 id="report-@group.Id">@group.Title</h2>
+                    </div>
+                    <dl class="report-fields">
+                        @foreach (var field in fields)
+                        {
+                            <div class="report-field @((field.Key is "collateral" or "guarantor" or "purpose") ? "report-field--wide" : "")" @key="field.Key">
+                                <dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd>
+                            </div>
+                        }
+                    </dl>
+                </section>
             }
-        </dl>
+        }
+        @if (_review.Fields.Any(field => !Groups.Any(group => group.Keys.Contains(field.Key))))
+        {
+            <section class="report-section" aria-labelledby="report-other">
+                <div class="report-section__heading"><h2 id="report-other">Outros dados</h2></div>
+                <dl class="report-fields">
+                    @foreach (var field in _review.Fields.Where(field => !Groups.Any(group => group.Keys.Contains(field.Key))))
+                    {
+                        <div class="report-field" @key="field.Key"><dt>@FieldLabel(field.Key)</dt><dd>@field.Value</dd></div>
+                    }
+                </dl>
+            </section>
+        }
+        </div>
     }
 </main>
 
 @code {
     [Parameter] public Guid AttendanceId { get; set; }
+    private static readonly (string Id, string Title, string[] Keys)[] Groups =
+    [
+        ("identification", "Identificação do contrato", ["institution", "borrower", "contract_number", "operation_title", "issue_date", "purpose", "funding_source"]),
+        ("financial", "Condições financeiras", ["contract_amount", "current_balance", "contract_interest", "contract_interest_period", "interest_regime", "variable_index", "bacen_interest", "payment_term"]),
+        ("guarantees", "Garantias e avalistas", ["collateral", "guarantor"])
+    ];
     private CancellationTokenSource? _request;
     private PublishedContractReview? _review;
     private bool _loading;
