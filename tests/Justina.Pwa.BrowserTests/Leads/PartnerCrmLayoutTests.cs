@@ -144,6 +144,9 @@ public sealed class PartnerCrmLayoutTests
         await Assertions.Expect(report.GetByRole(AriaRole.Region, new() { Name = "Garantias e avalistas" }))
             .ToContainTextAsync("Garantia adicional");
         Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
+        var summary = await report.GetByRole(AriaRole.Region, new() { Name = "Resumo do contrato" }).BoundingBoxAsync();
+        Assert.NotNull(summary);
+        Assert.True(summary.X >= 16 && summary.X + summary.Width <= viewportWidth - 16);
         await Assertions.Expect(page.GetByRole(AriaRole.Textbox)).ToHaveCountAsync(0);
         await page.GetByRole(AriaRole.Link, new() { Name = "Voltar ao CRM" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead" }).ClickAsync();
