@@ -35,9 +35,11 @@ No Dashboard, entre no CRM e abra **Ver extração** em um cartão com contrato.
 
 Em **Propostas para conferência no contrato**, expanda **Ver trecho do contrato** para comparar as evidências no PDF. Marque uma ou mais propostas do mesmo campo e clique em **Usar texto selecionado**. Confira o texto e as páginas preenchidos no editor, ajuste se precisar e clique em **Salvar campo**. Confira o valor na revisão após recarregar a página. Repita a seleção e use **Cancelar** para verificar que o valor salvo permanece.
 
-Para testar **Analisar com IA**, configure a chave do OpenRouter e habilite a ação **extracao-dados-bancarios** com um modelo no ambiente de teste. Use um contrato sintético com propostas de natureza diferente para o mesmo campo e outro com itens complementares em garantias ou avalistas. Confira o texto sugerido e as páginas, ajuste se necessário e salve. Em caso de divergência sem evidência suficiente, confira a mensagem e use o preenchimento manual.
+Para testar **Analisar com IA**, configure a chave do OpenRouter e associe um modelo à ação **extracao-dados-bancarios** no ambiente de teste. A opção **Habilitar teste** controla a demonstração administrativa. Use um contrato sintético com propostas de natureza diferente para o mesmo campo e outro com itens complementares em garantias ou avalistas. Confira o texto sugerido e as páginas, ajuste se necessário e salve. Em caso de divergência sem evidência suficiente, confira a mensagem e use o preenchimento manual.
 
 Em 2026-12-02, passaram 306 testes unitários, 14 testes HTTP de documentos com PostgreSQL 16 descartável e dois cenários no Edge. A validação usou o OpenRouter simulado e confirmou a seleção de evidências, o registro do uso, a recusa de operação repetida e a aplicação somente após salvar. A execução com o modelo real no ambiente de teste permanece pendente.
+
+Na correção do HTTP 503, o teste de integração reproduziu a falha com **Habilitar teste** desligado. Após a correção, passaram os 14 testes HTTP de documentos e os dois cenários no Edge, que também confirmaram a mensagem específica para falta de modelo.
 
 Em 2026-12-02, a compilação do Dashboard e dois cenários Playwright no Edge passaram com respostas HTTP sintéticas, em larguras de 1.440 e 390 pixels. Os cenários cobriram seleção única e múltipla, fonte sugerida, cancelamento, ajuste manual do texto e leitura da revisão após recarregar.
 

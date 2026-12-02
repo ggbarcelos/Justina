@@ -308,9 +308,10 @@ public sealed class InitialDocumentTests
                     .SetProperty(row => row.ResultJson, fields), token);
             var prompt = await db.Set<AiPrompt>().FindAsync([activity], token);
             originalPrompt = prompt;
-            var enabled = new AiPrompt(activity, "openai/gpt-6-luna", "Prompt only for extraction", true);
-            if (prompt is null) db.Add(enabled);
-            else db.Entry(prompt).CurrentValues.SetValues(enabled);
+            // The administrative sample can be disabled while production uses the configured model.
+            var configuredPrompt = new AiPrompt(activity, "openai/gpt-6-luna", "Prompt only for extraction", false);
+            if (prompt is null) db.Add(configuredPrompt);
+            else db.Entry(prompt).CurrentValues.SetValues(configuredPrompt);
             await db.SaveChangesAsync(token);
             configured = true;
 
