@@ -6,7 +6,8 @@ namespace Justina.Api.Features.ContractExtraction;
 
 public sealed record ExtractedContractField(string Key, string Value, int Page, string Evidence);
 public sealed record ContractFields(ExtractedContractField[] Extracted, string[] Pending,
-    IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false);
+    IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false,
+    ExtractedContractField[]? Candidates = null);
 public sealed record AiPendingField(string Key, string Reason);
 public sealed record ContractPageText(string Text, string? RecognizedText = null, string? AlternateRecognizedText = null,
     string? RawText = null, string? FocusedRecognizedText = null, string? PartiesRecognizedText = null)
@@ -128,15 +129,21 @@ public static partial class ContractFieldExtractor
 
         extracted.RemoveAll(field => !IsExtractionField(field.Key));
         var pendingReasons = new Dictionary<string, string>(StringComparer.Ordinal);
-        EssentialContractEvidence.Recover(pages, extracted, pendingReasons);
+        var recoveryCandidates = new List<ExtractedContractField>();
+        EssentialContractEvidence.Recover(pages, extracted, pendingReasons, recoveryCandidates);
         var (isChoiceTable, selectedPurpose) = ReadPurposeOptions(pages);
         if (isChoiceTable) extracted.RemoveAll(field => field.Key == "purpose");
         if (selectedPurpose is not null) extracted.Add(selectedPurpose);
         if (isChoiceTable && selectedPurpose is null) pendingReasons["purpose"] = "ambiguous";
         var covered = extracted.Select(field => field.Key);
+        var pending = ExpectedFields.Except(covered, StringComparer.Ordinal).ToArray();
+        var unresolved = candidates.Values.SelectMany(value => value)
+            .Concat(interest.Select(value => value.Rate))
+            .Concat(recoveryCandidates)
+            .Where(field => pending.Contains(field.Key, StringComparer.Ordinal));
+        var retained = AiEvidenceValidator.VerifiedCandidates(pages, unresolved);
         return new ContractFields(extracted.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(),
-            ExpectedFields.Except(covered, StringComparer.Ordinal).ToArray(),
-            pendingReasons.Count == 0 ? null : pendingReasons);
+            pending, pendingReasons.Count == 0 ? null : pendingReasons, Candidates: retained);
     }
 
     internal static (bool IsChoiceTable, ExtractedContractField? Selected) ReadPurposeOptions(IReadOnlyList<ContractPageText> pages)

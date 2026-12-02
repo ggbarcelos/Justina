@@ -183,7 +183,10 @@ public sealed class InitialDocumentTests
             }
 
             var fields = JsonSerializer.Serialize(new ContractFields(
-                [new("contract_number", "00042-A", 2, "Número do contrato: 00042-A")], ["current_balance"]));
+                [new("contract_number", "00042-A", 2, "Número do contrato: 00042-A")],
+                ["current_balance", "contract_amount"],
+                new Dictionary<string, string> { ["contract_amount"] = "ambiguous" },
+                Candidates: [new("contract_amount", "R$ 100.000,00", 2, "Valor contratado: R$ 100.000,00")]));
             await using (var scope = factory.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
@@ -201,6 +204,9 @@ public sealed class InitialDocumentTests
             var extracted = readyBody.RootElement.GetProperty("fields").GetProperty("extracted")[0];
             Assert.Equal("00042-A", extracted.GetProperty("value").GetString());
             Assert.Equal(2, extracted.GetProperty("page").GetInt32());
+            var candidate = readyBody.RootElement.GetProperty("fields").GetProperty("candidates")[0];
+            Assert.Equal("R$ 100.000,00", candidate.GetProperty("value").GetString());
+            Assert.Equal(2, candidate.GetProperty("page").GetInt32());
             var analysis = readyBody.RootElement.GetProperty("review").GetProperty("analysis");
             Assert.False(analysis.GetProperty("complete").GetBoolean());
             Assert.Contains(analysis.GetProperty("missingFields").EnumerateArray(), field => field.GetString() == "borrower");

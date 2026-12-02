@@ -89,7 +89,12 @@ public sealed class ContractDiagnosisBoardTests
                             new { key = "contract_interest_period", value = "a.a.", page = 2, evidence = "Juros: 12,9% a.a." },
                             new { key = "historical_balance", value = "R$ 99,00", page = 2, evidence = "Saldo histórico: R$ 99,00" }
                         },
-                        pending = new[] { "bacen_interest" }
+                        pending = new[] { "bacen_interest", "contract_amount" },
+                        pendingReasons = new { contract_amount = "conflicting" },
+                        candidates = new[] {
+                            new { key = "contract_amount", value = "R$ 100.000,00", page = 2, evidence = "Principal: R$ 100.000,00" },
+                            new { key = "contract_amount", value = "R$ 101.000,00", page = 3, evidence = "Principal: R$ 101.000,00" }
+                        }
                     }
                 },
                 _ => null
@@ -113,6 +118,13 @@ public sealed class ContractDiagnosisBoardTests
             .ToHaveAttributeAsync("href", "#field-borrower");
         await Assertions.Expect(page.GetByText("00042-A", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("12,9% a.a.", new() { Exact = true })).ToBeVisibleAsync();
+        var amount = page.Locator("#field-contract_amount");
+        await Assertions.Expect(amount.GetByText("Há valores divergentes; confira o contrato.")).ToBeVisibleAsync();
+        await amount.GetByText("R$ 100.000,00 · Página 2").ClickAsync();
+        await Assertions.Expect(amount.GetByText("Principal: R$ 100.000,00")).ToBeVisibleAsync();
+        await Assertions.Expect(amount.GetByRole(AriaRole.Link, new() { Name = "Abrir página 2 do PDF" }))
+            .ToHaveAttributeAsync("href", $"{attendancePath}/documents/{documentId:D}/content#page=2");
+        await Assertions.Expect(amount.GetByText("R$ 101.000,00 · Página 3")).ToBeVisibleAsync();
         var summary = page.GetByRole(AriaRole.Complementary, new() { Name = "Resumo da revisão" });
         await Assertions.Expect(summary.GetByText("2", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(summary.GetByText("13", new() { Exact = true })).ToBeVisibleAsync();
@@ -125,7 +137,7 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Consultar fonte do Banco Central" }))
             .ToHaveAttributeAsync("href", "https://api.bcb.gov.br/dados/serie/bcdata.sgs.20769/dados/ultimos/1?formato=json");
         await page.GetByText("Ver evidência do PDF", new() { Exact = false }).First.ClickAsync();
-        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Abrir página 2 do PDF" }))
+        await Assertions.Expect(page.Locator("#field-contract_number").GetByRole(AriaRole.Link, new() { Name = "Abrir página 2 do PDF" }))
             .ToHaveAttributeAsync("href", $"{attendancePath}/documents/{documentId:D}/content#page=2");
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Editar Taxa BACEN informada no contrato", Exact = true }).ClickAsync();

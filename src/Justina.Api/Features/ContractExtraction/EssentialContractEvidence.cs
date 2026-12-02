@@ -14,7 +14,7 @@ internal static partial class EssentialContractEvidence
     private const string Date = @"\d{2}/\d{2}/\d{4}";
 
     public static void Recover(IReadOnlyList<ContractPageText> pages, List<ExtractedContractField> fields,
-        Dictionary<string, string> pending)
+        Dictionary<string, string> pending, List<ExtractedContractField> unresolved)
     {
         var native = new List<ExtractedContractField>();
         var optical = new List<ExtractedContractField>();
@@ -34,7 +34,10 @@ internal static partial class EssentialContractEvidence
             var first = candidates[0];
             fields.RemoveAll(field => field.Key == group.Key);
             if (candidates.Any(field => !AiEvidenceValidator.Equivalent(group.Key, first.Value, field.Value)))
+            {
                 pending[group.Key] = "conflicting";
+                unresolved.AddRange(candidates);
+            }
             else
                 fields.Add(first);
         }
