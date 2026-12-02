@@ -84,7 +84,22 @@ public sealed class PartnerCrmLayoutTests
                     lead = new { name = "Contrato conferido", email, contact = "Contato", partyKind = "individual", reason = "Teste", createdAt = now }
                 },
                 _ when path == $"/api/v1/attendances/{completedId:D}/published-contract-review" =>
-                    new { completedAt = now, fields = new[] { new { key = "contract_number", value = "TESTE-1" } } },
+                    new
+                    {
+                        completedAt = now,
+                        fields = new[]
+                        {
+                            new { key = "contract_number", value = "TESTE-1" },
+                            new { key = "institution", value = "Cooperativa de Crédito Vale Verde" },
+                            new { key = "borrower", value = "Agropecuária Horizonte Sul Ltda." },
+                            new { key = "issue_date", value = "01/12/2026" },
+                            new { key = "purpose", value = "Custeio agrícola para a safra de verão." },
+                            new { key = "contract_amount", value = "R$ 240.000,00" },
+                            new { key = "contract_interest", value = "12,75% ao ano" },
+                            new { key = "payment_term", value = "36 meses" },
+                            new { key = "collateral", value = "Penhor agrícola sobre a produção da safra.\nGarantia adicional descrita na cláusula oitava." }
+                        }
+                    },
                 _ => null
             };
             await route.FulfillAsync(new()
@@ -121,7 +136,14 @@ public sealed class PartnerCrmLayoutTests
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Solicitar reunião" })).ToHaveCountAsync(0);
         var completedLane = page.GetByRole(AriaRole.Region, new() { Name = "Revisão concluída" });
         await completedLane.GetByRole(AriaRole.Link, new() { Name = "Ver revisão" }).ClickAsync();
-        await Assertions.Expect(page.GetByText("TESTE-1")).ToBeVisibleAsync();
+        var report = page.GetByRole(AriaRole.Region, new() { Name = "Revisão do contrato" });
+        await Assertions.Expect(report.GetByRole(AriaRole.Region, new() { Name = "Resumo do contrato" }))
+            .ToContainTextAsync("R$ 240.000,00");
+        await Assertions.Expect(report.GetByRole(AriaRole.Region, new() { Name = "Identificação do contrato" }))
+            .ToContainTextAsync("TESTE-1");
+        await Assertions.Expect(report.GetByRole(AriaRole.Region, new() { Name = "Garantias e avalistas" }))
+            .ToContainTextAsync("Garantia adicional");
+        Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
         await Assertions.Expect(page.GetByRole(AriaRole.Textbox)).ToHaveCountAsync(0);
         await page.GetByRole(AriaRole.Link, new() { Name = "Voltar ao CRM" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead" }).ClickAsync();
