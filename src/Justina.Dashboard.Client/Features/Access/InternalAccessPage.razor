@@ -36,13 +36,43 @@
                         </div>
                     }
                     <h1 class="internal-access__heading" id="access-heading">Bem-vindo à Justina</h1>
-                    <p class="internal-access__intro">Use seu e-mail de trabalho e sua senha.</p>
+                    <p class="internal-access__intro">Entre com seu e-mail de trabalho.</p>
+                    <div class="internal-access__links" aria-label="Forma de acesso">
+                        <button type="button" class="internal-access__text-button" disabled="@_busy" aria-pressed="@(!_useCode)" @onclick="() => SelectMethod(false)">Por senha</button>
+                        <button type="button" class="internal-access__text-button" disabled="@_busy" aria-pressed="@_useCode" @onclick="() => SelectMethod(true)">Por código</button>
+                    </div>
 
                     @if (!string.IsNullOrWhiteSpace(_message))
                     {
                         <div class="internal-access__notice @NoticeClass" role="@NoticeRole" aria-live="@NoticeLive">@_message</div>
                     }
 
+                    @if (_useCode)
+                    {
+                        <form class="internal-access__form" @onsubmit="SubmitCodeAsync" @onsubmit:preventDefault aria-busy="@_busy">
+                            <div class="internal-access__field">
+                                <label class="internal-access__label" for="internal-code-email">E-mail</label>
+                                <input id="internal-code-email" class="internal-access__input" type="email" autocomplete="username" maxlength="320" required readonly="@_codeSent" @bind="_loginModel.Email" />
+                            </div>
+                            @if (_codeSent)
+                            {
+                                <div class="internal-access__field">
+                                    <label class="internal-access__label" for="internal-code">Código recebido</label>
+                                    <input id="internal-code" class="internal-access__input" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,9}" maxlength="9" required @bind="_code" />
+                                </div>
+                            }
+                            <button class="internal-access__button" type="submit" disabled="@_busy">@(_busy ? "Aguarde…" : _codeSent ? "Confirmar código" : "Enviar código")</button>
+                            @if (_codeSent)
+                            {
+                                <div class="internal-access__links">
+                                    <button type="button" class="internal-access__text-button" disabled="@_busy" @onclick="RequestCodeAsync">Enviar outro código</button>
+                                    <button type="button" class="internal-access__text-button" disabled="@_busy" @onclick="() => SelectMethod(true)">Alterar e-mail</button>
+                                </div>
+                            }
+                        </form>
+                    }
+                    else
+                    {
                     <EditForm Model="_loginModel" OnValidSubmit="SubmitLoginAsync" class="internal-access__form" aria-busy="@_busy">
                         <DataAnnotationsValidator />
                         <div class="internal-access__field">
@@ -61,6 +91,7 @@
                     <div class="internal-access__links">
                         <button class="internal-access__text-button" type="button" @onclick="ShowRecovery">Esqueci minha senha</button>
                     </div>
+                    }
                     <p class="internal-access__hint">Para ativar uma conta, abra o link recebido do administrador.</p>
                 }
                 else if (_screen == InternalAccessScreen.Recovery)

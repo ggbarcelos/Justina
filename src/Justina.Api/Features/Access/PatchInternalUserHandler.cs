@@ -17,7 +17,7 @@ public sealed class PatchInternalUserHandler(
         long expectedRevision,
         string? name,
         string? state,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool canManageAdministrativeAccess = false)
     {
         if (userId == Guid.Empty)
         {
@@ -116,6 +116,14 @@ public sealed class PatchInternalUserHandler(
             return PatchInternalUserResult.RevisionConflict;
         }
 
+        if (state is not null)
+        {
+            var roles = await userManager.GetRolesAsync(identityUser);
+            if ((!canManageAdministrativeAccess && roles.Any(role => role is AdministrativeAccess.Administrator or AdministrativeAccess.Superadmin))
+                || (state == "blocked" && await dbContext.BootstrapStates.AnyAsync(item => item.AdminUserId == userId, cancellationToken)))
+                return new PatchInternalUserResult(PatchInternalUserStatus.ProtectedAccount);
+        }
+
         var stateChanged = state is not null && !string.Equals(adminUser.State, state, StringComparison.Ordinal);
         if (stateChanged && adminUser.State is not ("active" or "blocked"))
         {
@@ -210,5 +218,6 @@ public enum PatchInternalUserStatus
     Updated,
     NotFound,
     RevisionConflict,
-    InvalidStateTransition
+    InvalidStateTransition,
+    ProtectedAccount
 }

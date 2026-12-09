@@ -22,6 +22,9 @@ public static class AuthEndpoints
         if (services.Any(descriptor => descriptor.ServiceType == typeof(UserManager<AppIdentityUser>)))
         {
             services.AddScoped<InternalLoginHandler>();
+            services.AddScoped<PartnerPasswordLoginHandler>();
+            services.AddScoped<AccountPasswordHandler>();
+            services.AddScoped<AdministrativeAccess>();
             services.AddScoped<LogoutHandler>();
             services.AddScoped<ActivateInternalAccountHandler>();
             services.AddScoped<InternalPasswordRecoveryHandler>();
@@ -59,10 +62,23 @@ public static class AuthEndpoints
         }).AllowAnonymous();
 
         group.MapGet("/session", GetSession).RequireAuthorization();
+        group.MapGet("/password", async (HttpContext context, [FromServices] AccountPasswordHandler handler) =>
+            await handler.GetAsync(context)).RequireAuthorization();
+        group.MapPost("/password", async (HttpContext context, AccountPasswordRequest request, [FromServices] AccountPasswordHandler handler) =>
+            await handler.SetAsync(context, request)).RequireAuthorization().AddEndpointFilter<CsrfEndpointFilter>();
 
         group.MapPost("/internal/login", InternalLoginEndpoint.ExecuteAsync)
             .AllowAnonymous()
             .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapPost("/partner/password-login", async (HttpContext context, InternalLoginRequest request, [FromServices] PartnerPasswordLoginHandler handler, CancellationToken cancellationToken) =>
+        {
+            if (context.GetPublicRequestContext().Audience != PublicAudience.Partner) return Results.Unauthorized();
+            if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > 320 || string.IsNullOrWhiteSpace(request.Password) || request.Password.Length > 256)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["credentials"] = ["Email and password are required."] });
+            context.Response.Headers.CacheControl = "no-store";
+            return await handler.ExecuteAsync(context, request, cancellationToken);
+        }).AllowAnonymous().AddEndpointFilter<CsrfEndpointFilter>();
 
         group.MapPost("/internal/activate", ActivateInternalAccountEndpoint.ExecuteAsync)
             .AllowAnonymous()
@@ -76,13 +92,18 @@ public static class AuthEndpoints
             .AllowAnonymous()
             .AddEndpointFilter<CsrfEndpointFilter>();
 
-        group.MapPost("/partner-code/request", RequestPartnerAccessCodeEndpoint.ExecuteAsync)
+        group.MapPost("/partner-code/request", (HttpContext c, CancellationToken ct) => RequestPartnerAccessCodeEndpoint.ExecuteAsync(c, ct))
             .AllowAnonymous()
             .AddEndpointFilter<CsrfEndpointFilter>();
 
-        group.MapPost("/partner-code/verify", VerifyPartnerAccessCodeEndpoint.ExecuteAsync)
+        group.MapPost("/partner-code/verify", (HttpContext c, CancellationToken ct) => VerifyPartnerAccessCodeEndpoint.ExecuteAsync(c, ct))
             .AllowAnonymous()
             .AddEndpointFilter<CsrfEndpointFilter>();
+
+        group.MapPost("/internal-code/request", (HttpContext c, CancellationToken ct) => RequestPartnerAccessCodeEndpoint.ExecuteAsync(c, ct, PublicAudience.Internal))
+            .AllowAnonymous().AddEndpointFilter<CsrfEndpointFilter>();
+        group.MapPost("/internal-code/verify", (HttpContext c, CancellationToken ct) => VerifyPartnerAccessCodeEndpoint.ExecuteAsync(c, ct, PublicAudience.Internal))
+            .AllowAnonymous().AddEndpointFilter<CsrfEndpointFilter>();
 
         group.MapPost("/logout", async (HttpContext context, [FromServices] LogoutHandler handler, CancellationToken cancellationToken) =>
                 await handler.ExecuteAsync(context, cancellationToken))
@@ -158,15 +179,16 @@ public sealed class InternalLoginEndpoint
 
         if (request is null
             || string.IsNullOrWhiteSpace(request.Email)
-            || string.IsNullOrWhiteSpace(request.Password))
+            || request.Email.Length > 320
+            || string.IsNullOrWhiteSpace(request.Password) || request.Password.Length > 256)
         {
             var errors = new Dictionary<string, string[]>();
-            if (request is null || string.IsNullOrWhiteSpace(request.Email))
+            if (request is null || string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > 320)
             {
                 errors["email"] = ["Email is required."];
             }
 
-            if (request is null || string.IsNullOrWhiteSpace(request.Password))
+            if (request is null || string.IsNullOrWhiteSpace(request.Password) || request.Password.Length > 256)
             {
                 errors["password"] = ["Password is required."];
             }
@@ -306,7 +328,7 @@ public sealed class InternalLoginHandler(
         }
 
         var now = timeProvider.GetUtcNow();
-        var expiresAt = now + identityOptions.Value.SessionLifetime;
+        var expiresAt = now + identityOptions.Value.PasswordSessionLifetime;
         await SessionTakeover.RevokePresentedSessionAsync(context, dbContext, now, cancellationToken)
             .ConfigureAwait(false);
         var session = new AuthSession(Guid.NewGuid(), user.Id, IdentityAudiences.Internal, now, expiresAt);
@@ -333,7 +355,7 @@ public sealed class InternalLoginHandler(
             principal,
             new AuthenticationProperties
             {
-                IsPersistent = false,
+                IsPersistent = true,
                 AllowRefresh = false,
                 IssuedUtc = now,
                 ExpiresUtc = expiresAt

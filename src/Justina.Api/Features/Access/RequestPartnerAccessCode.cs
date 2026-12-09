@@ -14,10 +14,10 @@ public sealed record RequestPartnerAccessCodeRequest(string? Email);
 
 public sealed class RequestPartnerAccessCodeEndpoint
 {
-    public static async Task<IResult> ExecuteAsync(HttpContext context, CancellationToken cancellationToken)
+    public static async Task<IResult> ExecuteAsync(HttpContext context, CancellationToken cancellationToken, PublicAudience audience = PublicAudience.Partner)
     {
         VerifyPartnerAccessCodeEndpoint.SetNoStore(context);
-        if (context.GetPublicRequestContext().Audience != PublicAudience.Partner)
+        if (context.GetPublicRequestContext().Audience != audience)
         {
             return Results.Unauthorized();
         }
@@ -45,7 +45,7 @@ public sealed class RequestPartnerAccessCodeEndpoint
         }
 
         var handler = context.RequestServices.GetRequiredService<RequestPartnerAccessCodeHandler>();
-        return await handler.ExecuteAsync(context, request, cancellationToken).ConfigureAwait(false);
+        return await handler.ExecuteAsync(context, request, cancellationToken, audience).ConfigureAwait(false);
     }
 
     private static IResult InvalidRequest() => Results.ValidationProblem(new Dictionary<string, string[]>
@@ -68,15 +68,18 @@ public sealed class RequestPartnerAccessCodeHandler(
     public async Task<IResult> ExecuteAsync(
         HttpContext context,
         RequestPartnerAccessCodeRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        PublicAudience audience = PublicAudience.Partner)
     {
         VerifyPartnerAccessCodeEndpoint.SetNoStore(context);
         var publicRequest = context.GetPublicRequestContext();
-        if (publicRequest.Audience != PublicAudience.Partner)
+        if (publicRequest.Audience != audience)
         {
             return Results.Unauthorized();
         }
 
+        var internalAccess = audience == PublicAudience.Internal;
+        var identityAudience = internalAccess ? IdentityAudiences.Internal : IdentityAudiences.Partner;
         var options = codeOptions.Value;
         var neutralResponseStartedAt = timeProvider.GetUtcNow();
         var normalizedEmail = hostIdentityAdapter.NormalizeEmail(request.Email!);
@@ -95,21 +98,18 @@ public sealed class RequestPartnerAccessCodeHandler(
         // Only partner accounts count as registered for this login audience.
         var account = await hostIdentityAdapter.FindByEmailAsync(normalizedEmail).ConfigureAwait(false);
         if (account is null
-            || account.Audience != AdministrativeAudiences.Partner
+            || account.Audience != identityAudience
             || !string.Equals(hostIdentityAdapter.NormalizeEmail(account.Email), normalizedEmail, StringComparison.Ordinal))
         {
             await responseTiming.WaitUntilMinimumDurationAsync(neutralResponseStartedAt, cancellationToken).ConfigureAwait(false);
+            if (internalAccess) return Results.Accepted();
             return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Partner email not found.");
         }
 
         var identityUser = await userManager.FindByIdAsync(account.IdentityUserId.ToString("D")).ConfigureAwait(false);
-        if (identityUser is null
-            || identityUser.AdminUserId != account.AdminUserId
-            || await hostIdentityAdapter.ReadActivePartnerIdentityAsync(identityUser, expectedPartnerId: null, cancellationToken)
-                .ConfigureAwait(false) is not PartnerSessionIdentity partner)
-        {
-            return await NeutralAcceptedAsync(neutralResponseStartedAt, cancellationToken).ConfigureAwait(false);
-        }
+        if (identityUser is null || identityUser.AdminUserId != account.AdminUserId
+            || identityUser.NormalizedEmail != normalizedEmail)
+            return await NeutralAcceptedAsync(neutralResponseStartedAt, cancellationToken);
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await PartnerAccessCodeConcurrencyLock.AcquireAsync(dbContext, identityUser.Id, cancellationToken)
@@ -117,6 +117,14 @@ public sealed class RequestPartnerAccessCodeHandler(
         // Sample issuance time after serialization. A request can wait behind another reissue;
         // using its earlier timestamp could make it precede the code it is replacing.
         var now = timeProvider.GetUtcNow();
+        await dbContext.Entry(identityUser).ReloadAsync(cancellationToken);
+        var partner = internalAccess ? null : await hostIdentityAdapter.ReadActivePartnerIdentityAsync(identityUser, null, cancellationToken);
+        if (identityUser.NormalizedEmail != normalizedEmail || (internalAccess
+            ? !await hostIdentityAdapter.IsActiveInternalIdentityAsync(identityUser, now, cancellationToken)
+            : partner is null))
+            return await NeutralAcceptedAsync(neutralResponseStartedAt, cancellationToken);
+
+        var purpose = internalAccess ? IdentityMessagePurposes.InternalAccessCode : IdentityMessagePurposes.PartnerAccessCode;
         var previousCodes = await dbContext.PartnerAccessCodes
             .FromSql($"""
                 SELECT * FROM justina.partner_access_codes
@@ -142,10 +150,10 @@ public sealed class RequestPartnerAccessCodeHandler(
         var issuedCode = new PartnerAccessCode(
             Guid.NewGuid(),
             identityUser.Id,
-            partner.PartnerId,
-            partner.ContactId,
+            partner?.PartnerId,
+            partner?.ContactId,
             normalizedEmail,
-            codeHasher.ComputeDigest(identityUser.Id, partner.PartnerId, partner.ContactId, normalizedEmail, code),
+            codeHasher.ComputeDigest(identityUser.Id, partner?.PartnerId, partner?.ContactId, normalizedEmail, code),
             now,
             now + options.Lifetime,
             options.MaxFailedAttempts,
@@ -163,7 +171,7 @@ public sealed class RequestPartnerAccessCodeHandler(
 
         var pendingDeliveries = await dbContext.IdentityMessageDeliveries
             .Where(item => item.UserId == identityUser.Id
-                && item.Purpose == IdentityMessagePurposes.PartnerAccessCode
+                && item.Purpose == purpose
                 && item.AcceptedAt == null
                 && item.ExpiredAt == null
                 && item.CancelledAt == null)
@@ -178,7 +186,7 @@ public sealed class RequestPartnerAccessCodeHandler(
         var recipient = identityUser.Email ?? request.Email!.Trim();
         var loginLink = new UriBuilder(new Uri(publicRequest.Origin, "/login"))
         {
-            Query = $"step=code&email={Uri.EscapeDataString(recipient)}"
+            Query = internalAccess ? "step=code" : $"step=code&email={Uri.EscapeDataString(recipient)}"
         }.Uri.AbsoluteUri;
         var message = JsonSerializer.Serialize(new PartnerAccessCodeMessage(
             Recipient: recipient,
@@ -189,7 +197,7 @@ public sealed class RequestPartnerAccessCodeHandler(
         dbContext.IdentityMessageDeliveries.Add(new IdentityMessageDelivery(
             Guid.NewGuid(),
             identityUser.Id,
-            IdentityMessagePurposes.PartnerAccessCode,
+            purpose,
             recipient,
             envelopeProtector.Protect(message),
             now,

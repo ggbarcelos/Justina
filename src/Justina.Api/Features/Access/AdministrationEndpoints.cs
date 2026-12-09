@@ -50,6 +50,11 @@ public static class AdministrationEndpoints
         group.MapPost("/partners/{partnerId:guid}/contacts/preview", PreviewContactAsync)
             .AddEndpointFilter<CsrfEndpointFilter>();
         group.MapGet("/access/catalog", GetAccessCatalogAsync);
+        group.MapGet("/users/administrative-access", async (HttpContext context, [FromServices] AdministrativeAccess access) =>
+            Results.Ok(new { canManage = await access.CanManageAsync(context) }));
+        group.MapPut("/users/{userId:guid}/administrative-access",
+            (HttpContext context, Guid userId, AdministrativeAccessRequest request, [FromServices] AdministrativeAccess access, CancellationToken ct) =>
+                access.SetAsync(context, userId, request, ct)).AddEndpointFilter<CsrfEndpointFilter>();
         group.MapGet("/users", ListInternalUsersAsync);
         group.MapPost("/users", ProvisionInternalUserAsync).AddEndpointFilter<CsrfEndpointFilter>();
         group.MapPost("/users/{userId:guid}/activation", ResendInternalActivationAsync)
@@ -713,6 +718,11 @@ public static class AdministrationEndpoints
             return Results.Forbid();
         }
 
+        var level = request.Level ?? AdministrativeAccess.Member;
+        if (!AdministrativeAccess.IsLevel(level)) return InvalidField("level", "Invalid administrative access level.");
+        if (level != AdministrativeAccess.Member && !await context.RequestServices.GetRequiredService<AdministrativeAccess>().CanManageAsync(context))
+            return Results.Forbid();
+
         try
         {
             var account = await handler.ExecuteAsync(
@@ -720,7 +730,7 @@ public static class AdministrationEndpoints
                 request.Email!.Trim(),
                 publicRequest.Origin,
                 cancellationToken,
-                request.Profiles).ConfigureAwait(false);
+                request.Profiles, level).ConfigureAwait(false);
             return Results.Json(new InternalUserResponse(
                 account.AdminUserId,
                 request.Name.Trim(),
@@ -859,7 +869,8 @@ public static class AdministrationEndpoints
                 request.ExpectedRevision.Value,
                 request.Name,
                 request.State,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                await context.RequestServices.GetRequiredService<AdministrativeAccess>().CanManageAsync(context)).ConfigureAwait(false);
             return result.Status switch
             {
                 PatchInternalUserStatus.Updated when result.User is { } user => Results.Ok(new InternalUserResponse(
@@ -868,6 +879,7 @@ public static class AdministrationEndpoints
                     user.Email,
                     user.State,
                     user.Revision)),
+                PatchInternalUserStatus.ProtectedAccount => Results.Forbid(),
                 PatchInternalUserStatus.NotFound => Results.NotFound(),
                 PatchInternalUserStatus.RevisionConflict => Conflict(),
                 PatchInternalUserStatus.InvalidStateTransition => InvalidField(
@@ -1414,7 +1426,7 @@ public static class AdministrationEndpoints
         PermissionAdjustmentRequest[]? Adjustments,
         string[]? VisibleMenus);
 
-    private sealed record ProvisionInternalUserRequest(string? Name, string? Email, string[]? Profiles);
+    private sealed record ProvisionInternalUserRequest(string? Name, string? Email, string[]? Profiles, string? Level = null);
 
     private sealed record PreviewContactRequest(
         string? Name,

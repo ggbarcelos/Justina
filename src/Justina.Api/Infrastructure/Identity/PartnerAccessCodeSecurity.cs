@@ -82,12 +82,12 @@ public sealed class PartnerAccessCodeHasher
 
     public string ComputeDigest(
         Guid userId,
-        Guid partnerId,
-        Guid contactId,
+        Guid? partnerId,
+        Guid? contactId,
         string normalizedEmail,
         string code)
     {
-        if (userId == Guid.Empty || partnerId == Guid.Empty || contactId == Guid.Empty)
+        if (userId == Guid.Empty || ((partnerId is null) != (contactId is null)) || partnerId == Guid.Empty || contactId == Guid.Empty)
         {
             throw new ArgumentException("Partner access code identity references are required.");
         }
@@ -96,10 +96,10 @@ public sealed class PartnerAccessCodeHasher
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         var subject = string.Join('\n',
             $"justina:{IdentityPartnerAccessCodePurposes.PartnerLogin}:v1",
-            IdentityAudiences.Partner,
+            partnerId is null ? IdentityAudiences.Internal : IdentityAudiences.Partner,
             userId.ToString("N"),
-            partnerId.ToString("N"),
-            contactId.ToString("N"),
+            partnerId?.ToString("N"),
+            contactId?.ToString("N"),
             normalizedEmail,
             code);
         return Convert.ToHexString(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(subject))).ToLowerInvariant();

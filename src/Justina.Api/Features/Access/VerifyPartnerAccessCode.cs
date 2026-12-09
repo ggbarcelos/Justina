@@ -15,10 +15,10 @@ public sealed record VerifyPartnerAccessCodeRequest(string? Email, string? Code)
 
 public sealed class VerifyPartnerAccessCodeEndpoint
 {
-    public static async Task<IResult> ExecuteAsync(HttpContext context, CancellationToken cancellationToken)
+    public static async Task<IResult> ExecuteAsync(HttpContext context, CancellationToken cancellationToken, PublicAudience audience = PublicAudience.Partner)
     {
         SetNoStore(context);
-        if (context.GetPublicRequestContext().Audience != PublicAudience.Partner)
+        if (context.GetPublicRequestContext().Audience != audience)
         {
             return Results.Unauthorized();
         }
@@ -47,7 +47,7 @@ public sealed class VerifyPartnerAccessCodeEndpoint
         }
 
         var handler = context.RequestServices.GetRequiredService<VerifyPartnerAccessCodeHandler>();
-        return await handler.ExecuteAsync(context, request, cancellationToken).ConfigureAwait(false);
+        return await handler.ExecuteAsync(context, request, cancellationToken, audience).ConfigureAwait(false);
     }
 
     internal static void SetNoStore(HttpContext context)
@@ -76,15 +76,18 @@ public sealed class VerifyPartnerAccessCodeHandler(
     public async Task<IResult> ExecuteAsync(
         HttpContext context,
         VerifyPartnerAccessCodeRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        PublicAudience audience = PublicAudience.Partner)
     {
         VerifyPartnerAccessCodeEndpoint.SetNoStore(context);
         var publicRequest = context.GetPublicRequestContext();
-        if (publicRequest.Audience != PublicAudience.Partner)
+        if (publicRequest.Audience != audience)
         {
             return Results.Unauthorized();
         }
 
+        var internalAccess = audience == PublicAudience.Internal;
+        var identityAudience = internalAccess ? IdentityAudiences.Internal : IdentityAudiences.Partner;
         var options = codeOptions.Value;
         var normalizedEmail = hostIdentityAdapter.NormalizeEmail(request.Email!);
         var limiterStartedAt = timeProvider.GetUtcNow();
@@ -101,7 +104,7 @@ public sealed class VerifyPartnerAccessCodeHandler(
         }
 
         var account = await hostIdentityAdapter.FindByEmailAsync(normalizedEmail).ConfigureAwait(false);
-        if (account is null || account.Audience != AdministrativeAudiences.Partner
+        if (account is null || account.Audience != identityAudience
             || !string.Equals(hostIdentityAdapter.NormalizeEmail(account.Email), normalizedEmail, StringComparison.Ordinal))
         {
             return InvalidCode();
@@ -120,14 +123,12 @@ public sealed class VerifyPartnerAccessCodeHandler(
             .ConfigureAwait(false);
         // The code may have been issued while this request waited for the per-user lock.
         var now = timeProvider.GetUtcNow();
-        var currentPartnerIdentity = await hostIdentityAdapter.ReadActivePartnerIdentityAsync(
-            identityUser,
-            expectedPartnerId: null,
-            cancellationToken).ConfigureAwait(false);
-        if (currentPartnerIdentity is null)
-        {
+        await dbContext.Entry(identityUser).ReloadAsync(cancellationToken);
+        var currentPartnerIdentity = internalAccess ? null : await hostIdentityAdapter.ReadActivePartnerIdentityAsync(identityUser, null, cancellationToken);
+        if (identityUser.NormalizedEmail != normalizedEmail || (internalAccess
+            ? !await hostIdentityAdapter.IsActiveInternalIdentityAsync(identityUser, now, cancellationToken)
+            : currentPartnerIdentity is null))
             return InvalidCode();
-        }
 
         // Serialize failures and consumption against other verifiers and reissue requests. The
         // optimistic version token remains a second guard for writers that do not take this lock.
@@ -147,9 +148,9 @@ public sealed class VerifyPartnerAccessCodeHandler(
         var accessCode = openCodes.SingleOrDefault();
         if (accessCode is null
             || !accessCode.IsAvailable(now)
-            || accessCode.PartnerId != currentPartnerIdentity.PartnerId
-            || accessCode.ContactId != currentPartnerIdentity.ContactId
-            || !string.Equals(accessCode.NormalizedEmail, currentPartnerIdentity.NormalizedEmail, StringComparison.Ordinal))
+            || accessCode.PartnerId != currentPartnerIdentity?.PartnerId
+            || accessCode.ContactId != currentPartnerIdentity?.ContactId
+            || accessCode.NormalizedEmail != normalizedEmail)
         {
             return InvalidCode();
         }
@@ -176,12 +177,11 @@ public sealed class VerifyPartnerAccessCodeHandler(
             return InvalidCode();
         }
 
-        identityUser.EmailConfirmed = true;
-        var updateResult = await userManager.UpdateAsync(identityUser).ConfigureAwait(false);
-        if (!updateResult.Succeeded)
+        if (!identityUser.EmailConfirmed)
         {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-            return InvalidCode();
+            identityUser.EmailConfirmed = true;
+            if (!(await userManager.UpdateAsync(identityUser)).Succeeded)
+                return InvalidCode();
         }
 
         var securityStamp = await userManager.GetSecurityStampAsync(identityUser).ConfigureAwait(false);
@@ -197,10 +197,10 @@ public sealed class VerifyPartnerAccessCodeHandler(
         var session = new AuthSession(
             Guid.NewGuid(),
             identityUser.Id,
-            IdentityAudiences.Partner,
+            identityAudience,
             now,
             expiresAt,
-            currentPartnerIdentity.PartnerId);
+            currentPartnerIdentity?.PartnerId);
         dbContext.AuthSessions.Add(session);
         try
         {
@@ -213,23 +213,23 @@ public sealed class VerifyPartnerAccessCodeHandler(
             return InvalidCode();
         }
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, identityUser.Id.ToString("D")),
             new Claim(ClaimTypes.Email, identityUser.Email ?? request.Email!.Trim()),
-            new Claim(JustinaSessionClaims.Audience, IdentityAudiences.Partner),
+            new Claim(JustinaSessionClaims.Audience, identityAudience),
             new Claim(JustinaSessionClaims.SessionId, session.Id.ToString("D")),
-            new Claim(JustinaSessionClaims.SecurityStamp, securityStamp),
-            new Claim(JustinaSessionClaims.PermissionsVersion, currentPartnerIdentity.PermissionsVersion)
+            new Claim(JustinaSessionClaims.SecurityStamp, securityStamp)
         };
+        if (currentPartnerIdentity is not null) claims.Add(new Claim(JustinaSessionClaims.PermissionsVersion, currentPartnerIdentity.PermissionsVersion));
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             claims,
-            JustinaAuthenticationSchemes.PartnerCookie,
+            JustinaAuthenticationSchemes.ForAudience(audience),
             ClaimTypes.Name,
             ClaimTypes.Role));
 
         await context.SignInAsync(
-            JustinaAuthenticationSchemes.PartnerCookie,
+            JustinaAuthenticationSchemes.ForAudience(audience),
             principal,
             new AuthenticationProperties
             {
@@ -240,9 +240,9 @@ public sealed class VerifyPartnerAccessCodeHandler(
             }).ConfigureAwait(false);
 
         return Results.Ok(new PartnerLoginResponse(
-            new SessionUser(identityUser.AdminUserId, identityUser.Email ?? request.Email!.Trim(), currentPartnerIdentity.ContactName),
-            IdentityAudiences.Partner,
-            currentPartnerIdentity.PermissionsVersion,
+            new SessionUser(identityUser.AdminUserId, identityUser.Email ?? request.Email!.Trim(), currentPartnerIdentity?.ContactName),
+            identityAudience,
+            currentPartnerIdentity?.PermissionsVersion,
             expiresAt,
             csrfTokenService.CreateToken(publicRequest, session.Id)));
     }
@@ -262,6 +262,6 @@ public sealed class VerifyPartnerAccessCodeHandler(
 public sealed record PartnerLoginResponse(
     SessionUser User,
     string Audience,
-    string PermissionsVersion,
+    string? PermissionsVersion,
     DateTimeOffset ExpiresAt,
     string CsrfToken);

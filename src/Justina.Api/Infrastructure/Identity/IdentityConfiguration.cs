@@ -14,6 +14,7 @@ public sealed class IdentitySecurityOptions
     public const string SectionName = "Identity";
 
     public TimeSpan SessionLifetime { get; set; } = TimeSpan.FromHours(8);
+    public TimeSpan PasswordSessionLifetime { get; set; } = TimeSpan.FromDays(30);
     public int MaxFailedAccessAttempts { get; set; } = 5;
     public TimeSpan LockoutDuration { get; set; } = TimeSpan.FromMinutes(5);
     public TimeSpan InvitationLifetime { get; set; } = TimeSpan.FromHours(24);
@@ -249,6 +250,7 @@ public static class IdentityConfiguration
                     "ck_partner_access_codes_times",
                     "expires_at > issued_at AND (consumed_at IS NULL OR consumed_at >= issued_at) AND (revoked_at IS NULL OR revoked_at >= issued_at)");
                 table.HasCheckConstraint("ck_partner_access_codes_terminal_state", "consumed_at IS NULL OR revoked_at IS NULL");
+                table.HasCheckConstraint("ck_access_codes_scope", "(partner_id IS NULL) = (contact_id IS NULL)");
                 table.HasCheckConstraint("ck_partner_access_codes_digest", "hmac_digest ~ '^[0-9a-f]{64}$'");
                 table.HasCheckConstraint("ck_partner_access_codes_normalized_email", "length(normalized_email) BETWEEN 3 AND 320");
             });
@@ -301,6 +303,7 @@ public static class IdentityConfiguration
 
     private static bool HasValidIdentitySettings(IdentitySecurityOptions options) =>
         options.SessionLifetime > TimeSpan.Zero &&
+        options.PasswordSessionLifetime > options.SessionLifetime &&
         options.MaxFailedAccessAttempts > 0 &&
         options.LockoutDuration > TimeSpan.Zero &&
         options.InvitationLifetime > TimeSpan.Zero &&

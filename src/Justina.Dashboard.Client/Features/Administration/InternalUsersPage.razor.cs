@@ -13,6 +13,8 @@ public partial class InternalUsersPage : ComponentBase
     private string? _error, _success;
     private bool _loading, _loadFailed, _busy, _lawyer, _commercial;
     private bool _newLawyer, _newCommercial;
+    private bool _canManage;
+    private string _newLevel = "member", _editLevel = "member";
     private int _page = 1, _total;
 
     protected override async Task OnInitializedAsync()
@@ -27,6 +29,7 @@ public partial class InternalUsersPage : ComponentBase
         _loadFailed = false;
         try
         {
+            _canManage = (await _api.GetAdministrativeAccessAsync())?.CanManage == true;
             var page = await _api.GetInternalUsersAsync(_page);
             if (page is null) throw new HttpRequestException();
             _users = page.Items;
@@ -45,6 +48,7 @@ public partial class InternalUsersPage : ComponentBase
     {
         _selected = user;
         _editName = user.Name;
+        _editLevel = user.IsSuperadmin ? "superadmin" : user.IsAdministrator ? "administrator" : "member";
         _lawyer = user.Profiles?.Contains("lawyer") == true;
         _commercial = user.Profiles?.Contains("commercial") == true;
         _error = _success = null;
@@ -59,12 +63,23 @@ public partial class InternalUsersPage : ComponentBase
             var profiles = new List<string>();
             if (_newLawyer) profiles.Add("lawyer");
             if (_newCommercial) profiles.Add("commercial");
-            var created = await _api.CreateInternalUserAsync(_newName.Trim(), _newEmail.Trim(), profiles.ToArray());
+            var created = await _api.CreateInternalUserAsync(_newName.Trim(), _newEmail.Trim(), profiles.ToArray(), level: _canManage ? _newLevel : null);
             if (created is null) throw new HttpRequestException();
             _newName = _newEmail = "";
+            _newLevel = "member";
             _newLawyer = _newCommercial = false;
             _page = 1;
             return "Convite solicitado. A pessoa poderá ativar o acesso pelo e-mail recebido.";
+        });
+    }
+
+    private async Task SaveAdministrativeAccessAsync()
+    {
+        if (!_canManage || _selected is not { IsBootstrap: false } user) return;
+        await RunAsync(async () =>
+        {
+            await _api.SetAdministrativeAccessAsync(user.Id, user.Revision, _editLevel);
+            return "Nível de acesso atualizado. A pessoa deverá entrar novamente.";
         });
     }
 

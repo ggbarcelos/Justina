@@ -17,6 +17,7 @@ public static class IdentityMessagePurposes
 {
     public const string InternalAccountInvitation = "internal-account-invitation";
     public const string InternalPasswordRecovery = "internal-password-recovery";
+    public const string InternalAccessCode = "internal-access-code";
     public const string PartnerAccessCode = "partner-access-code";
 }
 

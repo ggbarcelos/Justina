@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Justina.Api.Features.Access;
 
 public sealed record InternalUserListItem(Guid Id, string Name, string Email, string State, long Revision,
-    IReadOnlyList<string> Profiles, bool IsAdministrator);
+    IReadOnlyList<string> Profiles, bool IsAdministrator, bool IsSuperadmin = false, bool IsBootstrap = false);
 
 public sealed record InternalUserListPage(IReadOnlyList<InternalUserListItem> Items, int TotalCount, int Page, int PageSize);
 
@@ -27,11 +27,14 @@ public sealed class ListInternalUsersHandler(JustinaDbContext db)
                            join role in db.Roles.AsNoTracking() on assignment.RoleId equals role.Id
                            where identityIds.Contains(assignment.UserId)
                            select new { assignment.UserId, role.Name }).ToArrayAsync(cancellationToken);
+        var bootstrap = await db.BootstrapStates.Select(item => item.AdminUserId).SingleOrDefaultAsync(cancellationToken);
         var items = rows.Select(item => new InternalUserListItem(item.Id, item.DisplayName ?? item.Email ?? "",
             item.Email ?? "", item.State, item.Revision,
             roles.Where(role => role.UserId == item.IdentityId && role.Name is InternalProfileRoles.Lawyer or InternalProfileRoles.Commercial)
                 .Select(role => role.Name!).Order(StringComparer.Ordinal).ToArray(),
-            roles.Any(role => role.UserId == item.IdentityId && role.Name == "administrator"))).ToArray();
+            roles.Any(role => role.UserId == item.IdentityId && role.Name == "administrator"),
+            roles.Any(role => role.UserId == item.IdentityId && role.Name == AdministrativeAccess.Superadmin),
+            item.Id == bootstrap)).ToArray();
         await transaction.CommitAsync(cancellationToken);
         return new InternalUserListPage(items, total, page, pageSize);
     }

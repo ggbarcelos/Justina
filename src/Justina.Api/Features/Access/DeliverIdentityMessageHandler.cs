@@ -237,6 +237,9 @@ public static class IdentityMessageMailComposer
 
             return delivery.Purpose switch
             {
+                IdentityMessagePurposes.InternalAccessCode => new IdentityMailContent(
+                    delivery.RecipientEmail, "Seu código de acesso Justina",
+                    $"Código para entrar no Dashboard: {GetRequiredCode(root)}. Válido até {expiresText}.", $"<p>Código para entrar no Dashboard: <strong>{GetRequiredCode(root)}</strong>. Válido até {HtmlEncoder.Default.Encode(expiresText)}.</p>"),
                 IdentityMessagePurposes.PartnerAccessCode => CreatePartnerMessage(
                     delivery.RecipientEmail,
                     GetRequiredPartnerLoginLink(root, delivery.RecipientEmail),

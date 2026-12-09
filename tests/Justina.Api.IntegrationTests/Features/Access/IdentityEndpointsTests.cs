@@ -22,6 +22,95 @@ namespace Justina.Api.IntegrationTests.Features.Access;
 public sealed class IdentityEndpointsTests
 {
     [Fact]
+    public async Task Dashboard_code_is_single_use_and_issues_a_shorter_session_than_password()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase, "Requires isolated PostgreSQL.");
+        await factory.MigrateAsync(ct);
+        var user = await factory.CreateUserAsync(true, ct);
+        using var dashboard = factory.CreateAudienceClient(PublicAudience.Internal);
+        using var partner = factory.CreateAudienceClient(PublicAudience.Partner);
+
+        var request = "/api/v1/auth/internal-code/request";
+        var verify = "/api/v1/auth/internal-code/verify";
+        using var wrongHost = await PostJsonAsync(partner, request, await GetCsrfAsync(partner, ct), new { email = user.Email }, ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongHost.StatusCode);
+        using var requested = await PostJsonAsync(dashboard, request, await GetCsrfAsync(dashboard, ct), new { email = user.Email }, ct);
+        Assert.Equal(HttpStatusCode.Accepted, requested.StatusCode);
+        string code;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            var delivery = await db.IdentityMessageDeliveries.SingleAsync(item => item.UserId == user.Id &&
+                item.Purpose == IdentityMessagePurposes.InternalAccessCode, ct);
+            using var message = JsonDocument.Parse(scope.ServiceProvider.GetRequiredService<IdentityMessageEnvelopeProtector>()
+                .Unprotect(delivery.ProtectedEnvelope!));
+            code = message.RootElement.GetProperty("Code").GetString()!;
+        }
+
+        var credential = new { email = user.Email, code };
+        using var accepted = await PostJsonAsync(dashboard, verify, await GetCsrfAsync(dashboard, ct), credential, ct);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var codeSession = await accepted.Content.ReadFromJsonAsync<PartnerLoginResponse>(ct);
+        Assert.Equal(IdentityAudiences.Internal, codeSession!.Audience);
+        using var replay = await PostJsonAsync(dashboard, verify, await GetCsrfAsync(dashboard, ct), credential, ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
+        using var password = await PostJsonAsync(dashboard, "/api/v1/auth/internal/login", await GetCsrfAsync(dashboard, ct),
+            new { email = user.Email, password = "Correct-password-1!" }, ct);
+        Assert.Equal(HttpStatusCode.OK, password.StatusCode);
+        var passwordSession = await password.Content.ReadFromJsonAsync<InternalLoginResponse>(ct);
+        Assert.True(passwordSession!.ExpiresAt > codeSession.ExpiresAt.AddDays(1));
+    }
+
+    [Fact]
+    public async Task Only_superadmin_can_assign_and_invite_administrative_access()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase, "Requires isolated PostgreSQL.");
+        await factory.MigrateAsync(ct);
+        var actor = await factory.CreateUserAsync(true, ct);
+        var target = await factory.CreateUserAsync(true, ct, administrator: false);
+        using var dashboard = factory.CreateAudienceClient(PublicAudience.Internal);
+        using var login = await PostJsonAsync(dashboard, "/api/v1/auth/internal/login", await GetCsrfAsync(dashboard, ct),
+            new { email = actor.Email, password = "Correct-password-1!" }, ct);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var csrf = await GetCsrfAsync(dashboard, ct);
+        var invite = new { name = "Admin de teste", email = $"admin-{Guid.NewGuid():N}@example.test", level = "administrator" };
+        using var forbidden = await PostJsonAsync(dashboard, "/api/v1/users", csrf, invite, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        async Task<HttpStatusCode> SetLevelAsync()
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/users/{target.AdminUserId:D}/administrative-access");
+            req.Headers.Add("X-CSRF-Token", csrf);
+            req.Content = JsonContent.Create(new { expectedRevision = 1, level = "superadmin" });
+            using var response = await dashboard.SendAsync(req, ct);
+            return response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, await SetLevelAsync());
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppIdentityUser>>();
+            Assert.True((await users.AddToRoleAsync((await users.FindByIdAsync(actor.Id.ToString()))!, "superadmin")).Succeeded);
+        }
+        Assert.Equal(HttpStatusCode.OK, await SetLevelAsync());
+        Assert.Equal(HttpStatusCode.Conflict, await SetLevelAsync());
+        using var created = await PostJsonAsync(dashboard, "/api/v1/users", csrf, invite, ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppIdentityUser>>();
+            var stored = (await users.FindByIdAsync(target.Id.ToString()))!;
+            Assert.True(await users.IsInRoleAsync(stored, "administrator"));
+            Assert.True(await users.IsInRoleAsync(stored, "superadmin"));
+            Assert.True(await users.IsInRoleAsync((await users.FindByEmailAsync(invite.email))!, "administrator"));
+        }
+    }
+
+    [Fact]
     public async Task Partner_otp_replacement_revokes_only_the_presented_session_and_subscription()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -87,6 +176,22 @@ public sealed class IdentityEndpointsTests
 
             using var otherSession = await otherBrowser.GetAsync("/api/v1/auth/session", cancellationToken);
             Assert.Equal(HttpStatusCode.OK, otherSession.StatusCode);
+            const string partnerPassword = "Partner-password-1!";
+            var change = new { newPassword = partnerPassword, confirmPassword = partnerPassword };
+            using var saved = await PostJsonAsync(browser, "/api/v1/auth/password", await GetCsrfAsync(browser, cancellationToken), change, cancellationToken);
+            Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+            using var oldSessionResponse = await otherBrowser.GetAsync("/api/v1/auth/session", cancellationToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, oldSessionResponse.StatusCode);
+
+            using var signedIn = await PostJsonAsync(browser, "/api/v1/auth/partner/password-login",
+                await GetCsrfAsync(browser, cancellationToken), new { email, password = partnerPassword }, cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+            using var missingCurrent = await PostJsonAsync(browser, "/api/v1/auth/password", await GetCsrfAsync(browser, cancellationToken),
+                new { newPassword = "New-partner-password-2!", confirmPassword = "New-partner-password-2!" }, cancellationToken);
+            Assert.Equal(HttpStatusCode.BadRequest, missingCurrent.StatusCode);
+            using var changed = await PostJsonAsync(browser, "/api/v1/auth/password", await GetCsrfAsync(browser, cancellationToken),
+                new { currentPassword = partnerPassword, newPassword = "New-partner-password-2!", confirmPassword = "New-partner-password-2!" }, cancellationToken);
+            Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
         }
         finally
         {

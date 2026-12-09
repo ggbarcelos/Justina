@@ -25,8 +25,14 @@ internal sealed class AdministrationApiClient(HttpClient http)
     public Task<PagedResponseDto<InternalUserDto>?> GetInternalUsersAsync(int page, CancellationToken cancellationToken = default) =>
         GetAsync<PagedResponseDto<InternalUserDto>>($"{Api}/users?page={page}&pageSize=50", cancellationToken);
 
-    public Task<InternalUserDto?> CreateInternalUserAsync(string name, string email, string[] profiles, CancellationToken cancellationToken = default) =>
-        SendJsonAsync<object, InternalUserDto>(HttpMethod.Post, $"{Api}/users", new { name, email, profiles }, cancellationToken);
+    public Task<InternalUserDto?> CreateInternalUserAsync(string name, string email, string[] profiles, CancellationToken cancellationToken = default, string? level = null) =>
+        SendJsonAsync<object, InternalUserDto>(HttpMethod.Post, $"{Api}/users", new { name, email, profiles, level }, cancellationToken);
+
+    public Task<AdministrativeAccessDto?> GetAdministrativeAccessAsync() =>
+        GetAsync<AdministrativeAccessDto>($"{Api}/users/administrative-access", default);
+
+    public Task<JsonElement> SetAdministrativeAccessAsync(Guid id, long expectedRevision, string level) =>
+        SendJsonAsync<object, JsonElement>(HttpMethod.Put, $"{Api}/users/{id:D}/administrative-access", new { expectedRevision, level }, default);
 
     public Task<InternalUserDto?> PatchInternalUserAsync(Guid id, long expectedRevision, string? name, string? state, CancellationToken cancellationToken = default) =>
         SendJsonAsync<object, InternalUserDto>(HttpMethod.Patch, $"{Api}/users/{id:D}", new { expectedRevision, name, state }, cancellationToken);
@@ -272,7 +278,8 @@ internal sealed record PatchContactRequestDto(
     string? State,
     AccessSetupDto? AccessSetup);
 internal sealed record PagedResponseDto<T>(IReadOnlyList<T> Items, int TotalCount, int Page, int PageSize);
-internal sealed record InternalUserDto(Guid Id, string Name, string Email, string State, long Revision, IReadOnlyList<string>? Profiles = null, bool IsAdministrator = false);
+internal sealed record InternalUserDto(Guid Id, string Name, string Email, string State, long Revision, IReadOnlyList<string>? Profiles = null, bool IsAdministrator = false, bool IsSuperadmin = false, bool IsBootstrap = false);
+internal sealed record AdministrativeAccessDto(bool CanManage);
 internal sealed record InternalUserProfilesDto(Guid Id, IReadOnlyList<string> Profiles, long Revision);
 internal sealed record InternalActivationDto(Guid Id, string State, long Revision);
 internal sealed record PartnerDto(

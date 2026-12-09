@@ -3698,7 +3698,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("consumed_at");
 
-                b.Property<Guid>("ContactId")
+                b.Property<Guid?>("ContactId")
                     .HasColumnType("uuid")
                     .HasColumnName("contact_id");
 
@@ -3734,7 +3734,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(320)")
                     .HasColumnName("normalized_email");
 
-                b.Property<Guid>("PartnerId")
+                b.Property<Guid?>("PartnerId")
                     .HasColumnType("uuid")
                     .HasColumnName("partner_id");
 
@@ -3767,6 +3767,8 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("partner_access_codes", "justina", t =>
                     {
                         t.HasCheckConstraint("ck_partner_access_codes_attempts", "max_failed_attempts > 0 AND failed_attempts >= 0 AND failed_attempts <= max_failed_attempts AND ((failed_attempts = 0 AND last_failed_at IS NULL) OR (failed_attempts > 0 AND last_failed_at IS NOT NULL)) AND version > 0");
+
+                        t.HasCheckConstraint("ck_access_codes_scope", "(partner_id IS NULL) = (contact_id IS NULL)");
 
                         t.HasCheckConstraint("ck_partner_access_codes_digest", "hmac_digest ~ '^[0-9a-f]{64}$'");
 
@@ -4913,7 +4915,6 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ContactId", "PartnerId")
                     .HasPrincipalKey("Id", "PartnerId")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_partner_access_codes_partner_contacts_contact_partner");
             });
 
