@@ -158,9 +158,6 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
                 http.Items[SessionValidator.ValidatedSessionItemKey] is not ValidatedSession session ||
                 session.Session.Audience != IdentityAudiences.Internal || session.Session.PartnerId is not null)
                 return Results.Forbid();
-            var database = http.RequestServices.GetRequiredService<JustinaDbContext>();
-            if (!await database.BootstrapStates.AnyAsync(x => x.Id == BootstrapState.SingletonId &&
-                x.AdminUserId == session.User.AdminUserId, http.RequestAborted)) return Results.Forbid();
             var users = http.RequestServices.GetRequiredService<UserManager<AppIdentityUser>>();
             if (!await users.IsInRoleAsync(session.User, "administrator")) return Results.Forbid();
             http.Response.Headers.CacheControl = "no-store";

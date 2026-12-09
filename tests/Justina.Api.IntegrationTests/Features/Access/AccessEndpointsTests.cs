@@ -23,6 +23,26 @@ public sealed class AccessEndpointsTests
     };
 
     [Theory]
+    [InlineData(true, HttpStatusCode.NoContent)]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    public async Task OpenRouter_access_requires_an_administrator(bool administrator, HttpStatusCode expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new AuthApiFactory();
+        Assert.SkipWhen(!factory.HasDatabase, "Set JUSTINA_TEST_POSTGRES to an isolated disposable PostgreSQL database.");
+        await factory.MigrateAsync(ct);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, ct, administrator: administrator);
+        try
+        {
+            using var client = factory.CreateInternalClient();
+            await AccessEndpointTestSupport.LoginInternalAsync(client, user, ct);
+            using var response = await client.GetAsync("/api/v1/openrouter/access", ct);
+            Assert.Equal(expected, response.StatusCode);
+        }
+        finally { await factory.DeleteUserAsync(user.Id, ct); }
+    }
+
+    [Theory]
     [InlineData("GET", "/api/v1/partners")]
     [InlineData("GET", "/api/v1/access/catalog")]
     [InlineData("GET", "/api/v1/partners/00000000-0000-0000-0000-000000000001/contacts")]
