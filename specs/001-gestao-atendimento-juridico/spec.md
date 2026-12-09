@@ -9,6 +9,12 @@
 **Status**: Rascunho atualizado para validação e planejamento
 **Input**: Descrição funcional do Justina e refinamentos de 2026-10-21 sobre cadastro PF/PJ, contatos de acesso, permissões individuais e autenticação por código temporário de e-mail, além de reunião, ata, parecer e contratação.
 
+## Alteração solicitada em 2026-12-09 — acesso e administração
+
+A equipe interna poderá entrar no Dashboard com código recebido por e-mail ou com senha. Parceiros também poderão escolher código ou senha. Após entrar, cada usuário poderá criar ou trocar sua senha, confirmando a nova senha; a sessão iniciada por senha durará mais que a iniciada por código. Estas decisões substituem as restrições anteriores que reservavam código ao parceiro e senha à equipe interna.
+
+O administrador inicial existente será o primeiro superadmin. Somente superadmins poderão criar ou alterar a atribuição dos níveis de administrador e superadmin. O Dashboard oferecerá a gestão desses acessos.
+
 ## Clarifications
 
 ### Session 2026-10-20

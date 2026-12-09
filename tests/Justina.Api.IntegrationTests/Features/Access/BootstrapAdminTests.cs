@@ -3,6 +3,8 @@ using Justina.Api.Infrastructure.Persistence;
 using Justina.Api.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -40,8 +42,11 @@ public sealed class BootstrapAdminTests
         Assert.Single(await initialDbContext.IdentityMessageDeliveries.Where(item => item.UserId == initialUser.Id).ToListAsync(cancellationToken));
 
         var role = await initialDbContext.Roles.SingleAsync(item => item.NormalizedName == "ADMINISTRATOR", cancellationToken);
-        Assert.Single(await initialDbContext.UserRoles.Where(item => item.UserId == initialUser.Id).ToListAsync(cancellationToken));
-        Assert.Equal(role.Id, (await initialDbContext.UserRoles.SingleAsync(item => item.UserId == initialUser.Id, cancellationToken)).RoleId);
+        var superRole = await initialDbContext.Roles.SingleAsync(item => item.NormalizedName == "SUPERADMIN", cancellationToken);
+        var assignments = await initialDbContext.UserRoles.Where(item => item.UserId == initialUser.Id).ToListAsync(cancellationToken);
+        Assert.Equal(2, assignments.Count);
+        Assert.Contains(assignments, item => item.RoleId == role.Id);
+        Assert.Contains(assignments, item => item.RoleId == superRole.Id);
 
         var firstInvitationId = (await initialDbContext.AccountInvitations.SingleAsync(item => item.UserId == initialUser.Id, cancellationToken)).Id;
         var firstDeliveryId = (await initialDbContext.IdentityMessageDeliveries.SingleAsync(item => item.UserId == initialUser.Id, cancellationToken)).Id;
@@ -75,6 +80,20 @@ public sealed class BootstrapAdminTests
         var mismatch = await Assert.ThrowsAsync<InvalidOperationException>(
             () => RunJobAsync(factory, CreateConfiguration(otherEmail), reissue: true, cancellationToken));
         Assert.Contains("different configured email", mismatch.Message, StringComparison.Ordinal);
+
+        // Recreate the legacy state: the bootstrap marker and administrator already exist.
+        await using var legacyScope = factory.Services.CreateAsyncScope();
+        var legacyDb = legacyScope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+        var migrator = legacyDb.GetService<IMigrator>();
+        await legacyDb.Database.ExecuteSqlAsync($"""
+            DELETE FROM "__EFMigrationsHistory"
+            WHERE "MigrationId" = {"20261209110000_BootstrapSuperadmin"}
+            """, cancellationToken);
+        await legacyDb.UserRoles.Where(item => item.UserId == initialUser.Id && item.RoleId == superRole.Id)
+            .ExecuteDeleteAsync(cancellationToken);
+        await migrator.MigrateAsync(cancellationToken: cancellationToken);
+        Assert.True(await legacyDb.UserRoles.AnyAsync(item => item.UserId == initialUser.Id &&
+            item.RoleId == superRole.Id, cancellationToken));
     }
 
     private static IConfiguration CreateConfiguration(string email) => new ConfigurationBuilder()

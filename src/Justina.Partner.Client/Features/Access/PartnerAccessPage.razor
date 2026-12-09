@@ -22,8 +22,13 @@
             </aside>
             <main class="partner-access__content" aria-labelledby="partner-access-heading">
             <h1 class="partner-access__heading" id="partner-access-heading">Acesse sua área</h1>
-            <p class="partner-access__intro">Use o e-mail cadastrado pelo escritório. Enviaremos um código para você entrar com segurança.</p>
+            <p class="partner-access__intro">Entre com o e-mail cadastrado e escolha como acessar.</p>
+            <div class="partner-access__actions" aria-label="Forma de acesso">
+                <button type="button" class="partner-access__text-button" aria-pressed="@(!_usePassword)" @onclick="() => SelectMethod(false)">Por código</button>
+                <button type="button" class="partner-access__text-button" aria-pressed="@_usePassword" @onclick="() => SelectMethod(true)">Por senha</button>
+            </div>
 
+            @if (!_usePassword) {
             <ol class="partner-access__steps" aria-label="Etapas do acesso">
                 <li class="partner-access__step @(_showCode ? "partner-access__step--complete" : "partner-access__step--current")" aria-current="@(!_showCode ? "step" : null)">
                     <span class="partner-access__step-number" aria-hidden="true">1</span>
@@ -34,13 +39,24 @@
                     <span>Código de acesso</span>
                 </li>
             </ol>
+            }
 
             @if (!string.IsNullOrWhiteSpace(_message))
             {
                 <div class="partner-access__notice @NoticeClass" role="@NoticeRole" aria-live="@NoticeLive">@_message</div>
             }
 
-            @if (!_showCode)
+            @if (_usePassword)
+            {
+                <EditForm Model="_passwordLogin" OnValidSubmit="SubmitPasswordLoginAsync" class="partner-access__form" aria-busy="@_busy">
+                    <DataAnnotationsValidator /><ValidationSummary />
+                    <div class="partner-access__field"><label class="partner-access__label" for="password-email">E-mail</label><InputText id="password-email" class="partner-access__input" type="email" autocomplete="username" @bind-Value="_passwordLogin.Email" /></div>
+                    <div class="partner-access__field"><label class="partner-access__label" for="login-password">Senha</label><InputText id="login-password" class="partner-access__input" type="password" autocomplete="current-password" @bind-Value="_passwordLogin.Password" /></div>
+                    <button class="partner-access__button" type="submit" disabled="@_busy">@(_busy ? "Entrando…" : "Entrar")</button>
+                </EditForm>
+                <p class="partner-access__footnote">Você também pode entrar usando um código enviado por e-mail.</p>
+            }
+            else if (!_showCode)
             {
                 <EditForm Model="_requestModel" OnValidSubmit="SubmitInitialRequestAsync" class="partner-access__form" aria-busy="@_busy">
                     <DataAnnotationsValidator />

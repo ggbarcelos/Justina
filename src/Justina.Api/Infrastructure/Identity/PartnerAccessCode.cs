@@ -13,8 +13,8 @@ public sealed class PartnerAccessCode
     public PartnerAccessCode(
         Guid id,
         Guid userId,
-        Guid partnerId,
-        Guid contactId,
+        Guid? partnerId,
+        Guid? contactId,
         string normalizedEmail,
         string hmacDigest,
         DateTimeOffset issuedAt,
@@ -23,7 +23,7 @@ public sealed class PartnerAccessCode
         int failedAttempts = 0,
         DateTimeOffset? lastFailedAt = null)
     {
-        if (id == Guid.Empty || userId == Guid.Empty || partnerId == Guid.Empty || contactId == Guid.Empty)
+        if (id == Guid.Empty || userId == Guid.Empty || ((partnerId is null) != (contactId is null)) || partnerId == Guid.Empty || contactId == Guid.Empty)
         {
             throw new ArgumentException("Partner access code identity references are required.");
         }
@@ -72,8 +72,8 @@ public sealed class PartnerAccessCode
 
     public Guid Id { get; private set; }
     public Guid UserId { get; private set; }
-    public Guid PartnerId { get; private set; }
-    public Guid ContactId { get; private set; }
+    public Guid? PartnerId { get; private set; }
+    public Guid? ContactId { get; private set; }
     public string NormalizedEmail { get; private set; } = string.Empty;
     public string HmacDigest { get; private set; } = string.Empty;
     public DateTimeOffset IssuedAt { get; private set; }

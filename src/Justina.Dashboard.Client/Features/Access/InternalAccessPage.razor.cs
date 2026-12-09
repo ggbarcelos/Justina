@@ -77,6 +77,62 @@ public partial class InternalAccessPage : ComponentBase, IAsyncDisposable
         Navigation.LocationChanged += HandleLocationChanged;
     }
 
+    private bool _useCode, _codeSent;
+    private string _code = string.Empty;
+
+    private void SelectMethod(bool code)
+    {
+        _useCode = code;
+        _codeSent = false;
+        _code = _loginModel.Password = string.Empty;
+        _message = null;
+    }
+
+    private Task RequestCodeAsync() => RunCodeCommandAsync(verify: false);
+    private Task SubmitCodeAsync() => RunCodeCommandAsync(_codeSent);
+
+    private async Task RunCodeCommandAsync(bool verify)
+    {
+        if (_busy) return;
+        _busy = true;
+        _message = null;
+        _messageIsError = true;
+        try
+        {
+            if (verify && !await JS.InvokeAsync<bool>("justinaPush.retryPendingRevocation"))
+            {
+                _message = "Conecte-se à internet para confirmar a saída anterior.";
+                return;
+            }
+
+            using var response = await PostJsonAsync(verify ? "api/v1/auth/internal-code/verify" : "api/v1/auth/internal-code/request",
+                new { email = _loginModel.Email.Trim(), code = verify ? _code : null });
+            if (verify && response.StatusCode == HttpStatusCode.OK)
+            {
+                try { await JS.InvokeVoidAsync("justinaSessionChange.publish", "session-changed"); }
+                catch (JSException) { }
+                Navigation.NavigateTo(_returnUrl);
+            }
+            else if (!verify && response.StatusCode == HttpStatusCode.Accepted)
+            {
+                _codeSent = true;
+                _messageIsError = false;
+                _message = "Se a conta estiver ativa, você receberá um código por e-mail.";
+            }
+            else
+            {
+                _message = await GetCommandErrorAsync(response, verify
+                    ? "Código inválido ou expirado. Confira o código ou solicite outro."
+                    : "Não foi possível solicitar o código. Tente novamente.");
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JSException)
+        {
+            _message = "Não foi possível acessar. Verifique sua conexão e tente novamente.";
+        }
+        finally { _code = string.Empty; _busy = false; }
+    }
+
     private async Task SubmitLoginAsync()
     {
         _message = null;

@@ -54,6 +54,7 @@ else
                     <div class="app-topbar__identity">
                         <strong>@(_session.User.Name ?? _session.User.Email)</strong><small>Contato parceiro</small>
                     </div>
+                    <a href="/account/password" class="app-logout">Minha senha</a>
                     <button type="button" class="app-logout" data-pwa-allow-offline="true" @onclick="LogoutAsync" disabled="@_isLoggingOut">@(_isLoggingOut ? "Saindo…" : "Sair")</button>
                 </div>
             </header>

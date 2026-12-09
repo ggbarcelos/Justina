@@ -23,6 +23,14 @@
                 <label class="check"><input type="checkbox" @bind="_newLawyer" /> Jurídico</label>
                 <label class="check"><input type="checkbox" @bind="_newCommercial" /> Comercial</label>
             </fieldset>
+            @if (_canManage)
+            {
+                <label>Nível de acesso<select @bind="_newLevel">
+                    <option value="member">Equipe interna</option>
+                    <option value="administrator">Administrador</option>
+                    <option value="superadmin">Superadmin</option>
+                </select></label>
+            }
             <button type="submit" disabled="@_busy">@(_busy ? "Aguarde…" : "Enviar convite")</button>
         </form>
     </section>
@@ -39,7 +47,7 @@
                 {
                     <li @key="user.Id">
                         <div class="user-summary">
-                            <div><h3>@user.Name</h3><p>@user.Email</p><p>@StateName(user.State)@if (user.IsAdministrator) { <span> · Administrador</span> }</p></div>
+                            <div><h3>@user.Name</h3><p>@user.Email</p><p>@StateName(user.State)@if (user.IsSuperadmin) { <span> · Superadmin</span> } else if (user.IsAdministrator) { <span> · Administrador</span> }</p></div>
                             <button class="secondary" type="button" disabled="@_busy" @onclick="() => Select(user)">Gerenciar</button>
                         </div>
                         @if (_selected?.Id == user.Id)
@@ -47,6 +55,15 @@
                             <div class="user-editor">
                                 <label>Nome<input @bind="_editName" maxlength="256" /></label>
                                 <button class="secondary" type="button" disabled="@_busy" @onclick="SaveNameAsync">Salvar nome</button>
+                                @if (_canManage && !user.IsBootstrap)
+                                {
+                                    <label>Nível de acesso<select @bind="_editLevel">
+                                        <option value="member">Equipe interna</option>
+                                        <option value="administrator">Administrador</option>
+                                        <option value="superadmin">Superadmin</option>
+                                    </select></label>
+                                    <button type="button" disabled="@_busy" @onclick="SaveAdministrativeAccessAsync">Salvar nível de acesso</button>
+                                }
                                 <fieldset><legend>Perfis internos</legend>
                                     <label class="check"><input type="checkbox" @bind="_lawyer" /> Jurídico</label>
                                     <label class="check"><input type="checkbox" @bind="_commercial" /> Comercial</label>
@@ -54,7 +71,7 @@
                                 <p>Alterar perfis encerra as sessões ativas desta pessoa.</p>
                                 <div class="actions">
                                     <button type="button" disabled="@_busy" @onclick="SaveProfilesAsync">Salvar perfis</button>
-                                    @if (user.State is "active" or "blocked")
+                                    @if ((!user.IsBootstrap || user.State == "blocked") && (_canManage || !user.IsAdministrator) && (user.State is "active" or "blocked"))
                                     {
                                         <button class="secondary" type="button" disabled="@_busy" @onclick="ChangeStateAsync">@(user.State == "active" ? "Bloquear acesso" : "Desbloquear acesso")</button>
                                     }

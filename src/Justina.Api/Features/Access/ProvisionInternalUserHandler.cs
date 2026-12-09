@@ -31,7 +31,8 @@ public sealed class ProvisionInternalUserHandler(
         string email,
         Uri trustedPublicOrigin,
         CancellationToken cancellationToken,
-        IReadOnlyCollection<string>? profiles = null)
+        IReadOnlyCollection<string>? profiles = null,
+        string level = AdministrativeAccess.Member)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         if (displayName.Trim().Length > 256)
@@ -77,7 +78,7 @@ public sealed class ProvisionInternalUserHandler(
 
         var identityUser = await userManager.FindByIdAsync(account.IdentityUserId.ToString("D")).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The internal identity could not be created.");
-        foreach (var profile in (profiles ?? []).Distinct(StringComparer.Ordinal))
+        foreach (var profile in (profiles ?? []).Concat(AdministrativeAccess.Roles(level)).Distinct(StringComparer.Ordinal))
         {
             if (!await roleManager.RoleExistsAsync(profile).ConfigureAwait(false))
             {

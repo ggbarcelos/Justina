@@ -21,6 +21,7 @@ public sealed class BootstrapAdminJob(
     IOptions<IdentitySecurityOptions> identityOptions)
 {
     private const string AdministratorRole = "administrator";
+    private const string SuperAdministratorRole = "superadmin";
     private const long BootstrapAdvisoryLock = 0x4A555354494E4101;
 
     /// <summary>
@@ -106,6 +107,14 @@ public sealed class BootstrapAdminJob(
 
         var assignment = await userManager.AddToRoleAsync(identityUser, AdministratorRole).ConfigureAwait(false);
         EnsureSucceeded(assignment, "assign the administrator role to the initial identity");
+
+        if (!await roleManager.RoleExistsAsync(SuperAdministratorRole).ConfigureAwait(false))
+        {
+            var superRole = await roleManager.CreateAsync(new IdentityRole<Guid>(SuperAdministratorRole)).ConfigureAwait(false);
+            EnsureSucceeded(superRole, "create the superadmin role");
+        }
+        var superAssignment = await userManager.AddToRoleAsync(identityUser, SuperAdministratorRole).ConfigureAwait(false);
+        EnsureSucceeded(superAssignment, "assign the superadmin role to the initial identity");
 
         await QueueActivationAsync(identityUser, now, activationOrigin, cancellationToken).ConfigureAwait(false);
         dbContext.BootstrapStates.Add(new BootstrapState(adminUserId, now));

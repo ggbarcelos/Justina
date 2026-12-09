@@ -118,3 +118,7 @@ deploy/
 | T076–T084 / US7 | Resposta externa registrada por usuário autenticado, com autoria/momento/versão; T079/T084 conservam IDs e caso de uso, com painéis autorizados e sem página do cliente final |
 
 A reconciliação consultou issues em todos os estados e preservou IDs, URLs, vínculos e o calendário/iteração da Sprint 01. Diante das dependências sem capacidade estimada, a sprint agora mantém T001–T004, T006–T007, T010–T011, T013 e T016; US1 (#3) e 15 tarefas bloqueadas foram movidas ao Product Backlog, sem atribuição de sprint futura. T027/T030/T031/T040 ficam no histórico como canceladas, nunca concluídas. T014–T025 cobrem parceiro PF/PJ, contatos, configuração de acesso, prévia e autorização; T098–T105 distinguem autenticação interna por senha do OTP dos parceiros; T120 mede usabilidade SC-014/SC-015 após T025/T105. T106–T111 detalham a API genérica de agenda, separada das reuniões sugeridas pelo parceiro; T112–T119, inscrições e ciclo push. T092 antecede avisos/aceite de US2–US5 sem depender da conclusão dessas histórias ou de US9. Não houve implementação, build ou homologação funcional nesta fase.
+
+### Evolução de autenticação e níveis administrativos (2026-12-09)
+
+Aplicar as migrações de bootstrap do superadmin e escopo do código antes de atualizar API e worker. Exercitar os fluxos conforme [quickstart.md](quickstart.md) e os limites em [architecture.md](architecture.md).

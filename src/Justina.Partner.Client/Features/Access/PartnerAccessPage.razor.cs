@@ -22,6 +22,8 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
     private readonly EmailInput _requestModel = new();
     private readonly VerificationInput _verificationModel = new();
     private bool _showCode;
+    private bool _usePassword;
+    private readonly PasswordLoginInput _passwordLogin = new();
     private bool _busy;
     private string _returnUrl = "/";
     private string? _message;
@@ -188,6 +190,46 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
         }
     }
 
+    private void SelectMethod(bool password)
+    {
+        _usePassword = password;
+        _message = null;
+        _passwordLogin.Password = string.Empty;
+        if (password) _passwordLogin.Email = _showCode ? _verificationModel.Email : _requestModel.Email;
+    }
+
+    private async Task SubmitPasswordLoginAsync()
+    {
+        _busy = true;
+        _message = null;
+        try
+        {
+            if (!await JS.InvokeAsync<bool>("justinaPartnerPush.retryPendingRevocation"))
+            {
+                _message = "Conecte-se à internet para confirmar a saída anterior antes de entrar.";
+                _messageIsError = true;
+                return;
+            }
+            using var response = await PostJsonAsync("api/v1/auth/partner/password-login", new { email = _passwordLogin.Email.Trim(), password = _passwordLogin.Password });
+            if (response.IsSuccessStatusCode)
+            {
+                await PublishSessionChangeAsync();
+                Navigation.NavigateTo(_returnUrl);
+            }
+            else
+            {
+                _message = await GetCommandErrorAsync(response, "E-mail ou senha inválidos. Você também pode entrar por código.");
+                _messageIsError = true;
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JSException)
+        {
+            _message = "Não foi possível entrar. Verifique sua conexão e tente novamente.";
+            _messageIsError = true;
+        }
+        finally { _passwordLogin.Password = string.Empty; _busy = false; }
+    }
+
     private void ChangeEmail()
     {
         _requestModel.Email = _verificationModel.Email;
@@ -292,10 +334,22 @@ public partial class PartnerAccessPage : ComponentBase, IAsyncDisposable
     {
         Navigation.LocationChanged -= HandleLocationChanged;
         _verificationModel.Code = string.Empty;
+        _passwordLogin.Password = string.Empty;
         return ValueTask.CompletedTask;
     }
 
     private sealed record CsrfResponse([property: JsonPropertyName("token")] string Token);
+
+    private sealed class PasswordLoginInput
+    {
+        [Required(ErrorMessage = "Informe seu e-mail.")]
+        [EmailAddress(ErrorMessage = "Informe um e-mail válido.")]
+        [StringLength(320)]
+        public string Email { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Informe sua senha.")]
+        [StringLength(256)]
+        public string Password { get; set; } = string.Empty;
+    }
 
     private sealed class EmailInput
     {

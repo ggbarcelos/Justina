@@ -4,6 +4,12 @@
 
 Na migração T130, o PostgreSQL instala a restrição de identificação de lead com `NOT VALID`: registros anteriores aos campos de CPF/CNPJ e razão social são preservados, enquanto inserções e alterações passam pela restrição. Um lead legado incompatível precisa ter sua identificação regularizada antes de ser alterado; após regularizar todos, o operador pode validar a restrição. A migração não inventa identificadores nem altera a classificação histórica.
 
+## Autenticação e níveis administrativos — 2026-12-09
+
+Dashboard e Partner usam os mesmos mecanismos de emissão e consumo de código. A rota restringe a audiência pela origem pública. A persistência mantém ambos os vínculos de parceiro preenchidos para o Partner e ambos nulos para o Dashboard. O HMAC inclui a audiência. Somente contas internas ativas com e-mail já confirmado recebem código, preservando a ativação por convite. O código dura dez minutos por padrão, é revogado ao solicitar outro e pode ser consumido uma vez. O SMTP envia a partir da outbox protegida. Sessões por código duram oito horas por padrão, e sessões por senha duram trinta dias com cookie persistente. O servidor revalida a conta, as permissões aplicáveis e o carimbo de segurança.
+
+A migração concede superadmin à identidade interna apontada pelo registro de bootstrap. O bootstrap novo atribui administrador e superadmin. A tela Equipe interna consulta a capacidade de gestão e oferece níveis administrativos somente a superadmins. A API também exige o papel persistido ao convidar ou mudar nível. O superadmin recebe os dois papéis para manter as permissões administrativas existentes. Mudanças de nível exigem a revisão atual da conta e invalidam suas sessões. O superadmin inicial conserva seu papel e não pode ser bloqueado pela tela ou API de equipe, para preservar um caminho de administração.
+
 ## Alcance e fronteiras
 
 US1–US5 e US9 compõem a entrega inicial. US6 (análise e parecer), US7 (contratação) e US8 (execução) têm limites previstos, sem endpoint operacional prematuro. A arquitetura agrupa casos de uso por fatias, atravessando UI/API/aplicação/persistência, mas preserva cada runtime e nível de confiança. O acesso é exclusivo da equipe interna e de parceiros comerciais; cliente final não possui conta nem jornada própria. `Attendance.PartnerId` é obrigatório desde a criação; `CreatedByUserId` identifica quem registrou, inclusive ao agir em nome do parceiro.
