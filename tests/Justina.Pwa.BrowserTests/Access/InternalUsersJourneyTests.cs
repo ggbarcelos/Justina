@@ -33,6 +33,8 @@ public sealed class InternalUsersJourneyTests
             if (path == "/api/v1/auth/session")
                 result = new { user = new { id = Guid.NewGuid(), email = "admin@example.test", name = "Administradora" }, audience = "internal", expiresAt = DateTimeOffset.UtcNow.AddHours(1), visibleMenus = Array.Empty<string>() };
             else if (path == "/api/v1/auth/csrf") result = new { token = "synthetic-csrf" };
+            else if (path == "/api/v1/users/administrative-access" && route.Request.Method == "GET")
+                result = new { canManage = false };
             else if (path == "/api/v1/users" && route.Request.Method == "GET")
             {
                 var rows = new List<object> { new { id, name = "Pessoa sintética", email = "staff@example.test", state, revision, profiles, isAdministrator = false } };
