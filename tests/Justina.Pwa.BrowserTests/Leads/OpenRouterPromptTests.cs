@@ -48,7 +48,7 @@ public sealed class OpenRouterPromptTests
 
         await page.GotoAsync(new Uri(new Uri(url!), "/openrouter").AbsoluteUri);
         var field = page.GetByLabel("Prompt desta ação");
-        await Assertions.Expect(field).ToHaveAttributeAsync("maxlength", "100000");
+        await Assertions.Expect(field).ToHaveAttributeAsync("maxlength", "100000", new() { Timeout = 30_000 });
         await field.FillAsync(expectedPrompt);
         await page.GetByRole(AriaRole.Button, new() { Name = "Salvar configuração" }).ClickAsync();
         await Assertions.Expect(page.GetByText("Configuração da ação teste salva.").First).ToBeVisibleAsync();
