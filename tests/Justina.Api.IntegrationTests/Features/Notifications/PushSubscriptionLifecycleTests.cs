@@ -112,7 +112,8 @@ public sealed class PushSubscriptionLifecycleTests
         var cancellationToken = TestContext.Current.CancellationToken;
         using var factory = new PushSubscriptionTestFactory();
         await RequireDatabaseAsync(factory, cancellationToken);
-        await using var account = await CreateInternalAccountAsync(factory, cancellationToken);
+        await using var administrator = await CreateInternalAccountAsync(factory, cancellationToken);
+        await using var account = await CreateInternalAccountAsync(factory, cancellationToken, administrator: false);
 
         var subscriptionId = await RegisterAsync(account, cancellationToken);
         using var request = new HttpRequestMessage(
@@ -121,9 +122,9 @@ public sealed class PushSubscriptionLifecycleTests
         {
             Content = JsonContent.Create(new { expectedRevision = 1, state = "blocked" })
         };
-        request.Headers.Add("X-CSRF-Token", account.CsrfToken);
+        request.Headers.Add("X-CSRF-Token", administrator.CsrfToken);
 
-        using var response = await account.Client.SendAsync(request, cancellationToken);
+        using var response = await administrator.Client.SendAsync(request, cancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -177,9 +178,10 @@ public sealed class PushSubscriptionLifecycleTests
 
     private static async Task<TestAccount> CreateInternalAccountAsync(
         JustinaWebApplicationFactory factory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool administrator = true)
     {
-        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        var user = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken, administrator: administrator);
         var client = factory.CreateAudienceClient(PublicAudience.Internal);
         try
         {

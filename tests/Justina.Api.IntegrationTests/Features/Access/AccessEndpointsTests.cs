@@ -807,7 +807,7 @@ public sealed class AccessEndpointsTests
             "Set JUSTINA_TEST_POSTGRES to an isolated disposable PostgreSQL database to run internal user state tests.");
         await factory.MigrateAsync(cancellationToken);
         var administrator = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
-        var target = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        var target = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken, administrator: false);
 
         try
         {
@@ -861,7 +861,7 @@ public sealed class AccessEndpointsTests
             "Set JUSTINA_TEST_POSTGRES to an isolated disposable PostgreSQL database to run internal user state tests.");
         await factory.MigrateAsync(cancellationToken);
         var administrator = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
-        var target = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        var target = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken, administrator: false);
 
         try
         {
