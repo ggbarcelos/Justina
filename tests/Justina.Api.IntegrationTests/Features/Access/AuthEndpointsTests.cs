@@ -194,14 +194,17 @@ public sealed class AuthEndpointsTests
             Assert.Contains("httponly", setCookie, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("samesite=lax", setCookie, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("domain=", setCookie, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("expires=", setCookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("expires=", setCookie, StringComparison.OrdinalIgnoreCase);
 
             var login = await loginResponse.Content.ReadFromJsonAsync<InternalLoginResponse>(cancellationToken);
             Assert.NotNull(login?.CsrfToken);
             Assert.InRange(
                 login!.ExpiresAt,
-                loginStartedAt.AddHours(8),
-                DateTimeOffset.UtcNow.AddHours(8));
+                loginStartedAt.AddDays(30),
+                DateTimeOffset.UtcNow.AddDays(30));
+            var cookieExpires = Microsoft.Net.Http.Headers.SetCookieHeaderValue.Parse(setCookie).Expires;
+            Assert.NotNull(cookieExpires);
+            Assert.InRange(cookieExpires.Value, login.ExpiresAt.AddSeconds(-1), login.ExpiresAt);
 
             using var partnerClient = factory.CreateAudienceClient(PublicAudience.Partner);
             partnerClient.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", setCookie.Split(';')[0]);

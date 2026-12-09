@@ -807,7 +807,7 @@ public sealed class AccessEndpointsTests
             "Set JUSTINA_TEST_POSTGRES to an isolated disposable PostgreSQL database to run internal user state tests.");
         await factory.MigrateAsync(cancellationToken);
         var administrator = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
-        var target = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        var target = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken, administrator: false);
 
         try
         {
@@ -861,7 +861,7 @@ public sealed class AccessEndpointsTests
             "Set JUSTINA_TEST_POSTGRES to an isolated disposable PostgreSQL database to run internal user state tests.");
         await factory.MigrateAsync(cancellationToken);
         var administrator = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
-        var target = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken);
+        var target = await factory.CreateUserAsync(emailConfirmed: true, cancellationToken, administrator: false);
 
         try
         {
@@ -885,7 +885,7 @@ public sealed class AccessEndpointsTests
             using var sameStateDocument = JsonDocument.Parse(await sameState.Content.ReadAsStringAsync(cancellationToken));
             Assert.Equal(2, sameStateDocument.RootElement.GetProperty("revision").GetInt64());
             Assert.Equal(originalStamp, await ReadSecurityStampAsync(factory, target.Id, cancellationToken));
-            using (var stillActive = await targetClient.GetAsync("/api/v1/access/catalog", cancellationToken))
+            using (var stillActive = await targetClient.GetAsync("/api/v1/auth/session", cancellationToken))
             {
                 Assert.Equal(HttpStatusCode.OK, stillActive.StatusCode);
             }
@@ -924,11 +924,11 @@ public sealed class AccessEndpointsTests
             Assert.Equal(HttpStatusCode.OK, unblock.StatusCode);
             Assert.NotEqual(blockedStamp, await ReadSecurityStampAsync(factory, target.Id, cancellationToken));
 
-            using var oldSession = await targetClient.GetAsync("/api/v1/access/catalog", cancellationToken);
+            using var oldSession = await targetClient.GetAsync("/api/v1/auth/session", cancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, oldSession.StatusCode);
 
             _ = await AccessEndpointTestSupport.LoginInternalAsync(targetClient, target, cancellationToken);
-            using var newSession = await targetClient.GetAsync("/api/v1/access/catalog", cancellationToken);
+            using var newSession = await targetClient.GetAsync("/api/v1/auth/session", cancellationToken);
             Assert.Equal(HttpStatusCode.OK, newSession.StatusCode);
         }
         finally
