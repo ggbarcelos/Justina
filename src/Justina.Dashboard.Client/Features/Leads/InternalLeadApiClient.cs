@@ -364,7 +364,9 @@ internal sealed record ContractFieldSuggestion(string Value, string Source);
 internal sealed record ContractFieldSuggestionResult(ContractFieldSuggestion? Suggestion);
 internal sealed record AttendanceContractFields(IReadOnlyList<AttendanceContractField> Extracted, IReadOnlyList<string> Pending,
     IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false,
-    IReadOnlyList<AttendanceContractField>? Candidates = null);
+    IReadOnlyList<AttendanceContractField>? Candidates = null, AttendanceContractSourceMetrics? SourceMetrics = null);
+internal sealed record AttendanceContractSourceMetrics(int TotalFields, int PdfTextFields, int OcrFields,
+    int AiAcceptedFields, int AiProposedFields, int AiAddedFields);
 internal sealed record BacenReference(
     [property: System.Text.Json.Serialization.JsonPropertyName("status")] string Status,
     [property: System.Text.Json.Serialization.JsonPropertyName("serie_sgs")] int Series,
@@ -373,4 +375,5 @@ internal sealed record BacenReference(
     [property: System.Text.Json.Serialization.JsonPropertyName("taxa_percentual_aa")] decimal? AnnualRate,
     [property: System.Text.Json.Serialization.JsonPropertyName("fonte")] string Source,
     [property: System.Text.Json.Serialization.JsonPropertyName("mensagem")] string? Message);
-internal sealed record AttendanceContractField(string Key, string Value, int Page, string Evidence);
+internal sealed record AttendanceContractField(string Key, string Value, int Page, string Evidence,
+    IReadOnlyList<string>? Sources = null);

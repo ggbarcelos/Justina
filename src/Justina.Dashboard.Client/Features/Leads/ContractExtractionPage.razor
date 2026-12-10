@@ -137,6 +137,24 @@
                 <div>
                     <h2 class="extraction-index__title">Resumo da conferência</h2>
                     <div class="extraction-metrics"><div><strong>@FilledCount</strong><span>Campos do contrato preenchidos</span></div><div><strong>@PendingCount</strong><span>Campos do contrato a preencher</span></div></div>
+                    @if (_extraction.Fields?.SourceMetrics is { } sourceMetrics)
+                    {
+                        <section class="extraction-source-summary" aria-labelledby="source-summary-title">
+                            <h3 id="source-summary-title">Participação na extração</h3>
+                            <p>Campos finais cuja evidência está presente em cada leitura:</p>
+                            <dl>
+                                <div><dt>Texto do PDF</dt><dd>@sourceMetrics.PdfTextFields / @sourceMetrics.TotalFields · @SourcePercentage(sourceMetrics.PdfTextFields, sourceMetrics.TotalFields)</dd></div>
+                                <div><dt>OCR</dt><dd>@sourceMetrics.OcrFields / @sourceMetrics.TotalFields · @SourcePercentage(sourceMetrics.OcrFields, sourceMetrics.TotalFields)</dd></div>
+                                <div><dt>IA aceita</dt><dd>@sourceMetrics.AiAcceptedFields / @sourceMetrics.TotalFields · @SourcePercentage(sourceMetrics.AiAcceptedFields, sourceMetrics.TotalFields)</dd></div>
+                            </dl>
+                            <p class="extraction-source-summary__note">@sourceMetrics.AiAcceptedFields de @sourceMetrics.AiProposedFields propostas da IA passaram pela validação de evidência. A IA acrescentou @FormatFieldCount(sourceMetrics.AiAddedFields) que a leitura local não encontrou.</p>
+                            <p class="extraction-source-summary__note">As fontes podem se sobrepor. As métricas mostram participação e aceitação no validador, não taxa de acerto.</p>
+                        </section>
+                    }
+                    else if (_extraction.Fields is not null)
+                    {
+                        <p class="extraction-meta">Esta extração ainda não registra a origem de cada campo. A atribuição aparecerá nas próximas extrações.</p>
+                    }
                     <p class="extraction-meta">Encaminhamentos e observações são preenchidos pela equipe e não entram nesta contagem.</p>
                     <p class="extraction-meta">Todos os valores devem ser conferidos no documento.</p>
                     @if (_extraction.Review?.SavedAt is DateTimeOffset savedAt)
@@ -175,6 +193,10 @@
                                                 {
                                                     <p>@value</p>
                                                     <span class="extraction-source-tag">@(correction is not null ? "Revisado manualmente" : "Extraído do contrato")</span>
+                                                    @if (original?.Sources is { Count: > 0 } sources)
+                                                    {
+                                                        <span class="extraction-source-tag extraction-source-tag--origin">Etapas automáticas: @SourceLabels(sources)</span>
+                                                    }
                                                 }
                                                 else
                                                 {

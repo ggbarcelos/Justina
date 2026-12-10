@@ -363,6 +363,14 @@
 .extraction-metrics div { background: #f1f6f2; border-radius: .5rem; padding: .75rem; display: grid; gap: .1rem; }
 .extraction-metrics strong { color: var(--extraction-brand); font-size: 1.45rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .extraction-metrics span { color: var(--extraction-muted); font-size: .75rem; }
+.extraction-source-summary { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--extraction-rule); }
+.extraction-source-summary h3 { margin: 0; color: var(--extraction-brand); font-size: .88rem; }
+.extraction-source-summary p { color: var(--extraction-muted); font-size: .74rem; line-height: 1.45; margin: .45rem 0 0; }
+.extraction-source-summary dl { display: grid; gap: .45rem; margin: .75rem 0; }
+.extraction-source-summary dl div { display: flex; justify-content: space-between; gap: .5rem; }
+.extraction-source-summary dt { color: var(--extraction-muted); font-size: .75rem; }
+.extraction-source-summary dd { color: var(--extraction-ink); font-size: .75rem; font-weight: 680; font-variant-numeric: tabular-nums; text-align: end; }
+.extraction-source-summary .extraction-source-summary__note { font-size: .7rem; }
 .extraction-index a { color: var(--extraction-ink); line-height: 1.35; padding: .6rem .5rem; }
 .extraction-sheet { border: 0; background: transparent; display: grid; gap: 1rem; }
 .extraction-section { background: #fff; border: 1px solid var(--extraction-rule); border-radius: .8rem; padding: 1.4rem 1.5rem .6rem; }
@@ -375,6 +383,7 @@
 .extraction-field { align-items: start; gap: 1rem; }
 .extraction-value { line-height: 1.5; font-weight: 600; }
 .extraction-source-tag { display: inline-block; margin-top: .35rem; color: #436d59; font-size: .72rem; font-weight: 600; }
+.extraction-source-tag--origin { margin-inline-start: .65rem; color: var(--extraction-muted); font-weight: 500; }
 .extraction-pending { color: #795715; background: #fff5df; border-radius: .35rem; display: inline-block; font-size: .8rem; font-weight: 650; padding: .2rem .5rem; }
 .extraction-edit { border-color: #cbded2; min-inline-size: 5rem; }
 .extraction-editor { padding: 1.1rem; margin-block: .8rem; gap: .55rem; }

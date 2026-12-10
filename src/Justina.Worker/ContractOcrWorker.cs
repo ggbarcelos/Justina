@@ -95,6 +95,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
             await using var download = await storage.DownloadAsync(job.ObjectKey, deadline.Token);
             var ocr = await LocalContractOcr.ReadAsync(
                 download.Content, job.SizeBytes, job.Sha256Checksum, DateOnly.FromDateTime(now.Date), deadline.Token);
+            var locallyAttributed = ContractExtractionAttribution.Apply(ocr.Fields, ocr.Pages);
             var grant = new PermissionGrant(JustinaAdministrationCatalog.ModuleKeys.Ai,
                 JustinaAdministrationCatalog.ResourceKeys.Document, JustinaAdministrationCatalog.ActionKeys.ExtractDocument);
             var partnerMatches = await (from user in db.AdminUsers
@@ -107,7 +108,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                     user.Audience == AdministrativeAudiences.Internal && user.State == "active", deadline.Token);
             if (internalUploader)
             {
-                result = JsonSerializer.Serialize(ocr.Fields);
+                result = JsonSerializer.Serialize(locallyAttributed);
             }
             else
             {
@@ -134,7 +135,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                                     user.PartnerContactId == contact.Id)), deadline.Token) ||
                         !await permissions.IsAllowedAsync(job.UploadedByUserId, grant, deadline.Token))
                         throw new ContractOcrException("ai_not_authorized");
-                    localAfterAiFailure = ocr.Fields;
+                    localAfterAiFailure = locallyAttributed;
                     response = await ai.ExtractAsync(key, settings.Model, settings.Prompt, ocr.Pages, deadline.Token);
                 }
                 finally
@@ -152,7 +153,11 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
                         job.DocumentId, response.FailureCode, response.FinishReason);
                     throw new ContractOcrException(response.FailureCode ?? "ai_invalid_response");
                 }
-                result = JsonSerializer.Serialize(AiEvidenceValidator.Merge(ocr.Fields, ocr.Pages, response.Fields, response.Pending));
+                var merge = AiEvidenceValidator.MergeWithDiagnostics(ocr.Fields, ocr.Pages, response.Fields, response.Pending);
+                var proposedFieldCount = response.Fields.Where(field => ContractFieldExtractor.IsExtractionField(field.Key))
+                    .Select(field => field.Key).Distinct(StringComparer.Ordinal).Count();
+                result = JsonSerializer.Serialize(ContractExtractionAttribution.Apply(merge.Fields, ocr.Pages,
+                    merge.AcceptedAiFields, proposedFieldCount, ocr.Fields.Extracted));
                 aiSucceeded = true;
                 aiCost = response.CostUsd;
             }

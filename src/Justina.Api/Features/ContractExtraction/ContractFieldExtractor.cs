@@ -4,10 +4,13 @@ using System.Text.RegularExpressions;
 
 namespace Justina.Api.Features.ContractExtraction;
 
-public sealed record ExtractedContractField(string Key, string Value, int Page, string Evidence);
+public sealed record ExtractedContractField(string Key, string Value, int Page, string Evidence,
+    IReadOnlyList<string>? Sources = null);
+public sealed record ContractExtractionSourceMetrics(int TotalFields, int PdfTextFields, int OcrFields,
+    int AiAcceptedFields, int AiProposedFields, int AiAddedFields);
 public sealed record ContractFields(ExtractedContractField[] Extracted, string[] Pending,
     IReadOnlyDictionary<string, string>? PendingReasons = null, bool AiUnavailable = false,
-    ExtractedContractField[]? Candidates = null);
+    ExtractedContractField[]? Candidates = null, ContractExtractionSourceMetrics? SourceMetrics = null);
 public sealed record AiPendingField(string Key, string Reason);
 public sealed record ContractPageText(string Text, string? RecognizedText = null, string? AlternateRecognizedText = null,
     string? RawText = null, string? FocusedRecognizedText = null, string? PartiesRecognizedText = null)
