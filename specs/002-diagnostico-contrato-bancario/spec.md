@@ -91,6 +91,7 @@ Como parceiro comercial, quero acompanhar o andamento do diagnóstico dos meus l
 - **FR-008** — Desativar a abertura e o avanço de agendamentos originados pelo CRM também nos acessos diretos. A transição deve preservar dados históricos e tratar operações de convite ainda pendentes.
 - **FR-009** — Controlar acesso por perfil e vínculo a contratos, anexos, rascunhos, dados extraídos e PDFs. Preservar autoria, versões e histórico sem expor conteúdo bancário em registros técnicos ou mensagens de erro.
 - **FR-010** — Usar uma tabela do banco de dados da Justina como registro operacional dos dados estruturados do contrato. Vincular os dados ao atendimento e à versão do PDF que os originou, preservar o valor extraído e sua evidência quando houver correção humana e usar a revisão vigente como base do diagnóstico. O arquivo Excel serve como referência de campos.
+- **FR-011** — Na conferência interna, informar por campo se a evidência da extração aparece no texto do PDF, no OCR ou em uma proposta da IA aceita pela validação. Apresentar a cobertura percentual de cada fonte sobre os campos extraídos, a proporção de propostas da IA aceitas e quantos campos a IA acrescentou além da leitura local. Indicar que as fontes podem se sobrepor e que esses percentuais não medem acurácia. Não armazenar nem exibir a transcrição bruta do OCR.
 
 ### Mapeamento do espelho de contratos
 

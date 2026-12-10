@@ -117,6 +117,20 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private static string FieldLabel(string key) => Groups.SelectMany(group => group.Fields)
         .FirstOrDefault(field => field.Key == key)?.Label ?? key;
 
+    private static string SourcePercentage(int count, int total) => total > 0
+        ? $"{(int)Math.Round(100m * count / total, MidpointRounding.AwayFromZero)}%"
+        : "—";
+
+    private static string FormatFieldCount(int count) => count == 1 ? "1 campo" : $"{count} campos";
+
+    private static string SourceLabels(IReadOnlyList<string> sources) => string.Join(" · ", sources.Select(source => source switch
+    {
+        "pdf_text" => "Texto do PDF",
+        "ocr" => "OCR",
+        "ai" => "proposta da IA aceita",
+        _ => null
+    }).Where(label => label is not null));
+
     internal static string Url(Guid attendanceId, Guid? documentId = null) => documentId is Guid id
         ? $"/attendances/{attendanceId:D}/documents/{id:D}/contract-extraction"
         : $"/attendances/{attendanceId:D}/contract-extraction";

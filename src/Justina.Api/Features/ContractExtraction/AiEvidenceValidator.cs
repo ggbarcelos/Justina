@@ -3,7 +3,13 @@ namespace Justina.Api.Features.ContractExtraction;
 /// <summary>Accepts only model proposals supported by the indicated OCR or native text page.</summary>
 public static class AiEvidenceValidator
 {
+    public sealed record MergeResult(ContractFields Fields, IReadOnlyList<ExtractedContractField> AcceptedAiFields);
+
     public static ContractFields Merge(ContractFields local, IReadOnlyList<ContractPageText> pages,
+        IEnumerable<ExtractedContractField> proposals, IEnumerable<AiPendingField>? aiPending = null)
+        => MergeWithDiagnostics(local, pages, proposals, aiPending).Fields;
+
+    public static MergeResult MergeWithDiagnostics(ContractFields local, IReadOnlyList<ContractPageText> pages,
         IEnumerable<ExtractedContractField> proposals, IEnumerable<AiPendingField>? aiPending = null)
     {
         var proposed = proposals.ToArray();
@@ -15,6 +21,7 @@ public static class AiEvidenceValidator
 
         var localByKey = local.Extracted.ToDictionary(field => field.Key, StringComparer.Ordinal);
         var conflicts = new HashSet<string>(StringComparer.Ordinal);
+        var acceptedAiFields = new List<ExtractedContractField>();
         var reasons = (aiPending ?? []).Where(item => ContractFieldExtractor.IsExtractionField(item.Key) &&
                 item.Reason is "absent" or "unreadable" or "ambiguous" or "conflicting")
             .GroupBy(item => item.Key, StringComparer.Ordinal)
@@ -49,7 +56,11 @@ public static class AiEvidenceValidator
                 conflicts.Add(group.Key);
                 reasons[group.Key] = "conflicting";
             }
-            else localByKey[group.Key] = proposal;
+            else
+            {
+                localByKey[group.Key] = proposal;
+                acceptedAiFields.Add(proposal);
+            }
         }
 
         // Report unusable proposals without storing their unverified values or evidence.
@@ -75,8 +86,13 @@ public static class AiEvidenceValidator
         var retained = VerifiedCandidates(pages, (local.Candidates ?? [])
             .Concat(local.Extracted).Concat(candidates.SelectMany(group => group))
             .Where(field => pending.Contains(field.Key, StringComparer.Ordinal)));
-        return new ContractFields(localByKey.Values.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(),
+        var fields = new ContractFields(localByKey.Values.OrderBy(field => field.Key, StringComparer.Ordinal).ToArray(),
             pending, reasons, local.AiUnavailable, retained);
+        var finalByKey = fields.Extracted.ToDictionary(field => field.Key, StringComparer.Ordinal);
+        var accepted = acceptedAiFields.DistinctBy(field => field.Key, StringComparer.Ordinal)
+            .Where(field => finalByKey.TryGetValue(field.Key, out var final) &&
+                Equivalent(field.Key, field.Value, final.Value)).ToArray();
+        return new MergeResult(fields, accepted);
     }
 
     internal static ExtractedContractField[] VerifiedCandidates(IReadOnlyList<ContractPageText> pages,
@@ -129,6 +145,8 @@ public static class AiEvidenceValidator
          TryMoney(left, out var leftAmount) && TryMoney(right, out var rightAmount) && leftAmount == rightAmount) ||
         (key is "contract_interest_period" && ContractFieldExtractor.EquivalentInterestPeriods(left, right)) ||
         (key is "interest_regime" && ContractAnalysisReadiness.ExplicitFixedRate(left) && ContractAnalysisReadiness.ExplicitFixedRate(right));
+
+    internal static bool ContainsEvidence(string? source, string evidence) => Contains(source, evidence);
 
     internal static bool TryMoney(string value, out decimal amount)
     {
