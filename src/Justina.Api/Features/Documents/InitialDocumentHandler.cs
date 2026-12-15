@@ -26,7 +26,8 @@ public sealed record InitialDocumentResponse(
     long SizeBytes,
     string State,
     bool IsBankContract = false,
-    string Category = "other");
+    string Category = "other", bool ReviewCompleted = false,
+    string? ContractNumber = null, bool WorkbookAvailable = false);
 
 public sealed record ContractExtractionResponse(
     Guid DocumentId, string Status, string? FailureCode, ContractFields? Fields, ContractReviewView Review, bool CanEdit,
@@ -297,6 +298,42 @@ public sealed class InitialDocumentHandler(
         }
     }
 
+    private sealed record WorkbookRow(Guid DocumentId, string Category, string Status, string? ResultJson,
+        ContractReviewRevision? Review)
+    {
+        public string? Number()
+        {
+            var correction = ContractReviewView.From(Review).Fields.FirstOrDefault(f => f.Key == "contract_number");
+            if (correction is not null) return correction.Value;
+            return ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(ResultJson)?
+                .Extracted.FirstOrDefault(f => f.Key == "contract_number")?.Value;
+        }
+    }
+
+    private Task<List<WorkbookRow>> LoadWorkbookRowsAsync(Guid attendanceId, CancellationToken cancellationToken) =>
+        dbContext.ContractExtractions.AsNoTracking()
+            .Where(e => e.Document.AttendanceId == attendanceId && dbContext.Attendances.Any(a => a.Id == attendanceId && !a.IsDeleted))
+            .OrderBy(e => e.Document.UploadedAt).ThenBy(e => e.DocumentId)
+            .Select(e => new WorkbookRow(e.DocumentId, e.Document.Category, e.Status, e.ResultJson,
+                dbContext.ContractReviewRevisions.Where(r => r.DocumentId == e.DocumentId)
+                    .OrderByDescending(r => r.Revision).FirstOrDefault()))
+            .ToListAsync(cancellationToken);
+
+    private static string WorkbookPrefix(Guid attendanceId, List<WorkbookRow> rows)
+    {
+        var fingerprint = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            rows.Select(r => new { r.DocumentId, r.Status, Revision = r.Review?.Revision })));
+        return $"consolidacoes/{attendanceId:N}/{Convert.ToHexString(fingerprint)}/";
+    }
+
+    private Task<DocumentObjectCleanupEntity?> FindWorkbookAsync(string bucket, string prefix, CancellationToken cancellationToken)
+    {
+        return dbContext.DocumentObjectCleanupIntents
+            .Where(i => i.BucketName == bucket && i.ObjectKey.StartsWith(prefix) &&
+                i.State == DocumentObjectCleanupEntity.CompletedState && i.AttemptCount == 0)
+            .OrderByDescending(i => i.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<IResult> ExportContractsAsync(HttpContext context, Guid attendanceId, CancellationToken cancellationToken)
     {
         if (!TryGetActor(context, out var actor)) return Results.Unauthorized();
@@ -304,15 +341,46 @@ public sealed class InitialDocumentHandler(
             !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser))
             return Results.Forbid();
 
-        var rows = await dbContext.ContractExtractions.AsNoTracking()
-            .Where(e => e.Document.AttendanceId == attendanceId && dbContext.Attendances.Any(a => a.Id == attendanceId && !a.IsDeleted))
-            .OrderBy(e => e.Document.UploadedAt).ThenBy(e => e.DocumentId)
-            .Select(e => new CommercialWorkbook.Source(e.Document.Category, e.Status, e.ResultJson))
-            .ToListAsync(cancellationToken);
-        if (!rows.Any(r => r.Category != "statement")) return Results.NotFound();
+        var rows = await LoadWorkbookRowsAsync(attendanceId, cancellationToken);
         context.Response.Headers.CacheControl = "no-store";
-        return Results.File(CommercialWorkbook.Create(rows),
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"contratos-{attendanceId:N}.xlsx");
+        if (!rows.Any(r => r.Category != "statement")) return Results.NotFound();
+        if (rows.Any(r => r.Category != "statement" ? r.Review?.Completed != true :
+            r.Status is not (ContractExtractionEntity.Ready or ContractExtractionEntity.Failed)))
+            return Results.Conflict(new { code = "review_pending" });
+
+        if (!TryGetStorageSettings(out var bucket)) return Results.StatusCode(503);
+        const string mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        var prefix = WorkbookPrefix(attendanceId, rows);
+        var intent = await FindWorkbookAsync(bucket, prefix, cancellationToken);
+        try
+        {
+            if (HttpMethods.IsGet(context.Request.Method))
+            {
+                if (intent?.State != DocumentObjectCleanupEntity.CompletedState) return Results.NotFound();
+                var download = await storageClient.DownloadAsync(intent.ObjectKey, cancellationToken);
+                context.Response.RegisterForDisposeAsync(download);
+                return Results.File(download.Content, mime, $"contratos-{attendanceId:N}.xlsx");
+            }
+            if (intent is not null) return Results.Ok(new { saved = true });
+            var key = $"{prefix}{Guid.NewGuid():N}.xlsx";
+            intent = new DocumentObjectCleanupEntity(Guid.NewGuid(), bucket, key, timeProvider.GetUtcNow());
+            dbContext.DocumentObjectCleanupIntents.Add(intent);
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            var sources = rows.Select(r => new CommercialWorkbook.Source(r.Category, r.Status, r.ResultJson,
+                ContractReviewView.From(r.Review).Fields)).ToArray();
+            using var content = new MemoryStream(CommercialWorkbook.Create(sources));
+            await storageClient.UploadAsync(key, content, mime, cancellationToken);
+            if (!await dbContext.Attendances.AnyAsync(a => a.Id == attendanceId && !a.IsDeleted, cancellationToken))
+                return Results.NotFound();
+            intent.MarkCompleted();
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return Results.Ok(new { saved = true });
+        }
+        catch (Exception ex) when (IsStorageFailure(ex, cancellationToken) || IsPersistenceFailure(ex, cancellationToken))
+        {
+            return Results.StatusCode(503);
+        }
     }
 
     public async Task<IResult> GetContractExtractionAsync(
@@ -408,6 +476,18 @@ public sealed class InitialDocumentHandler(
                 item.Category != "statement" && dbContext.ContractExtractions.Any(extraction => extraction.DocumentId == item.Id), item.Category))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
+        if (actor.Audience == PublicAudience.Internal && context.Request.Query["review"] == "true")
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var rows = await LoadWorkbookRowsAsync(attendanceId, cancellationToken);
+            var contracts = rows.Where(r => r.Category != "statement").ToDictionary(r => r.DocumentId);
+            var available = contracts.Count > 0 && contracts.Values.All(r => r.Review?.Completed == true) &&
+                TryGetStorageSettings(out var bucket) &&
+                await FindWorkbookAsync(bucket, WorkbookPrefix(attendanceId, rows), cancellationToken) is not null;
+            documents = documents.Select(d => contracts.TryGetValue(d.DocumentId, out var row)
+                ? d with { ReviewCompleted = row.Review?.Completed == true, ContractNumber = row.Number(), WorkbookAvailable = available }
+                : d).ToArray();
+        }
         if (!showChecklist)
         {
             documents = documents.Select(document => document with { ItemId = null, State = DocumentEntity.ReceivedState }).ToArray();

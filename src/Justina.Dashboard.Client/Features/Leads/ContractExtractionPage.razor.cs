@@ -48,6 +48,45 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         ])
     ];
 
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    private int CurrentIndex => Array.FindIndex(_contracts, c => c.DocumentId == _document?.DocumentId);
+    private int CompletedCount => _contracts.Count(c => c.ReviewCompleted);
+    private bool _consolidating;
+    private bool _savedWorkbook;
+    private string? _workbookError;
+
+    private void NavigateToContract(int index)
+    {
+        if (_editingKey is null && !_consolidating && !_completing && index >= 0 && index < _contracts.Length)
+            Navigation.NavigateTo(Url(AttendanceId, _contracts[index].DocumentId));
+    }
+
+    private async Task ConsolidateAsync()
+    {
+        if (_request is null || _consolidating || CompletedCount != _contracts.Length) return;
+        var token = _request.Token;
+        _consolidating = true;
+        _workbookError = null;
+        try
+        {
+            var result = await _api.ConsolidateAsync(AttendanceId, token);
+            if (token.IsCancellationRequested) return;
+            _savedWorkbook = result.IsSuccess;
+            if (!result.IsSuccess)
+                _workbookError = result.StatusCode == HttpStatusCode.Conflict
+                    ? "Ainda há revisões ou extratos em processamento. Atualize a conferência."
+                    : "Não foi possível salvar a planilha. Tente novamente.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            if (!token.IsCancellationRequested) _workbookError = "Falha ao consolidar. Tente novamente.";
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested) _consolidating = false;
+        }
+    }
+
     private InternalLeadApiClient _api = default!;
     private CancellationTokenSource? _request;
     private AttendanceDocument? _document;
@@ -83,6 +122,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
             }
 
             _extraction = extraction with { Review = response.Value, CanEdit = false };
+            _contracts[CurrentIndex] = document with { ReviewCompleted = true, ContractNumber = FieldValue("contract_number") };
             _saveMessage = null;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
@@ -158,6 +198,8 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         var token = _request.Token;
         var attendanceId = AttendanceId;
         var documentId = DocumentId;
+        _consolidating = _savedWorkbook = false;
+        _workbookError = null;
         _document = null;
         _extraction = null;
         _leadName = _error = _saveMessage = _saveError = _editingKey = null;
@@ -170,7 +212,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         try
         {
             var attendanceTask = _api.GetAttendanceAsync(attendanceId, token);
-            var documentsTask = _api.GetDocumentsAsync(attendanceId, token);
+            var documentsTask = _api.GetDocumentsAsync(attendanceId, token, review: true);
             await Task.WhenAll(attendanceTask, documentsTask);
             token.ThrowIfCancellationRequested();
             var attendance = await attendanceTask;
@@ -205,6 +247,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
             }
 
             _contracts = documents.Value.Where(item => item.IsBankContract).ToArray();
+            _savedWorkbook = contract.WorkbookAvailable;
             _document = contract;
             _extraction = response.Value;
             _originals = response.Value.Fields?.Extracted.ToDictionary(item => item.Key) ?? [];

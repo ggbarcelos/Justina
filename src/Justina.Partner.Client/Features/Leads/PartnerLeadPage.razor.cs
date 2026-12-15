@@ -420,6 +420,10 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         }
     }
 
+    private static string PdfSize(long bytes) =>
+        (bytes < 1048576 ? Math.Max(1, bytes / 1024d).ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + " KB"
+            : (bytes / 1048576d).ToString("N1", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + " MB");
+
     private void SelectContract(InputFileChangeEventArgs args)
     {
         _tooManyContracts = args.FileCount > 10;

@@ -131,6 +131,41 @@ public sealed class LeadDocumentRegistrationTests
                     new("current_balance", statement ? "R$ 450,00" : "R$ 999,00", 1, "Saldo")], []));
             }
             await db.SaveChangesAsync(ct);
+            var contracts = jobs.Where(j => j.Document.Category == "bank_contract").ToArray();
+            using var first = await client.GetAsync($"{path}/documents/{contracts[0].DocumentId}/contract-extraction", ct);
+            using var firstJson = JsonDocument.Parse(await first.Content.ReadAsStringAsync(ct));
+            Assert.True(firstJson.RootElement.GetProperty("canEdit").GetBoolean());
+            db.ContractReviewRevisions.Add(new ContractReviewRevision(contracts[^1].DocumentId, 1,
+                admin.AdminUserId, DateTimeOffset.UtcNow, "[]", completed: true));
+            await db.SaveChangesAsync(ct);
+            using var detail = await partner.Client.GetAsync(path, ct);
+            using var detailJson = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(ct));
+            Assert.Equal("ready_for_review", detailJson.RootElement.GetProperty("diagnosisStatus").GetString());
+            using var blocked = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                $"{path}/contracts.xlsx", csrf, new { }, ct);
+            Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+            foreach (var contract in contracts.SkipLast(1))
+                db.ContractReviewRevisions.Add(new ContractReviewRevision(contract.DocumentId, 1,
+                    admin.AdminUserId, DateTimeOffset.UtcNow, JsonSerializer.Serialize(new ContractReviewField[] {
+                        new("notes", "Retornar amanhã", null), new("institution", "Banco revisado", "Página 1")
+                    }), completed: true));
+            await db.SaveChangesAsync(ct);
+            using var absent = await client.GetAsync($"{path}/contracts.xlsx", ct);
+            Assert.Equal(HttpStatusCode.NotFound, absent.StatusCode);
+            using var saved = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                $"{path}/contracts.xlsx", csrf, new { }, ct);
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            using var repeated = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                $"{path}/contracts.xlsx", csrf, new { }, ct);
+            Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+            using var list = await client.GetAsync($"{path}/documents?review=true", ct);
+            list.EnsureSuccessStatusCode();
+            var items = JsonSerializer.Deserialize<InitialDocumentResponse[]>(await list.Content.ReadAsStringAsync(ct), JsonSerializerOptions.Web)!;
+            Assert.Equal(7, items.Count(d => d.ReviewCompleted && d.WorkbookAvailable && d.ContractNumber is not null));
+            var upload = factory.ExternalTransport.Requests.Last();
+            Assert.EndsWith(".xlsx", upload.Uri!.AbsolutePath);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.OK) {
+                Content = new ByteArrayContent(upload.Content) });
             using var export = await client.GetAsync($"{path}/contracts.xlsx", ct);
             Assert.Equal(HttpStatusCode.OK, export.StatusCode);
             using var zip = new ZipArchive(new MemoryStream(await export.Content.ReadAsByteArrayAsync(ct)));
@@ -143,21 +178,15 @@ public sealed class LeadDocumentRegistrationTests
             foreach (var row in rows)
             {
                 var cells = row.Elements(ns + "c").Select(c => c.Value).ToArray();
-                Assert.Equal(10, cells.Length);
+                Assert.Equal(17, cells.Length);
                 Assert.Equal("=1+2", cells[0]);
                 Assert.Equal(cells[1] == "003" ? "R$ 450,00" : "", cells[9]);
             }
             Assert.Single(rows, r => r.Value.Contains("R$ 450,00"));
-            var contracts = jobs.Where(j => j.Document.Category == "bank_contract").ToArray();
-            using var first = await client.GetAsync($"{path}/documents/{contracts[0].DocumentId}/contract-extraction", ct);
-            using var firstJson = JsonDocument.Parse(await first.Content.ReadAsStringAsync(ct));
-            Assert.True(firstJson.RootElement.GetProperty("canEdit").GetBoolean());
-            db.ContractReviewRevisions.Add(new ContractReviewRevision(contracts[^1].DocumentId, 1,
-                admin.AdminUserId, DateTimeOffset.UtcNow, "[]", completed: true));
-            await db.SaveChangesAsync(ct);
-            using var detail = await partner.Client.GetAsync(path, ct);
-            using var detailJson = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(ct));
-            Assert.Equal("ready_for_review", detailJson.RootElement.GetProperty("diagnosisStatus").GetString());
+            Assert.NotNull(zip.GetEntry("xl/styles.xml"));
+            Assert.Contains("Banco revisado", xml.Root!.Value);
+            using var decisions = zip.GetEntry("xl/worksheets/sheet3.xml")!.Open();
+            Assert.Contains("Retornar amanhã", XDocument.Load(decisions).Root!.Value);
             using var deleted = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Delete,
                 $"{path}/lead?expectedVersion=1", csrf, new { }, ct);
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
@@ -169,7 +198,11 @@ public sealed class LeadDocumentRegistrationTests
                 factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.NoContent));
                 Assert.True(await cleanup.ProcessOneAsync(documentId, ct));
             }
-            Assert.Equal(18, factory.ExternalTransport.Requests.Count);
+            var workbook = await db.DocumentObjectCleanupIntents.AsNoTracking()
+                .SingleAsync(i => i.ObjectKey.StartsWith($"consolidacoes/{id:N}/"), ct);
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.NoContent));
+            Assert.True(await cleanup.ProcessOneAsync(workbook.Id, ct));
+            Assert.Equal(21, factory.ExternalTransport.Requests.Count);
         }
         finally
         {

@@ -415,5 +415,32 @@
     .extraction-edit { min-block-size: 2.75rem; }
 }
 
-.batch-links { flex-wrap: wrap; gap: .75rem; }
-.batch-links [aria-current] { font-weight: 700; text-decoration: underline; }
+
+.contract-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+    padding: 1rem;
+    margin-block: 1rem;
+    background: var(--extraction-wash);
+    border-radius: .85rem;
+    color: var(--extraction-brand);
+}
+.contract-switch progress { display: block; margin-top: .35rem; height: .5rem; accent-color: var(--extraction-brand); }
+.contract-picker { flex: 1 1 22rem; min-width: 0; display: grid; grid-template-columns: 2.75rem minmax(0,1fr) 2.75rem; gap: .4rem; }
+.contract-picker > *, .team-input {
+    min-height: 2.85rem;
+    border: 1px solid #99b6a9;
+    border-radius: .55rem;
+    color: var(--extraction-brand);
+    background: white;
+    font: inherit;
+    cursor: pointer;
+}
+.contract-picker button { font-size: 1.6rem; }
+.contract-picker select { padding-inline: .5rem; font-size: .9rem; font-weight: 600; }
+.contract-picker :disabled, .team-input:disabled { opacity: .55; cursor: default; }
+.contract-picker :enabled:hover, .team-input:enabled:hover { border-color: var(--extraction-brand); box-shadow: 0 0 0 2px #13513b20; }
+.team-note { padding: .85rem 1rem; background: var(--extraction-wash); color: var(--extraction-muted); }
+.team-input { width: 100%; padding: .85rem; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }

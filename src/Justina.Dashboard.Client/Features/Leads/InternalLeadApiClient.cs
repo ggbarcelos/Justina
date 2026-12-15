@@ -75,8 +75,8 @@ internal sealed class InternalLeadApiClient(HttpClient http)
 
     public Task<LeadApiResponse<IReadOnlyList<AttendanceDocument>>> GetDocumentsAsync(
         Guid attendanceId,
-        CancellationToken cancellationToken) =>
-        SendAsync<IReadOnlyList<AttendanceDocument>>($"{Api}/attendances/{attendanceId:D}/documents", cancellationToken);
+        CancellationToken cancellationToken, bool review = false) =>
+        SendAsync<IReadOnlyList<AttendanceDocument>>($"{Api}/attendances/{attendanceId:D}/documents{(review ? "?review=true" : "")}", cancellationToken);
 
     public Task<LeadApiResponse<AttendanceContractExtraction>> GetContractExtractionAsync(
         Guid attendanceId, Guid documentId, CancellationToken cancellationToken) =>
@@ -94,6 +94,10 @@ internal sealed class InternalLeadApiClient(HttpClient http)
         SendJsonAsync<SuggestContractReviewField, ContractFieldSuggestionResult>(HttpMethod.Post,
             $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/review/suggestion",
             request, idempotencyKey: null, cancellationToken);
+
+    public Task<LeadApiResponse<object>> ConsolidateAsync(Guid attendanceId, CancellationToken token) =>
+        SendJsonAsync<object, object>(HttpMethod.Post, $"{Api}/attendances/{attendanceId:D}/contracts.xlsx",
+            new { }, null, token);
 
     public Task<LeadApiResponse<ContractReview>> CompleteContractReviewAsync(Guid attendanceId, Guid documentId,
         int expectedRevision, CancellationToken cancellationToken) =>
@@ -351,7 +355,8 @@ internal sealed record AttendanceDocument(
     long SizeBytes,
     string State,
     bool IsBankContract,
-    string Category = "other");
+    string Category = "other", bool ReviewCompleted = false,
+    string? ContractNumber = null, bool WorkbookAvailable = false);
 internal sealed record AttendanceContractExtraction(Guid DocumentId, string Status, string? FailureCode,
     AttendanceContractFields? Fields, ContractReview? Review = null, bool CanEdit = false, BacenReference? BacenReference = null);
 internal sealed record ContractReview(int Revision, DateTimeOffset? SavedAt, IReadOnlyList<ContractReviewField> Fields,
