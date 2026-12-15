@@ -41,7 +41,9 @@ public partial class ContractExtractionPage
                 if (response.Value?.Suggestion is not { } suggestion ||
                     JsonSerializer.Deserialize<Dictionary<string, AnswerItem>>(suggestion.Value) is not { } draft)
                 {
-                    _opinionMessage = "IA indisponível. Tente novamente ou preencha o parecer manualmente.";
+                    _opinionMessage = response.ErrorCode == "opinion_not_configured"
+                        ? "Configure a ação parecer-comercial no OpenRouter ou preencha o parecer manualmente."
+                        : "IA indisponível. Tente novamente ou preencha o parecer manualmente.";
                     return;
                 }
                 _opinion = draft;

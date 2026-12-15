@@ -376,6 +376,7 @@ public sealed class InitialDocumentTests
         Guid? usageId = null;
         Guid? opinionUsageId = null;
         AiPrompt? originalPrompt = null;
+        AiPrompt? originalOpinion = null;
         var configured = false;
         try
         {
@@ -454,6 +455,12 @@ public sealed class InitialDocumentTests
             usageId = charge.Id;
             Assert.Equal("completed", charge.Status);
 
+            originalOpinion = await db.Set<AiPrompt>().AsNoTracking().SingleAsync(p => p.Activity == CommercialOpinion.Activity, token);
+            Assert.Equal("openai/gpt-6-luna", originalOpinion.Model);
+            Assert.Equal(CommercialOpinion.InitialPrompt, originalOpinion.Prompt);
+            await db.Set<AiPrompt>().Where(p => p.Activity == CommercialOpinion.Activity)
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.Model, "test/opinion-only")
+                    .SetProperty(p => p.Prompt, "Parecer personalizado"), token);
             var opinionRequest = request with { operationId = Guid.NewGuid(), key = "opinion_draft", candidates = [] };
             using var early = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, path, csrf, opinionRequest, token);
             Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
@@ -474,6 +481,13 @@ public sealed class InitialDocumentTests
                 opinionRequest with { expectedRevision = 1 }, token);
             Assert.Equal(HttpStatusCode.OK, opinion.StatusCode);
             Assert.Contains("pending", await opinion.Content.ReadAsStringAsync(token));
+            var opinionCall = factory.ExternalTransport.Requests.Single(item => item.Uri?.Host == "openrouter.ai" &&
+                System.Text.Encoding.UTF8.GetString(item.Content).Contains("test/opinion-only", StringComparison.Ordinal));
+            using var opinionSent = JsonDocument.Parse(opinionCall.Content);
+            var instructions = opinionSent.RootElement.GetProperty("messages")[0].GetProperty("content").GetString();
+            Assert.StartsWith("Parecer personalizado", instructions);
+            Assert.DoesNotContain("Prompt only for extraction", instructions);
+            Assert.Contains("pending", instructions);
             opinionUsageId = await db.Set<AiUsage>().Where(row => row.Activity == "parecer-comercial" &&
                 row.CostUsd == 0.018m).Select(row => row.Id).SingleAsync(token);
         }
@@ -481,6 +495,10 @@ public sealed class InitialDocumentTests
         {
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            if (originalOpinion is not null)
+                await db.Set<AiPrompt>().Where(p => p.Activity == CommercialOpinion.Activity)
+                    .ExecuteUpdateAsync(set => set.SetProperty(p => p.Model, originalOpinion.Model)
+                        .SetProperty(p => p.Prompt, originalOpinion.Prompt), token);
             if (opinionUsageId.HasValue)
                 await db.Set<AiUsage>().Where(row => row.Id == opinionUsageId).ExecuteDeleteAsync(token);
             if (usageId.HasValue)

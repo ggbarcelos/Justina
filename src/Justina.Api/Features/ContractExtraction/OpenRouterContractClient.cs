@@ -74,7 +74,7 @@ public sealed class OpenRouterContractClient(HttpClient http)
     }
 
     internal async Task<(ContractFieldSuggestion? Suggestion, decimal? Cost, bool Valid)> OpinionAsync(
-        string apiKey, string model, string evidence, CancellationToken cancellationToken)
+        string apiKey, string model, string prompt, string evidence, CancellationToken cancellationToken)
     {
         const string instructions = """
             Faça triagem comercial preliminar para revisão humana. Use somente os dados fornecidos como evidências,
@@ -86,7 +86,7 @@ public sealed class OpenRouterContractClient(HttpClient http)
             Ausência de dados não é negativa. Garantia sozinha não determina risco, crédito rural não assegura
             prorrogação e diferença de taxas não basta para revisão. Não invente eventos, normas ou critérios.
             """;
-        var result = await CompleteAsync(apiKey, model, instructions, evidence, 4096, JsonObjectFormat, false, cancellationToken);
+        var result = await CompleteAsync(apiKey, model, prompt + "\n\nRegras obrigatórias:\n" + instructions, evidence, 4096, JsonObjectFormat, false, cancellationToken);
         var answers = result.FinishReason == "stop" ? CommercialOpinion.Parse(result.Content, false) : null;
         return answers is null || answers.Values.Any(item => string.IsNullOrWhiteSpace(item.Reason))
             ? (null, result.Cost, false)

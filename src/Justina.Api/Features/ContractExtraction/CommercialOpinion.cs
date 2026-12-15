@@ -6,6 +6,26 @@ public sealed record OpinionAnswer(string Answer, string Reason);
 
 public static class CommercialOpinion
 {
+    public const string Activity = "parecer-comercial";
+
+    // Immutable seed for the migration. Future recommendations can evolve independently.
+    public const string InitialPrompt = """
+        Prepare uma triagem comercial de um único contrato bancário brasileiro para revisão da equipe jurídica.
+        Receba os dados já conferidos. Não refaça a extração. Use linguagem clara, objetiva e sem promessa de resultado.
+        Em cada justificativa, cite o campo e a fonte disponíveis, explique a relação com a resposta e identifique
+        quais informações faltam para concluir. Diferencie previsão contratual de fato ocorrido.
+
+        Alongamento do prazo: considere modalidade, finalidade, origem dos recursos, prazo, enquadramento rural,
+        cláusulas de prorrogação e renegociações documentadas. Não presuma incapacidade de pagamento.
+        Redução de juros: examine separadamente os remuneratórios e os moratórios, a periodicidade e o indexador.
+        Distinga multa de juros. Indique qual encargo fundamenta a resposta. Não compare taxas incompatíveis.
+        Perda de bens: avalie tipo de garantia, bens vinculados, valores e hipóteses de vencimento antecipado.
+        Classifique o risco uma única vez. Sem elementos para distinguir alto, médio ou nenhum dos dois, deixe pendente.
+        Defesa patrimonial: considere incapacidade de pagamento e cobrança apenas como cenário hipotético.
+        Identifique fundamentos documentados e lacunas, sem presumir processo, atraso ou situação dos bens.
+        Reserve a resposta negativa para impedimentos demonstrados, nunca para a simples falta de documentos.
+        """;
+
     public const string Draft = "opinion_draft";
     public const string Approved = "opinion_approved";
 

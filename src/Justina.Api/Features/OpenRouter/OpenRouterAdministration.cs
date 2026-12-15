@@ -28,6 +28,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         return new
         {
             balance, threshold, low = balance?.RemainingUsd <= threshold, recommendedContractPrompt = RecommendedContractPrompt.Text,
+            recommendedOpinionPrompt = CommercialOpinion.InitialPrompt,
             maxPromptCharacters = MaxPromptCharacters,
             prompts = await db.Set<AiPrompt>().OrderBy(x => x.Activity).ToArrayAsync(ct),
             recent = await usage.OrderByDescending(x => x.At).Take(100).ToArrayAsync(ct),
@@ -124,21 +125,51 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         decimal? cost = null;
         try
         {
-            using var message = new HttpRequestMessage(HttpMethod.Post, "https://openrouter.ai/api/v1/chat/completions");
-            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-            message.Content = JsonContent.Create(new
+            if (activity == CommercialOpinion.Activity)
             {
-                model = prompt.Model, max_tokens = 256,
-                provider = new { data_collection = "deny", zdr = true, allow_fallbacks = false },
-                messages = new[] { new { role = "system", content = prompt.Prompt },
-                    new { role = "user", content = "Exemplo fictício: responda apenas com uma demonstração curta, sem dados pessoais." } }
-            });
-            using var response = await clients.CreateClient("OpenRouterInference").SendAsync(message, ct);
-            response.EnsureSuccessStatusCode();
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-            if (body.TryGetProperty("usage", out var units) && units.TryGetProperty("cost", out var amount) &&
-                amount.ValueKind == JsonValueKind.Number && amount.TryGetDecimal(out var value)) cost = value;
-            answer = body.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
+                using var http = clients.CreateClient("OpenRouterInference");
+                const string example = """
+                    {"operation_title":{"Value":"Crédito rural de custeio","Source":"p. 1"},
+                     "extension_terms":{"Value":"Prorrogação sujeita a análise e comprovação de perdas","Source":"p. 2"},
+                     "default_interest":{"Value":"1% ao mês","Source":"p. 3"},
+                     "security_type":{"Value":"Penhor de safra","Source":"p. 4"}}
+                    """;
+                var result = await new OpenRouterContractClient(http).OpinionAsync(key, prompt.Model, prompt.Prompt, example, ct);
+                cost = result.Cost;
+                if (CommercialOpinion.Parse(result.Suggestion?.Value, false) is { } items)
+                {
+                    string Describe(string label, OpinionAnswer item)
+                    {
+                        var decision = item.Answer switch
+                        {
+                            "yes" => "Sim", "no" => "Não", "high" => "Alto", "medium" => "Médio",
+                            "neither" => "Nem alto nem médio", _ => "Informações insuficientes"
+                        };
+                        return $"{label} — {decision}\n{item.Reason}";
+                    }
+                    answer = string.Join("\n\n", Describe("Alongamento", items["extension"]),
+                        Describe("Redução de juros", items["reduction"]), Describe("Risco de perda de bens", items["risk"]),
+                        Describe("Defesa patrimonial", items["defense"]));
+                }
+            }
+            else
+            {
+                using var message = new HttpRequestMessage(HttpMethod.Post, "https://openrouter.ai/api/v1/chat/completions");
+                message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+                message.Content = JsonContent.Create(new
+                {
+                    model = prompt.Model, max_tokens = 256,
+                    provider = new { data_collection = "deny", zdr = true, allow_fallbacks = false },
+                    messages = new[] { new { role = "system", content = prompt.Prompt },
+                        new { role = "user", content = "Exemplo fictício: responda apenas com uma demonstração curta, sem dados pessoais." } }
+                });
+                using var response = await clients.CreateClient("OpenRouterInference").SendAsync(message, ct);
+                response.EnsureSuccessStatusCode();
+                var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+                if (body.TryGetProperty("usage", out var units) && units.TryGetProperty("cost", out var amount) &&
+                    amount.ValueKind == JsonValueKind.Number && amount.TryGetDecimal(out var value)) cost = value;
+                answer = body.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or
                                    InvalidOperationException or IndexOutOfRangeException or OperationCanceledException) { }

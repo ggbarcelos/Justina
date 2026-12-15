@@ -14,3 +14,7 @@ Cada prompt aceita até 100.000 caracteres. A API informa o limite ao painel e v
 O painel disponibiliza um prompt recomendado editável para a extração bancária. A migração substitui somente a versão curta previamente identificada, preservando configurações diferentes. Contrato de saída e validação de evidência continuam impostos pelo processamento; a edição do prompt não altera as permissões nem aciona testes pagos.
 
 O catálogo de escolha é consultado no OpenRouter em tempo de execução. A API expõe apenas modelos com endpoint de chat e IDs de texto das famílias Claude (Anthropic) e GPT (OpenAI). Dentro de cada família, compara a versão numérica do ID e retorna só a maior versão concreta; aliases `latest`, snapshots, variantes e versões antigas não entram na lista. Os preços exibidos são os valores atuais devolvidos pelo catálogo, por milhão de tokens. Configurações já salvas com modelos retirados da lista continuam visíveis para que o administrador possa migrá-las.
+
+## Configuração do parecer no OpenRouter
+
+A ação `parecer-comercial` tem modelo, prompt e consumo próprios. A migração cria a configuração com `openai/gpt-6-luna` e demonstração desabilitada, preservando configurações existentes. A equipe pode alterar o modelo e as orientações na administração. A API acrescenta regras obrigatórias de formato e evidência. A demonstração usa o mesmo processamento com dados fictícios. Sem configuração válida, a equipe pode preencher o parecer manualmente. A geração nunca recorre ao modelo ou ao prompt de `extracao-dados-bancarios`.

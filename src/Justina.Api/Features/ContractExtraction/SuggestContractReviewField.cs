@@ -73,12 +73,14 @@ internal sealed class SuggestContractReviewField(
         if (string.IsNullOrWhiteSpace(apiKey))
             return Results.Json(new { code = "review_ai_key_missing" }, statusCode: 503);
 
-        // Enabled controls the administrative sample. Use the same model as the extraction worker.
-        var model = await db.Set<AiPrompt>().AsNoTracking()
-            .Where(prompt => prompt.Activity == ExtractionActivity)
-            .Select(prompt => prompt.Model).SingleOrDefaultAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(model))
-            return Results.Json(new { code = "review_ai_model_missing" }, statusCode: 503);
+        // Enabled controls only the administrative demonstration.
+        var configurationKey = opinion ? CommercialOpinion.Activity : ExtractionActivity;
+        var action = await db.Set<AiPrompt>().AsNoTracking()
+            .SingleOrDefaultAsync(prompt => prompt.Activity == configurationKey, cancellationToken);
+        if (action is null || string.IsNullOrWhiteSpace(action.Model) ||
+            (opinion && !OpenRouterAdministration.IsValidPrompt(action.Prompt)))
+            return Results.Json(new { code = opinion ? "opinion_not_configured" : "review_ai_model_missing" }, statusCode: 503);
+        var model = action.Model;
 
         var uploader = extraction.UploadedByUserId;
         var internalUpload = await db.AdminUsers.AnyAsync(user => user.Id == uploader &&
@@ -94,7 +96,7 @@ internal sealed class SuggestContractReviewField(
                 return Results.Forbid();
         }
 
-        var activity = opinion ? "parecer-comercial" : Activity;
+        var activity = opinion ? CommercialOpinion.Activity : Activity;
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{activity}/{documentId:D}/{session.User.AdminUserId:D}/{request.OperationId:D}"));
         var usage = new AiUsage(new Guid(bytes.AsSpan(0, 16)), activity, model, clock.GetUtcNow(), null, "pending");
         db.Add(usage);
@@ -114,7 +116,7 @@ internal sealed class SuggestContractReviewField(
             using var http = clients.CreateClient("OpenRouterInference");
             var client = new OpenRouterContractClient(http);
             result = opinion
-                ? await client.OpinionAsync(apiKey, model, CommercialOpinion.Evidence(
+                ? await client.OpinionAsync(apiKey, model, action.Prompt, CommercialOpinion.Evidence(
                     JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson)!, view.Fields), cancellationToken)
                 : await client.SuggestAsync(apiKey, model, key, selected, cancellationToken);
         }
