@@ -134,17 +134,8 @@
                             <label for="answer-@question.Key">@question.Value</label>
                             <select id="answer-@question.Key" @bind="item.Answer">
                                 <option value="pending">Informações insuficientes</option>
-                                @if (question.Key == "risk")
-                                {
-                                    <option value="high">Alto</option>
-                                    <option value="medium">Médio</option>
-                                    <option value="neither">Nem alto nem médio</option>
-                                }
-                                else
-                                {
-                                    <option value="yes">Sim, existe probabilidade de viabilidade</option>
-                                    <option value="no">Não, contrato sem viabilidade</option>
-                                }
+                                <option value="yes">Sim, existe probabilidade de viabilidade</option>
+                                <option value="no">Não, contrato sem viabilidade</option>
                             </select>
                             <label for="reason-@question.Key">Justificativa interna</label>
                             <textarea id="reason-@question.Key" rows="3" maxlength="750" @bind="item.Reason" @bind:event="oninput"></textarea>
@@ -236,7 +227,7 @@
                     {
                         <p class="extraction-meta">Esta extração ainda não registra a origem de cada campo. A atribuição aparecerá nas próximas extrações.</p>
                     }
-                    <p class="extraction-meta">Encaminhamentos e observações são preenchidos pela equipe e não entram nesta contagem.</p>
+                    <p class="extraction-meta">Observações são preenchidas pela equipe e não entram nesta contagem.</p>
                     <p class="extraction-meta">Todos os valores devem ser conferidos no documento.</p>
                     @if (_extraction.Review?.SavedAt is DateTimeOffset savedAt)
                     {
@@ -261,7 +252,7 @@
                         <div class="extraction-section__heading"><h2 id="heading-@group.Anchor">@group.Title</h2><span>@group.Fields.Count(field => FieldValue(field.Key) is not null) / @group.Fields.Count preenchidos</span></div>
                         @if (group.Anchor == "encaminhamentos")
                         {
-                            <p class="team-note">Preenchimento da equipe · Registre os encaminhamentos antes de concluir a revisão. Eles serão incluídos na planilha consolidada.</p>
+                            <p class="team-note">Registre observações internas quando necessário. O parecer comercial será preenchido após a conclusão da revisão.</p>
                         }
                         <dl>
                             @foreach (var field in group.Fields)

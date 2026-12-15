@@ -316,7 +316,7 @@ public sealed class InitialDocumentHandler(
             .OrderBy(e => e.Document.UploadedAt).ThenBy(e => e.DocumentId)
             .Select(e => new WorkbookRow(e.DocumentId, e.Document.Category, e.Status, e.ResultJson,
                 dbContext.ContractReviewRevisions.Where(r => r.DocumentId == e.DocumentId)
-                    .OrderByDescending(r => r.Completed).ThenBy(r => r.Completed ? r.Revision : -r.Revision).FirstOrDefault()))
+                    .OrderByDescending(r => r.Completed).ThenByDescending(r => r.Revision).FirstOrDefault()))
             .ToListAsync(cancellationToken);
 
     private static string WorkbookPrefix(Guid attendanceId, List<WorkbookRow> rows)

@@ -158,7 +158,8 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
                         return $"{label} — {decision}\n{item.Reason}";
                     }
                     answer = string.Join("\n\n", Describe("Alongamento", items["extension"]),
-                        Describe("Redução de juros", items["reduction"]), Describe("Risco de perda de bens", items["risk"]),
+                        Describe("Redução de juros", items["reduction"]), Describe("Risco alto de perda de bens", items["high_risk"]),
+                        Describe("Risco médio de perda de bens", items["medium_risk"]),
                         Describe("Defesa patrimonial", items["defense"]));
                 }
             }

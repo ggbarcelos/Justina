@@ -331,7 +331,8 @@ public sealed class InitialDocumentTests
             {
                 extension = new OpinionAnswer("yes", "justificativa privada"),
                 reduction = new OpinionAnswer("no", "análise interna"),
-                risk = new OpinionAnswer("medium", "revisado"),
+                high_risk = new OpinionAnswer("no", "revisado"),
+                medium_risk = new OpinionAnswer("yes", "revisado"),
                 defense = new OpinionAnswer("yes", "revisado")
             });
             using var draft = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, opinionPath, csrf,
@@ -476,7 +477,7 @@ public sealed class InitialDocumentTests
             using var completed = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
                 $"{extractionPath}/review/complete", csrf, new { expectedRevision = 0, confirmPending = true }, token);
             Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
-            var pending = JsonSerializer.Serialize(new[] { "extension", "reduction", "risk", "defense" }
+            var pending = JsonSerializer.Serialize(new[] { "extension", "reduction", "high_risk", "medium_risk", "defense" }
                 .ToDictionary(key => key, _ => new OpinionAnswer("pending", "Falta evidência")));
             factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.OK)
             {

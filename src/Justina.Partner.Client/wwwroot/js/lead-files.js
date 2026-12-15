@@ -15,3 +15,9 @@ for (const name of ["dragover", "dragleave", "drop"]) {
         input.dispatchEvent(new Event("change", { bubbles: true }));
     });
 }
+
+window.justinaLeadFiles = {
+    focusCrm() {
+        document.getElementById("partner-lead-title")?.focus();
+    }
+};

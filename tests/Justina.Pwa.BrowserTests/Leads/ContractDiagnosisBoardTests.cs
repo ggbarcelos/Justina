@@ -69,8 +69,8 @@ public sealed class ContractDiagnosisBoardTests
                 {
                     Assert.True(completed);
                     Assert.Empty(candidates);
-                    suggestion = new { value = JsonSerializer.Serialize(new[] { "extension", "reduction", "risk", "defense" }
-                        .ToDictionary(k => k, k => new { Answer = k == "risk" ? "pending" : "yes", Reason = "Conferir cláusula" })), source = "IA" };
+                    suggestion = new { value = JsonSerializer.Serialize(new[] { "extension", "reduction", "high_risk", "medium_risk", "defense" }
+                        .ToDictionary(k => k, k => new { Answer = k == "medium_risk" ? "pending" : "yes", Reason = "Conferir cláusula" })), source = "IA" };
                 }
                 else if (key == "collateral")
                 {
@@ -102,7 +102,7 @@ public sealed class ContractDiagnosisBoardTests
                 if (key is "opinion_draft" or "opinion_approved")
                 {
                     Assert.True(completed);
-                    Assert.Contains(key == "opinion_draft" ? "pending" : "medium", value);
+                    Assert.Contains(key == "opinion_draft" ? "pending" : "no", value);
                 }
                 else if (key == "notes")
                 {
@@ -213,10 +213,10 @@ public sealed class ContractDiagnosisBoardTests
         var summary = page.GetByRole(AriaRole.Complementary, new() { Name = "Resumo da revisão" });
         await Assertions.Expect(summary.GetByText("3", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(summary.GetByText("12", new() { Exact = true })).ToBeVisibleAsync();
-        await Assertions.Expect(summary.GetByText("Encaminhamentos e observações são preenchidos pela equipe e não entram nesta contagem.")).ToBeVisibleAsync();
+        await Assertions.Expect(summary.GetByText("Observações são preenchidas pela equipe e não entram nesta contagem.")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Saldo devedor histórico", new() { Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByText("Outros dados extraídos", new() { Exact = true })).ToHaveCountAsync(0);
-        await Assertions.Expect(page.GetByText("Alongamento pelo MCR", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Alongamento pelo MCR", new() { Exact = true })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByText("Referência do Banco Central · série SGS 20769", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("12,9% ao ano · competência 2026-10 · consulta 2026-12-01", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Consultar fonte do Banco Central" }))
@@ -280,8 +280,8 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(page.GetByText("Rascunho da IA salvo. Confira as respostas.")).ToBeVisibleAsync();
         var publish = page.GetByRole(AriaRole.Button, new() { Name = "Aprovar e publicar para o parceiro" });
         await Assertions.Expect(publish).ToBeDisabledAsync();
-        await page.Locator("#answer-risk").SelectOptionAsync("medium");
-        await page.Locator("#reason-risk").FillAsync("Revisado pela equipe");
+        await page.Locator("#answer-medium_risk").SelectOptionAsync("no");
+        await page.Locator("#reason-medium_risk").FillAsync("Revisado pela equipe");
         await publish.ClickAsync();
         await Assertions.Expect(page.GetByText("Parecer publicado.")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Consolidar e gerar Excel" }).ClickAsync();

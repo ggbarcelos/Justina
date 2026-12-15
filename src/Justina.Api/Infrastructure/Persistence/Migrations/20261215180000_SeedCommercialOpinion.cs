@@ -10,7 +10,7 @@ public sealed class SeedCommercialOpinion : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql($"""
         INSERT INTO justina.ai_prompts ("Activity", "Model", "Prompt", "Enabled")
-        VALUES ('parecer-comercial', 'openai/gpt-6-luna', $prompt${CommercialOpinion.InitialPrompt}$prompt$, false)
+        VALUES ('parecer-comercial', 'openai/gpt-6-luna', $prompt${CommercialOpinion.PreviousPrompt}$prompt$, false)
         ON CONFLICT ("Activity") DO NOTHING;
         """);
 

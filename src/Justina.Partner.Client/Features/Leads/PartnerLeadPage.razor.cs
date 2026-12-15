@@ -32,9 +32,10 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private IReadOnlyList<IBrowserFile> _contracts = [];
     private int _contractVersion;
     private bool _tooManyContracts;
-    private ElementReference _crmTitle;
     private bool _busy;
     private bool _focusCrm;
+    private bool _validationFailed;
+    [Inject] private Microsoft.JSInterop.IJSRuntime Js { get; set; } = null!;
     private bool _messageIsError;
     private string? _message;
     private IReadOnlyDictionary<string, string[]> _serverErrors = new Dictionary<string, string[]>();
@@ -250,7 +251,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _model = new LeadInput();
         _editContext = new EditContext(_model);
         ClearContracts();
-        _messageIsError = false;
+        _messageIsError = _validationFailed = false;
         _statements = _otherDocuments = [];
         _tooManyStatements = _tooManyOtherDocuments = false;
         _message = null;
@@ -307,7 +308,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         if (_focusCrm && !_showForm)
         {
             _focusCrm = false;
-            await _crmTitle.FocusAsync();
+            await Microsoft.JSInterop.JSRuntimeExtensions.InvokeVoidAsync(Js, "justinaLeadFiles.focusCrm");
         }
     }
 
@@ -323,10 +324,13 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 
     private async Task HandleSubmitAsync(EditContext editContext)
     {
+        if (_busy) return;
         _message = null;
         _serverErrors = new Dictionary<string, string[]>();
+        _validationFailed = false;
         if (!await editContext.ValidateAsync())
         {
+            _validationFailed = true;
             return;
         }
 

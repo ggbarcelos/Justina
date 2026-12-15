@@ -50,12 +50,8 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
             new("extension_terms", "Cláusulas de prorrogação e renegociação", IsOptional: true),
             new("prior_restructuring", "Histórico de renegociações", IsOptional: true)
         ]),
-        new("encaminhamentos", "Encaminhamentos e observações",
+        new("encaminhamentos", "Observações",
         [
-            new("renegotiation", "Renegociação administrativa", true),
-            new("mcr_extension", "Alongamento pelo MCR", true),
-            new("judicial_defense", "Defesa judicial", true),
-            new("revision_action", "Ação revisional", true),
             new("notes", "Observações", true)
         ])
     ];
@@ -288,7 +284,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
             ReadCorrections(response.Value.Review);
             var saved = _corrections.GetValueOrDefault("opinion_approved") ?? _corrections.GetValueOrDefault("opinion_draft");
             if (saved?.Value is { } json)
-                _opinion = JsonSerializer.Deserialize<Dictionary<string, AnswerItem>>(json) ?? EmptyOpinion();
+                _opinion = ReadOpinion(json);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {

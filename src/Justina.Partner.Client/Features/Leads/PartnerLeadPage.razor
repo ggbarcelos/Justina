@@ -8,7 +8,7 @@
     @if (!_showForm)
     {
         <header class="crm-header">
-            <div><h1 id="partner-lead-title" tabindex="-1" @ref="_crmTitle">CRM</h1><p class="partner-lead__intro">Acompanhe a análise dos contratos dos seus leads.</p></div>
+            <div><h1 id="partner-lead-title" tabindex="-1">CRM</h1><p class="partner-lead__intro">Acompanhe a análise dos contratos dos seus leads.</p></div>
             <button class="partner-lead__submit" type="button" @onclick="OpenForm">Cadastrar lead</button>
         </header>
         <nav class="crm-tabs" aria-label="Visões do CRM">
@@ -162,6 +162,18 @@
 
         <EditForm EditContext="_editContext" OnSubmit="HandleSubmitAsync" class="partner-lead__form" aria-busy="@_busy">
             <DataAnnotationsValidator />
+            @if (_validationFailed)
+            {
+                <div class="partner-lead__notice partner-lead__notice--error" role="alert">
+                    <strong>Confira os campos antes de cadastrar.</strong>
+                    <ul>
+                        @foreach (var message in _editContext.GetValidationMessages())
+                        {
+                            <li>@message</li>
+                        }
+                    </ul>
+                </div>
+            }
 
             <section class="partner-lead__form-section" aria-labelledby="lead-contact-heading">
             <div class="partner-lead__section-heading">

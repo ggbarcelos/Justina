@@ -6,6 +6,7 @@ namespace Justina.Dashboard.Client.Features.Leads;
 
 public partial class InternalLeadPage : ComponentBase
 {
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private HttpClient Http { get; set; } = default!;
 
     private InternalLeadApiClient _api = default!;
@@ -134,6 +135,8 @@ public partial class InternalLeadPage : ComponentBase
             {
                 await UploadPdfAsync();
             }
+            if (_initialPdf is null || _pdfUploaded)
+                Navigation.NavigateTo("/attendances");
         }
         catch (HttpRequestException)
         {
@@ -181,6 +184,7 @@ public partial class InternalLeadPage : ComponentBase
             _uploadError = null;
             _pageError = null;
             _pageMessage = "Atendimento e PDF inicial registrados no servidor.";
+            if (!_isSubmitting) Navigation.NavigateTo("/attendances");
         }
         catch (HttpRequestException)
         {
