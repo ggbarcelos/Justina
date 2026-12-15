@@ -93,6 +93,12 @@ public sealed class EssentialContractEvidenceTests
             new("contract_interest", "12% a.a.", 2, "Juros: 12% a.a.")
         ], []);
         Assert.Equal(["variable_index"], ContractAnalysisReadiness.Evaluate(fields, []).MissingFields);
+        Assert.True(ContractAnalysisReadiness.Evaluate(fields, [new("variable_index", "Sem indexador", "Página 2")]).Complete);
+        Assert.True(ContractAnalysisReadiness.Evaluate(fields, [new("interest_regime", "Pré-fixada", "Página 2")]).Complete);
+        Assert.False(ContractAnalysisReadiness.Evaluate(fields, [new("variable_index", "Sem indexador", null)]).Complete);
+        Assert.False(ContractAnalysisReadiness.Evaluate(fields, [new("variable_index", "Não informado", "Página 2")]).Complete);
+        Assert.False(ContractAnalysisReadiness.Evaluate(fields,
+            [new("interest_regime", "Variável", "Página 2"), new("variable_index", "Sem indexador", "Página 3")]).Complete);
         Assert.False(ContractAnalysisReadiness.Evaluate(fields, [new("interest_regime", "Taxa fixa", null)]).Complete);
         Assert.True(ContractAnalysisReadiness.Evaluate(fields, [new("interest_regime", "Taxa fixa", "Quadro 2 do PDF")]).Complete);
         Assert.False(ContractAnalysisReadiness.Evaluate(fields,

@@ -46,11 +46,14 @@ public sealed record ContractAnalysisReadiness(string[] MissingFields)
         var index = EvidencedValue("variable_index");
         var hasIndex = !string.IsNullOrWhiteSpace(index) && !ExplicitFixedRate(index) &&
             index.Trim().ToLowerInvariant() is not ("não se aplica" or "não aplicável" or "não informado" or "n/a" or "-" or "nenhum");
-        if (hasIndex == ExplicitFixedRate(regime))
+        var fixedRate = ExplicitFixedRate(regime) ||
+            (string.IsNullOrWhiteSpace(regime) && ExplicitFixedRate(index));
+        if (hasIndex == fixedRate)
             missing.Add("variable_index");
         return new(missing.ToArray());
     }
 
-    internal static bool ExplicitFixedRate(string? value) => value?.Trim().ToLowerInvariant() is
-        "prefixada" or "prefixado" or "prefixados" or "prefixadas" or "taxa fixa" or "sem indexador";
+    internal static bool ExplicitFixedRate(string? value) => value?.Trim().TrimEnd('.').ToLowerInvariant() is
+        "prefixada" or "prefixado" or "prefixados" or "prefixadas" or "taxa fixa" or "sem indexador" or
+        "fixa" or "fixo" or "juros fixos" or "pré-fixada" or "pré-fixado" or "taxa prefixada" or "taxa pré-fixada";
 }

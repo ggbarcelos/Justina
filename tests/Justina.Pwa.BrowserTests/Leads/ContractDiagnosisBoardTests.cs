@@ -177,6 +177,10 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(page.Locator(".contract-picker option")).ToHaveCountAsync(20);
         await Assertions.Expect(page.GetByText("19 de 20 revisados")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Consolidar e gerar Excel")).ToHaveCountAsync(0);
+        var finish = page.GetByRole(AriaRole.Button, new() { Name = "Concluir revisão" });
+        await Assertions.Expect(finish).ToBeDisabledAsync();
+        await Assertions.Expect(finish).ToHaveCSSAsync("cursor", "not-allowed");
+        await Assertions.Expect(page.Locator(".review-pending a[href='#field-variable_index']")).ToBeVisibleAsync();
         var essentials = page.GetByRole(AriaRole.Region, new() { Name = "Dados essenciais pendentes para análise" });
         await Assertions.Expect(essentials.GetByRole(AriaRole.Link, new() { Name = "Mutuário" }))
             .ToHaveAttributeAsync("href", "#field-borrower");
@@ -252,7 +256,9 @@ public sealed class ContractDiagnosisBoardTests
         await notes.Locator("textarea").FillAsync("Agendar retorno");
         await notes.GetByRole(AriaRole.Button, new() { Name = "Salvar campo" }).ClickAsync();
         await Assertions.Expect(notes.Locator(".team-input")).ToHaveTextAsync("Agendar retorno");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Concluir revisão" }).ClickAsync();
+        await Assertions.Expect(finish).ToBeEnabledAsync();
+        await finish.ClickAsync();
+        await Assertions.Expect(page.GetByText("20 de 20 revisados")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Revisão concluída.", new() { Exact = true })).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Consolidar e gerar Excel" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Baixar Excel consolidado" }))
