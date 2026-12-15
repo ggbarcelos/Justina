@@ -451,3 +451,7 @@
 .review-pending a { color: var(--extraction-brand); font-weight: 700; }
 .extraction-row:target { background: #fff8eb; scroll-margin-top: 6rem; }
 .extraction-button[aria-busy="true"] { cursor: wait; }
+
+.opinion fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.opinion .extraction-editor { display: grid; gap: .5rem; margin-top: 1rem; }
+.opinion select { width: 100%; min-width: 0; padding: .65rem; font: inherit; color: inherit; background: white; border: 1px solid #bac9d3; border-radius: .4rem; }

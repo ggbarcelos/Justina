@@ -20,8 +20,7 @@ internal sealed class SuggestContractReviewField(
     JustinaDbContext db, UserManager<AppIdentityUser> users, JustinaPartnerAccessAuthorizationPolicy permissions,
     IConfiguration configuration, IHttpClientFactory clients, TimeProvider clock, ILogger<SuggestContractReviewField> logger)
 {
-    private const string Activity = "revisao-propostas-contrato";
-    private const string ExtractionActivity = "extracao-dados-bancarios";
+    internal const string Activity = "revisao-propostas-contrato";
     private static readonly PermissionGrant ExtractGrant = new(JustinaAdministrationCatalog.ModuleKeys.Ai,
         JustinaAdministrationCatalog.ResourceKeys.Document, JustinaAdministrationCatalog.ActionKeys.ExtractDocument);
 
@@ -35,9 +34,10 @@ internal sealed class SuggestContractReviewField(
             session.User.AdminUserId == Guid.Empty || !await InternalLeadDocumentAccess.HasAccessAsync(users, session.User))
             return Results.Forbid();
 
+        var opinion = request.Key == CommercialOpinion.Draft;
         if (request.OperationId == Guid.Empty || request.ExpectedRevision < 0 ||
-            request.Key is not { } key || !ContractFieldExtractor.IsExtractionField(key) ||
-            request.Candidates is not { Length: > 0 and <= 100 } positions ||
+            request.Key is not { } key || (!opinion && !ContractFieldExtractor.IsExtractionField(key)) ||
+            request.Candidates is not { Length: <= 100 } positions || opinion != (positions.Length == 0) ||
             positions.Any(position => position < 0) || positions.Distinct().Count() != positions.Length)
             return InvalidSelection();
 
@@ -52,9 +52,10 @@ internal sealed class SuggestContractReviewField(
             return Results.Conflict(new { code = "contract_review_unavailable" });
 
         var review = await db.ContractReviewRevisions.Where(row => row.DocumentId == documentId)
-            .OrderByDescending(row => row.Revision).Select(row => new { row.Revision, row.Completed })
+            .OrderByDescending(row => row.Revision)
             .FirstOrDefaultAsync(cancellationToken);
-        if (review?.Completed == true) return Results.Conflict(new { code = "contract_review_completed" });
+        var view = ContractReviewView.From(review);
+        if (view.Completed != opinion || view.Fields.Any(field => field.Key == CommercialOpinion.Approved)) return Results.Conflict(new { code = "contract_review_completed" });
         var revision = review?.Revision ?? 0;
         if (revision != request.ExpectedRevision)
             return Results.Conflict(new { code = "stale_contract_review" });
@@ -71,12 +72,14 @@ internal sealed class SuggestContractReviewField(
         if (string.IsNullOrWhiteSpace(apiKey))
             return Results.Json(new { code = "review_ai_key_missing" }, statusCode: 503);
 
-        // Enabled controls the administrative sample. Use the same model as the extraction worker.
-        var model = await db.Set<AiPrompt>().AsNoTracking()
-            .Where(prompt => prompt.Activity == ExtractionActivity)
-            .Select(prompt => prompt.Model).SingleOrDefaultAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(model))
-            return Results.Json(new { code = "review_ai_model_missing" }, statusCode: 503);
+        // Enabled controls only the administrative demonstration.
+        var activity = opinion ? CommercialOpinion.Activity : Activity;
+        var action = await db.Set<AiPrompt>().AsNoTracking()
+            .SingleOrDefaultAsync(prompt => prompt.Activity == activity, cancellationToken);
+        if (action is null || string.IsNullOrWhiteSpace(action.Model) ||
+            !OpenRouterAdministration.IsValidPrompt(action.Prompt))
+            return Results.Json(new { code = opinion ? "opinion_not_configured" : "review_ai_model_missing" }, statusCode: 503);
+        var model = action.Model;
 
         var uploader = extraction.UploadedByUserId;
         var internalUpload = await db.AdminUsers.AnyAsync(user => user.Id == uploader &&
@@ -92,8 +95,8 @@ internal sealed class SuggestContractReviewField(
                 return Results.Forbid();
         }
 
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{Activity}/{documentId:D}/{session.User.AdminUserId:D}/{request.OperationId:D}"));
-        var usage = new AiUsage(new Guid(bytes.AsSpan(0, 16)), Activity, model, clock.GetUtcNow(), null, "pending");
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{activity}/{documentId:D}/{session.User.AdminUserId:D}/{request.OperationId:D}"));
+        var usage = new AiUsage(new Guid(bytes.AsSpan(0, 16)), activity, model, clock.GetUtcNow(), null, "pending");
         db.Add(usage);
         try
         {
@@ -110,7 +113,10 @@ internal sealed class SuggestContractReviewField(
         {
             using var http = clients.CreateClient("OpenRouterInference");
             var client = new OpenRouterContractClient(http);
-            result = await client.SuggestAsync(apiKey, model, key, selected, cancellationToken);
+            result = opinion
+                ? await client.OpinionAsync(apiKey, model, action.Prompt, CommercialOpinion.Evidence(
+                    JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson)!, view.Fields), cancellationToken)
+                : await client.SuggestAsync(apiKey, model, action.Prompt, key, selected, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
         {

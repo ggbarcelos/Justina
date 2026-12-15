@@ -19,6 +19,7 @@ public sealed class OpenRouterPromptTests
             : await playwright.Chromium.LaunchAsync(new() { ExecutablePath = executable, Headless = true });
         await using var context = await browser.NewContextAsync(new() { ServiceWorkers = ServiceWorkerPolicy.Block });
         var page = await context.NewPageAsync();
+        var displayName = "teste";
         var savedPrompt = "Prompt inicial";
         var expectedPrompt = new string('a', 9_000);
         await page.RouteAsync("**/api/v1/**", async route =>
@@ -27,6 +28,8 @@ public sealed class OpenRouterPromptTests
             if (path == "/api/v1/openrouter/prompt" && route.Request.Method == "PUT")
             {
                 using var request = JsonDocument.Parse(route.Request.PostData!);
+                Assert.Equal("teste", request.RootElement.GetProperty("activity").GetString());
+                displayName = request.RootElement.GetProperty("displayName").GetString()!;
                 savedPrompt = request.RootElement.GetProperty("prompt").GetString()!;
                 await route.FulfillAsync(new() { Status = 204 });
                 return;
@@ -38,8 +41,8 @@ public sealed class OpenRouterPromptTests
                 "/api/v1/auth/csrf" => new { token = "test-csrf" },
                 "/api/v1/openrouter/models" => new[] { new { id = "test/model", name = "Modelo de teste", provider = "Teste" } },
                 "/api/v1/openrouter" or "/api/v1/openrouter/" => new { balance = (object?)null, threshold = 2, low = false,
-                    prompts = new[] { new { activity = "teste", model = "test/model", prompt = savedPrompt, enabled = false } },
-                    recent = Array.Empty<object>(), totals = Array.Empty<object>(), maxPromptCharacters = 100_000 },
+                    prompts = new[] { new { activity = "teste", displayName, model = "test/model", prompt = savedPrompt, enabled = false } },
+                    recent = Array.Empty<object>(), totals = new[] { new { activity = "historica", count = 2, unknown = 0, costUsd = 1 } }, maxPromptCharacters = 100_000 },
                 _ => null
             };
             await route.FulfillAsync(new() { Status = response is null ? 404 : 200,
@@ -49,11 +52,17 @@ public sealed class OpenRouterPromptTests
         await page.GotoAsync(new Uri(new Uri(url!), "/openrouter").AbsoluteUri);
         var field = page.GetByLabel("Prompt desta ação");
         await Assertions.Expect(field).ToHaveAttributeAsync("maxlength", "100000", new() { Timeout = 30_000 });
+        await page.GetByRole(AriaRole.Table).GetByRole(AriaRole.Button, new() { Name = "historica" }).ClickAsync();
+        var name = page.GetByLabel("Nome da ação");
+        await Assertions.Expect(name).ToHaveValueAsync("historica");
+        await page.Locator(".router-activity").First.ClickAsync();
+        await name.FillAsync("Revisão bancária");
         await field.FillAsync(expectedPrompt);
         await page.GetByRole(AriaRole.Button, new() { Name = "Salvar configuração" }).ClickAsync();
-        await Assertions.Expect(page.GetByText("Configuração da ação teste salva.").First).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Configuração da ação Revisão bancária salva.").First).ToBeVisibleAsync();
         Assert.Equal(expectedPrompt, savedPrompt);
         await page.ReloadAsync();
         await Assertions.Expect(field).ToHaveValueAsync(expectedPrompt);
+        await Assertions.Expect(name).ToHaveValueAsync("Revisão bancária");
     }
 }

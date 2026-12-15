@@ -38,6 +38,18 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
             new("collateral", "Garantias"),
             new("guarantor", "Avalistas (nome completo, CPF ou CNPJ)")
         ]),
+        new("evidencias", "Dados internos para o parecer (fora da planilha)",
+        [
+            new("default_interest", "Juros moratórios e periodicidade", IsOptional: true),
+            new("late_penalty", "Multa por atraso", IsOptional: true),
+            new("acceleration", "Vencimento antecipado", IsOptional: true),
+            new("security_type", "Tipo de garantia", IsOptional: true),
+            new("secured_assets", "Descrição dos bens em garantia", IsOptional: true),
+            new("security_value", "Valor dos bens em garantia", IsOptional: true),
+            new("rural_credit", "Enquadramento no crédito rural", IsOptional: true),
+            new("extension_terms", "Cláusulas de prorrogação e renegociação", IsOptional: true),
+            new("prior_restructuring", "Histórico de renegociações", IsOptional: true)
+        ]),
         new("encaminhamentos", "Encaminhamentos e observações",
         [
             new("renegotiation", "Renegociação administrativa", true),
@@ -137,8 +149,8 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
             _extraction = extraction with { Review = response.Value, CanEdit = false };
             _contracts[CurrentIndex] = document with { ReviewCompleted = true, ContractNumber = FieldValue("contract_number") };
-            _focusNavigation = true;
             _saveMessage = null;
+            await UpdateOpinionAsync(generate: true);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -167,7 +179,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         .Count(definition => !definition.IsOptional && !definition.IsHumanDecision && FieldValue(definition.Key) is null);
     private int FilledCount => Groups.SelectMany(group => group.Fields)
         .Count(definition => !definition.IsOptional && !definition.IsHumanDecision && FieldValue(definition.Key) is not null);
-    private bool SourceRequired => _editingKey is "institution" or "borrower" or "contract_number" or
+    private bool SourceRequired => Groups.First(group => group.Anchor == "evidencias").Fields.Any(definition => definition.Key == _editingKey) || _editingKey is "institution" or "borrower" or "contract_number" or
         "contract_amount" or "contract_interest" or "contract_interest_period" or "variable_index" or "interest_regime";
 
     private static string FieldLabel(string key) => Groups.SelectMany(group => group.Fields)
@@ -227,7 +239,9 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         _suggestionKey = _suggestionMessage = null;
         _suggesting = false;
         _loading = true;
-        _saving = _completing = false;
+        _saving = _completing = _opinionBusy = false;
+        _opinionMessage = null;
+        _opinion = EmptyOpinion();
         _completionError = null;
         try
         {
@@ -272,6 +286,9 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
             _extraction = response.Value;
             _originals = response.Value.Fields?.Extracted.ToDictionary(item => item.Key) ?? [];
             ReadCorrections(response.Value.Review);
+            var saved = _corrections.GetValueOrDefault("opinion_approved") ?? _corrections.GetValueOrDefault("opinion_draft");
+            if (saved?.Value is { } json)
+                _opinion = JsonSerializer.Deserialize<Dictionary<string, AnswerItem>>(json) ?? EmptyOpinion();
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -369,7 +386,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
                     (HttpStatusCode.ServiceUnavailable, "review_ai_key_missing") =>
                         "Falta configurar a chave do OpenRouter no servidor. Você pode usar o texto selecionado.",
                     (HttpStatusCode.ServiceUnavailable, "review_ai_model_missing") =>
-                        "Falta configurar o modelo de extração no OpenRouter da Justina. Você pode usar o texto selecionado.",
+                        "Falta configurar a revisão de propostas no OpenRouter da Justina. Você pode usar o texto selecionado.",
                     (HttpStatusCode.Conflict, _) => "Atualize a conferência antes de pedir uma nova análise.",
                     (HttpStatusCode.Forbidden, _) => "A análise com IA não está autorizada para este contrato.",
                     (HttpStatusCode.BadRequest, _) => "Selecione menos propostas e tente novamente.",

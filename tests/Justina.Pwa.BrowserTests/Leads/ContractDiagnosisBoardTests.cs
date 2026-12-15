@@ -65,7 +65,14 @@ public sealed class ContractDiagnosisBoardTests
                 var candidates = body.RootElement.GetProperty("candidates").EnumerateArray()
                     .Select(item => item.GetInt32()).ToArray();
                 object? suggestion = null;
-                if (key == "collateral")
+                if (key == "opinion_draft")
+                {
+                    Assert.True(completed);
+                    Assert.Empty(candidates);
+                    suggestion = new { value = JsonSerializer.Serialize(new[] { "extension", "reduction", "risk", "defense" }
+                        .ToDictionary(k => k, k => new { Answer = k == "risk" ? "pending" : "yes", Reason = "Conferir cláusula" })), source = "IA" };
+                }
+                else if (key == "collateral")
                 {
                     Assert.Equal(new[] { 0, 1 }, candidates);
                     suggestion = new { value = "Penhor de safra\nHipoteca do imóvel rural", source = "Contrato · páginas 4, 5" };
@@ -92,7 +99,12 @@ public sealed class ContractDiagnosisBoardTests
                 var key = body.RootElement.GetProperty("key").GetString();
                 var value = body.RootElement.GetProperty("value").GetString();
                 var source = body.RootElement.GetProperty("source").GetString();
-                if (key == "notes")
+                if (key is "opinion_draft" or "opinion_approved")
+                {
+                    Assert.True(completed);
+                    Assert.Contains(key == "opinion_draft" ? "pending" : "medium", value);
+                }
+                else if (key == "notes")
                 {
                     Assert.Equal("Agendar retorno", value);
                     Assert.Null(source);
@@ -228,7 +240,7 @@ public sealed class ContractDiagnosisBoardTests
         var amountOption = amount.GetByRole(AriaRole.Checkbox, new() { Name = "R$ 100.000,00 · Página 2" });
         await amountOption.CheckAsync();
         await amount.GetByRole(AriaRole.Button, new() { Name = "Analisar com IA" }).ClickAsync();
-        await Assertions.Expect(amount.GetByRole(AriaRole.Status)).ToContainTextAsync("Falta configurar o modelo de extração");
+        await Assertions.Expect(amount.GetByRole(AriaRole.Status)).ToContainTextAsync("Falta configurar a revisão de propostas");
         await amount.GetByRole(AriaRole.Button, new() { Name = "Analisar com IA" }).ClickAsync();
         await Assertions.Expect(amount.GetByRole(AriaRole.Status))
             .ToContainTextAsync("Os trechos não sustentam uma sugestão segura");
@@ -265,6 +277,13 @@ public sealed class ContractDiagnosisBoardTests
         await finish.ClickAsync();
         await Assertions.Expect(page.GetByText("20 de 20 revisados")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Revisão concluída.", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Rascunho da IA salvo. Confira as respostas.")).ToBeVisibleAsync();
+        var publish = page.GetByRole(AriaRole.Button, new() { Name = "Aprovar e publicar para o parceiro" });
+        await Assertions.Expect(publish).ToBeDisabledAsync();
+        await page.Locator("#answer-risk").SelectOptionAsync("medium");
+        await page.Locator("#reason-risk").FillAsync("Revisado pela equipe");
+        await publish.ClickAsync();
+        await Assertions.Expect(page.GetByText("Parecer publicado.")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Consolidar e gerar Excel" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Baixar Excel consolidado" }))
             .ToHaveAttributeAsync("href", $"{attendancePath}/contracts.xlsx");

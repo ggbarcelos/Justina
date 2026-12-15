@@ -668,32 +668,40 @@ public sealed class LeadCommandHandler(
             !await partnerAccessPolicy.IsAllowedAsync(actor.AdminUserId, LeadReadGrant, cancellationToken))
             return Results.Forbid();
 
-        var contract = await dbContext.ContractExtractions.AsNoTracking()
+        var contracts = await dbContext.ContractExtractions.AsNoTracking()
             .Where(row => row.Document.Category != "statement" && row.Document.AttendanceId == attendanceId && dbContext.Attendances.Any(attendance =>
                 attendance.Id == attendanceId && !attendance.IsDeleted && attendance.PartnerId == actor.PartnerIdentity.PartnerId))
             .OrderByDescending(row => row.Document.UploadedAt).ThenByDescending(row => row.DocumentId)
             .Select(row => new
             {
                 row.ResultJson,
+                CompletedAt = dbContext.ContractReviewRevisions.Where(r => r.DocumentId == row.DocumentId && r.Completed)
+                    .OrderBy(r => r.Revision).Select(r => (DateTimeOffset?)r.SavedAt).FirstOrDefault(),
                 Review = dbContext.ContractReviewRevisions.Where(review => review.DocumentId == row.DocumentId && review.Completed)
                     .OrderByDescending(review => review.Revision).FirstOrDefault()
-            }).FirstOrDefaultAsync(cancellationToken);
-        if (contract?.Review is not { } revision) return Results.NotFound();
-
-        var fields = (contract.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(contract.ResultJson))?.Extracted
-            .ToDictionary(field => field.Key, field => (string?)field.Value) ?? [];
-        foreach (var field in ContractReviewView.From(revision).Fields)
-            fields[field.Key] = field.Value;
-
-        context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new
+            }).ToListAsync(cancellationToken);
+        var reports = contracts.Where(row => row.Review != null).Select(row =>
         {
-            completedAt = revision.SavedAt,
-            hasPending = !ContractReviewView.From(revision).WithAnalysis(contract.ResultJson).Analysis!.Complete,
-            fields = fields.Where(field => (ContractFieldExtractor.IsExtractionField(field.Key) || field.Key == "interest_regime")
-                && !string.IsNullOrWhiteSpace(field.Value)).Select(field => new { key = field.Key, value = field.Value }).ToArray()
-        });
+            var review = ContractReviewView.From(row.Review);
+            var fields = (row.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(row.ResultJson))?.Extracted
+                .ToDictionary(field => field.Key, field => (string?)field.Value) ?? [];
+            foreach (var field in review.Fields) fields[field.Key] = field.Value;
+            return new
+            {
+                completedAt = row.CompletedAt,
+                hasPending = !review.WithAnalysis(row.ResultJson).Analysis!.Complete,
+                opinion = CommercialOpinion.Publish(review),
+                fields = fields.Where(field => !ContractFieldExtractor.IsInternalEvidence(field.Key) &&
+                    (ContractFieldExtractor.IsExtractionField(field.Key) || field.Key == "interest_regime") &&
+                    !string.IsNullOrWhiteSpace(field.Value)).Select(field => new { key = field.Key, value = field.Value }).ToArray()
+            };
+        }).ToArray();
+        if (reports.Length == 0) return Results.NotFound();
+        var latest = reports[0];
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new { latest.completedAt, latest.hasPending, latest.fields, latest.opinion, others = reports.Skip(1) });
     }
+
 
     public async Task<IResult> DeleteLeadAsync(HttpContext context, Guid attendanceId, long? expectedVersion, CancellationToken cancellationToken)
     {
