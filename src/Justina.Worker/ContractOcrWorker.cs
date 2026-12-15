@@ -61,7 +61,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
             .OrderBy(row => row.Document.UploadedAt).ThenBy(row => row.DocumentId)
             .Select(row => new
             {
-                row.DocumentId, row.Attempt, row.Document.AttendanceId, row.Document.BucketName,
+                row.Document.Category, row.DocumentId, row.Attempt, row.Document.AttendanceId, row.Document.BucketName,
                 row.Document.ObjectKey, row.Document.SizeBytes, row.Document.Sha256Checksum, row.Document.UploadedByUserId
             })
             .FirstOrDefaultAsync(stoppingToken);
@@ -105,7 +105,7 @@ internal sealed class ContractOcrWorker(IServiceScopeFactory scopes, TimeProvide
             var internalUploader = !partnerMatches && await db.AdminUsers.AsNoTracking()
                 .AnyAsync(user => user.Id == job.UploadedByUserId &&
                     user.Audience == AdministrativeAudiences.Internal && user.State == "active", deadline.Token);
-            if (internalUploader)
+            if (job.Category == "statement" || internalUploader)
             {
                 result = JsonSerializer.Serialize(ocr.Fields);
             }

@@ -33,7 +33,7 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
 
     public async Task<PartnerLeadApiResult<PartnerLeadCreated>> CreateAsync(
         PartnerLeadRequest payload,
-        IBrowserFile contract,
+        IReadOnlyList<IBrowserFile> contracts,
         IReadOnlyList<IBrowserFile> statements,
         IReadOnlyList<IBrowserFile> other,
         string idempotencyKey,
@@ -43,7 +43,8 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
         using var request = CreateRequest(HttpMethod.Post, $"{Api}/leads");
         using var content = new MultipartFormDataContent();
         content.Add(new StringContent(JsonSerializer.Serialize(payload, JsonOptions)), "lead");
-        AddFile(contract, "contract", PartnerLeadPage.MaximumBankContractBytes);
+        foreach (var contract in contracts)
+            AddFile(contract, "contract", PartnerLeadPage.MaximumBankContractBytes);
         foreach (var file in statements) AddFile(file, "statement", PartnerLeadPage.MaximumPdfBytes);
         foreach (var file in other) AddFile(file, "other", PartnerLeadPage.MaximumPdfBytes);
         request.Content = content;

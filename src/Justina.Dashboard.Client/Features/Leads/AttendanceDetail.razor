@@ -212,6 +212,10 @@
             }
             else if (_documents is not null)
             {
+                @if (_documents.Any(d => d.IsBankContract))
+                {
+                    <a class="lead-text-button" href="/api/v1/attendances/@AttendanceId/contracts.xlsx" download>Baixar Excel dos contratos</a>
+                }
                 <ul class="lead-document-list">
                     @foreach (var document in _documents)
                     {

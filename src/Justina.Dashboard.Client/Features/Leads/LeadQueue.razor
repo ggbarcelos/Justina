@@ -120,6 +120,7 @@
                                 {
                                     @if (_deleteLead == item.Id)
                                     {
+                                        <p>Os PDFs e as extrações deste cliente serão excluídos permanentemente.</p>
                                         <button class="lead-crm-card__control" type="button" disabled="@_deleting" @onclick="() => DeleteLeadAsync(item)">Confirmar exclusão</button>
                                         <button class="lead-crm-card__control" type="button" disabled="@_deleting" @onclick="() => _deleteLead = null">Cancelar</button>
                                     }

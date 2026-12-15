@@ -51,6 +51,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private InternalLeadApiClient _api = default!;
     private CancellationTokenSource? _request;
     private AttendanceDocument? _document;
+    private AttendanceDocument[] _contracts = [];
     private AttendanceContractExtraction? _extraction;
     private IReadOnlyDictionary<string, AttendanceContractField> _originals = new Dictionary<string, AttendanceContractField>();
     private IReadOnlyDictionary<string, ContractReviewField> _corrections = new Dictionary<string, ContractReviewField>();
@@ -189,6 +190,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
                 return;
             }
 
+            _contracts = documents.Value.Where(item => item.IsBankContract).ToArray();
             _document = contract;
             _extraction = response.Value;
             _originals = response.Value.Fields?.Extracted.ToDictionary(item => item.Key) ?? [];

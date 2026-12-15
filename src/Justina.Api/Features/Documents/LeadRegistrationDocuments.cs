@@ -19,7 +19,7 @@ public sealed class LeadRegistrationDocuments(
     public static async Task<(IReadOnlyList<LeadRegistrationFile> Files, IResult? Error)> ValidateAsync(
         IFormFileCollection files, IConfiguration configuration, CancellationToken cancellationToken)
     {
-        if (files.GetFiles("contract").Count != 1)
+        if (!files.Any(file => file.Name == "contract"))
             return ([], Invalid("contract", "Selecione um contrato bancário em PDF."));
         if (files.Count > 10 || files.Sum(file => file.Length) > 47L * 1024 * 1024)
             return ([], Invalid("other", "Envie até dez arquivos, com até 47 MB no total."));
@@ -55,6 +55,30 @@ public sealed class LeadRegistrationDocuments(
         }
 
         return (validated, null);
+    }
+
+    // Called after the attendance update acquired its row lock, in the same transaction.
+    public async Task RemoveAsync(Guid attendanceId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var documents = await db.Documents.Where(d => d.AttendanceId == attendanceId).ToListAsync(cancellationToken);
+        if (documents.Count == 0) return;
+        var ids = documents.Select(d => d.Id).ToArray();
+        var keys = documents.Select(d => d.ObjectKey).ToArray();
+        var intents = await db.DocumentObjectCleanupIntents.Where(i => keys.Contains(i.ObjectKey))
+            .ToDictionaryAsync(i => (i.BucketName, i.ObjectKey), cancellationToken);
+        foreach (var document in documents)
+        {
+            if (!intents.TryGetValue((document.BucketName, document.ObjectKey), out var intent))
+            {
+                intent = new DocumentObjectCleanupEntity(Guid.NewGuid(), document.BucketName, document.ObjectKey, now);
+                db.DocumentObjectCleanupIntents.Add(intent);
+            }
+            intent.ScheduleDeletion(now);
+        }
+        await db.ContractReviewRevisions.Where(r => ids.Contains(r.DocumentId)).ExecuteDeleteAsync(cancellationToken);
+        await db.ContractExtractions.Where(e => ids.Contains(e.DocumentId)).ExecuteDeleteAsync(cancellationToken);
+        db.Documents.RemoveRange(documents);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<IResult?> StoreAsync(
@@ -99,9 +123,9 @@ public sealed class LeadRegistrationDocuments(
                 var isContract = file.Category == "bank_contract";
                 db.Documents.Add(new DocumentEntity(intent.Id, attendanceId, null, actorId, now, bucket,
                     intent.ObjectKey, "application/pdf", file.File.Length, file.Checksum,
-                    isContract ? keyHash : DocumentEntity.HashIdempotencyKey($"lead-attachment:{intent.Id:N}"),
+                    intent == objects[0].Intent ? keyHash : DocumentEntity.HashIdempotencyKey($"lead-attachment:{intent.Id:N}"),
                     fingerprint, file.Category));
-                if (isContract)
+                if (isContract || file.Category == "statement")
                     db.ContractExtractions.Add(new ContractExtractionEntity(intent.Id));
                 reservation.MarkCompleted();
             }
