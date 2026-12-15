@@ -32,9 +32,9 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private IReadOnlyList<IBrowserFile> _contracts = [];
     private int _contractVersion;
     private bool _tooManyContracts;
-    private PartnerLeadCreated? _createdLead;
+    private ElementReference _crmTitle;
     private bool _busy;
-    private bool _leadCreated;
+    private bool _focusCrm;
     private bool _messageIsError;
     private string? _message;
     private IReadOnlyDictionary<string, string[]> _serverErrors = new Dictionary<string, string[]>();
@@ -250,8 +250,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _model = new LeadInput();
         _editContext = new EditContext(_model);
         ClearContracts();
-        _createdLead = null;
-        _leadCreated = _messageIsError = false;
+        _messageIsError = false;
         _statements = _otherDocuments = [];
         _tooManyStatements = _tooManyOtherDocuments = false;
         _message = null;
@@ -277,8 +276,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         };
         _editContext = new EditContext(_model);
         ClearContracts();
-        _createdLead = null;
-        _leadCreated = _messageIsError = false;
+        _messageIsError = false;
         _statements = _otherDocuments = [];
         _tooManyStatements = _tooManyOtherDocuments = false;
         _message = null;
@@ -304,48 +302,12 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _messageIsError = true;
     }
 
-    private async Task SendContractAsync(Guid attendanceId, InputFileChangeEventArgs args)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _busy = true;
-        _message = null;
-        try
+        if (_focusCrm && !_showForm)
         {
-            if (args.FileCount > 10 || args.GetMultipleFiles(10).Any(file => !IsPdf(file, MaximumBankContractBytes)))
-            {
-                _message = "Selecione até dez PDFs de até 25 MB cada.";
-                _messageIsError = true;
-                return;
-            }
-            var failed = new List<string>();
-            foreach (var file in args.GetMultipleFiles(10))
-            {
-                try
-                {
-                    var result = await Api.UploadInitialPdfAsync(attendanceId, file, Guid.NewGuid().ToString("N"),
-                        isBankContract: true, _crmHubLifetime.Token);
-                    if (!result.IsSuccess) failed.Add(file.Name);
-                }
-                catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
-                {
-                    _crmHubLifetime.Token.ThrowIfCancellationRequested();
-                    failed.Add(file.Name);
-                }
-            }
-            _messageIsError = failed.Count > 0;
-            _message = _messageIsError ? $"Confira os envios e tente novamente os arquivos com erro: {string.Join(", ", failed)}"
-                : $"{args.FileCount} contrato(s) enviado(s) para extração.";
-            await LoadListAsync(showLoading: false);
-            if (_documents.ContainsKey(attendanceId))
-                await ShowDocumentsAsync(attendanceId);
-        }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or IOException)
-        {
-            _message = "Não foi possível enviar o contrato. Confira o arquivo e tente novamente.";
-            _messageIsError = true;
-        }
-        finally
-        {
-            _busy = false;
+            _focusCrm = false;
+            await _crmTitle.FocusAsync();
         }
     }
 
@@ -397,12 +359,11 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
                 ShowApiError(result.StatusCode, result.Errors, "Não foi possível cadastrar o lead. Confira os dados e tente novamente.");
                 return;
             }
-
-            _createdLead = result.Value;
-            _leadCreated = true;
-            _message = "Contrato bancário enviado para extração.";
+            _message = "Lead cadastrado. Acompanhe a extração dos contratos no CRM.";
             _messageIsError = false;
-
+            _contracts = _statements = _otherDocuments = [];
+            _focusCrm = true;
+            await ReturnToListAsync();
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
@@ -509,14 +470,6 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         };
         _messageIsError = true;
     }
-
-    private static string StateLabel(string value) => value switch
-    {
-        "new" => "Novo",
-        "awaiting_assignment" => "Aguardando responsável",
-        "assigned" => "Atribuído",
-        _ => value
-    };
 
     private static string TemperatureLabel(string value) => value switch
     {
