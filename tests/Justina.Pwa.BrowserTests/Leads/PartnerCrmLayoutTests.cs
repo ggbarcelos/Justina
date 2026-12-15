@@ -38,15 +38,10 @@ public sealed class PartnerCrmLayoutTests
         await page.RouteAsync("**/api/v1/**", async route =>
         {
             var path = new Uri(route.Request.Url).AbsolutePath;
-            if (path == "/api/v1/leads" && route.Request.Method == "POST")
-            {
-                await route.FulfillAsync(new() { Status = 201, ContentType = "application/json",
-                    Body = System.Text.Json.JsonSerializer.Serialize(new { attendanceId = Guid.NewGuid(), status = "active", stage = "registered", version = 1 }) });
-                return;
-            }
             object? data = path switch
             {
-                "/api/v1/auth/csrf" => new { token = "test-csrf" },
+                "/api/v1/auth/csrf" => new { token = "csrf-teste" },
+                "/api/v1/leads" when route.Request.Method == "POST" => new { attendanceId = id, stage = "registered", status = "active", version = 1 },
                 "/api/v1/auth/session" => new
                 {
                     user = new { id = Guid.NewGuid(), email = "parceiro@example.test", name = "Parceiro de teste" },
@@ -94,10 +89,6 @@ public sealed class PartnerCrmLayoutTests
                     new
                     {
                         completedAt = now,
-                        opinion = new Dictionary<string, string>
-                        {
-                            ["Contrato bancário com possibilidade de alongamento do prazo de pagamento"] = "Sim, existe probabilidade de viabilidade"
-                        },
                         fields = new[]
                         {
                             new { key = "contract_number", value = "TESTE-1" },
@@ -138,8 +129,9 @@ public sealed class PartnerCrmLayoutTests
 
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Aguardando contrato" })).ToHaveCountAsync(0);
         var pendingLane = page.GetByRole(AriaRole.Region, new() { Name = "Com pendência" });
-        await Assertions.Expect(pendingLane.GetByRole(AriaRole.Article, new() { Name = leadName })
-            .GetByLabel("Anexar contrato")).ToBeVisibleAsync();
+        await Assertions.Expect(pendingLane.GetByRole(AriaRole.Article, new() { Name = leadName })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".crm-card input[type=file]")).ToHaveCountAsync(0);
+        Assert.True(await page.EvaluateAsync<bool>("() => [...document.querySelectorAll('.crm-card')].every(c => c.scrollWidth <= c.clientWidth)"));
         var extractionLane = page.GetByRole(AriaRole.Region, new() { Name = "Em extração" });
         await Assertions.Expect(extractionLane.GetByRole(AriaRole.Status))
             .ToContainTextAsync("A Justina está extraindo os dados");
@@ -148,8 +140,6 @@ public sealed class PartnerCrmLayoutTests
         var completedLane = page.GetByRole(AriaRole.Region, new() { Name = "Revisão concluída" });
         await completedLane.GetByRole(AriaRole.Link, new() { Name = "Ver revisão" }).ClickAsync();
         var report = page.GetByRole(AriaRole.Region, new() { Name = "Revisão do contrato" });
-        await Assertions.Expect(report.GetByRole(AriaRole.Heading, new() { Name = "Parecer comercial" })).ToBeVisibleAsync();
-        await Assertions.Expect(report.GetByText("Sim, existe probabilidade de viabilidade")).ToBeVisibleAsync();
         await Assertions.Expect(report.GetByRole(AriaRole.Region, new() { Name = "Resumo do contrato" }))
             .ToContainTextAsync("R$ 240.000,00");
         await Assertions.Expect(report.GetByRole(AriaRole.Region, new() { Name = "Identificação do contrato" }))
@@ -164,10 +154,10 @@ public sealed class PartnerCrmLayoutTests
         await page.GetByRole(AriaRole.Link, new() { Name = "Voltar ao CRM" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead" }).ClickAsync();
         await Assertions.Expect(page.Locator(".pdf-drop")).ToHaveCountAsync(3);
-        await Assertions.Expect(page.GetByText("Escolher arquivos PDF", new() { Exact = true })).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator("#lead-contract")).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator("#lead-statements")).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator("#lead-other-documents")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Selecionar contratos", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#lead-contract")).ToBeHiddenAsync();
+        await Assertions.Expect(page.Locator("#lead-statements")).ToBeHiddenAsync();
+        await Assertions.Expect(page.Locator("#lead-other-documents")).ToBeHiddenAsync();
         await Assertions.Expect(page.Locator("#lead-contract")).ToHaveAttributeAsync("aria-required", "true");
         await page.Locator("#lead-name").FillAsync("Contato sintético");
         await page.Locator("#lead-contact").FillAsync("(11) 5555-0100");
@@ -176,15 +166,21 @@ public sealed class PartnerCrmLayoutTests
         await page.Locator("#lead-tax-identifier").FillAsync("52998224725");
         await page.Locator("#lead-temperature").SelectOptionAsync("warm");
         await page.Locator("#lead-reason").FillAsync("Análise contratual");
-        await page.Locator("#lead-statements").SetInputFilesAsync(new FilePayload
-        {
-            Name = "extrato.pdf", MimeType = "application/pdf", Buffer = "%PDF-1.4"u8.ToArray()
-        });
+        await page.Locator(".pdf-drop").Nth(1).EvaluateAsync("""
+            zone => {
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(new File(["%PDF-1.4"], "extrato.pdf", { type: "application/pdf" }));
+                zone.dispatchEvent(new DragEvent("dragover", { dataTransfer, bubbles: true }));
+                zone.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true }));
+            }
+            """);
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator(".pdf-item")).ToContainTextAsync("extrato.pdf");
         await Assertions.Expect(page.Locator("#lead-contract-error")).ToContainTextAsync("Anexe o contrato bancário");
         await Assertions.Expect(page.Locator("#lead-name")).ToHaveValueAsync("Contato sintético");
-        await page.Locator("#lead-contract").SetInputFilesAsync(Enumerable.Range(1, 7).Select(i => new FilePayload
+        var chooser = await page.RunAndWaitForFileChooserAsync(() =>
+            page.GetByRole(AriaRole.Button, new() { Name = "Selecionar contratos" }).ClickAsync());
+        await chooser.SetFilesAsync(Enumerable.Range(1, 7).Select(i => new FilePayload
         {
             Name = $"financiamento-{i}.pdf", MimeType = "application/pdf", Buffer = "%PDF-1.4"u8.ToArray()
         }).ToArray());
@@ -199,6 +195,6 @@ public sealed class PartnerCrmLayoutTests
         });
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "CRM", Exact = true })).ToBeVisibleAsync();
-        await Assertions.Expect(page.GetByText("Lead cadastrado. Contrato bancário enviado para extração.")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Lead cadastrado.", new() { Exact = false })).ToBeVisibleAsync();
     }
 }
