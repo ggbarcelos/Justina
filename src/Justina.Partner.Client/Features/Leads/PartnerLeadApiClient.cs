@@ -94,35 +94,6 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
             : null;
     }
 
-    public async Task<PartnerLeadApiResult<PartnerLeadDocumentUploaded>> UploadInitialPdfAsync(
-        Guid attendanceId,
-        IBrowserFile file,
-        string idempotencyKey,
-        bool isBankContract,
-        CancellationToken cancellationToken)
-    {
-        var csrf = await GetCsrfTokenAsync(cancellationToken).ConfigureAwait(false);
-        using var content = new MultipartFormDataContent();
-        var maximum = isBankContract ? PartnerLeadPage.MaximumBankContractBytes : PartnerLeadPage.MaximumPdfBytes;
-        await using var fileStream = file.OpenReadStream(maximum, cancellationToken);
-        using var streamContent = new StreamContent(fileStream);
-        streamContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-        content.Add(streamContent, "file", file.Name);
-        if (isBankContract)
-            content.Add(new StringContent("bank_contract"), "kind");
-
-        using var request = CreateRequest(HttpMethod.Post, $"{Api}/attendances/{attendanceId:D}/documents");
-        request.Content = content;
-        request.Headers.TryAddWithoutValidation("X-CSRF-Token", csrf);
-        request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey);
-        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = response.IsSuccessStatusCode
-            ? await response.Content.ReadFromJsonAsync<PartnerLeadDocumentUploaded>(JsonOptions, cancellationToken).ConfigureAwait(false)
-            : null;
-        return new PartnerLeadApiResult<PartnerLeadDocumentUploaded>(response.StatusCode, body,
-            response.IsSuccessStatusCode ? new Dictionary<string, string[]>() : await ReadErrorsAsync(response, cancellationToken).ConfigureAwait(false));
-    }
-
     private async Task<string> GetCsrfTokenAsync(CancellationToken cancellationToken)
     {
         using var request = CreateRequest(HttpMethod.Get, $"{Api}/auth/csrf");
@@ -182,7 +153,6 @@ internal sealed class PartnerLeadApiClient(HttpClient http)
 
 internal sealed record PartnerLeadRequest(string Name, string Contact, string Email, string Reason, string Source, string PartyKind, string TaxIdentifier, string? LegalName, string Temperature);
 internal sealed record PartnerLeadCreated(Guid AttendanceId, string Status, string Stage, Guid? AssignedTo, long Version);
-internal sealed record PartnerLeadDocumentUploaded(Guid DocumentId, Guid AttendanceId, DateTimeOffset UploadedAt, string State);
 internal sealed record PartnerLeadApiResult<T>(HttpStatusCode StatusCode, T? Value, IReadOnlyDictionary<string, string[]> Errors)
 {
     public bool IsSuccess => (int)StatusCode is >= 200 and < 300;

@@ -44,6 +44,7 @@ function isAllowedShellAsset(value) {
         || path === 'manifest.webmanifest'
         || path === 'session-change.js'
         || path === 'js/push-subscriptions.js'
+        || path === 'js/lead-files.js'
         || path === 'js/pwa-status.js'
         || path === '_framework/blazor.boot.json'
         || /^_framework\/(?:[^/]+\/)*(?:[^/]+\.(?:dll|wasm|js|css|dat|blat))$/i.test(path)

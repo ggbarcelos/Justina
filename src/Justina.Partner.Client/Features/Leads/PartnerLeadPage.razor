@@ -8,7 +8,7 @@
     @if (!_showForm)
     {
         <header class="crm-header">
-            <div><h1 id="partner-lead-title">CRM</h1><p class="partner-lead__intro">Acompanhe a análise dos contratos dos seus leads.</p></div>
+            <div><h1 id="partner-lead-title" tabindex="-1" @ref="_crmTitle">CRM</h1><p class="partner-lead__intro">Acompanhe a análise dos contratos dos seus leads.</p></div>
             <button class="partner-lead__submit" type="button" @onclick="OpenForm">Cadastrar lead</button>
         </header>
         <nav class="crm-tabs" aria-label="Visões do CRM">
@@ -74,20 +74,10 @@
                                         <span class="crm-extraction-status__spinner" aria-hidden="true"></span>
                                         <div>
                                             <strong>@(lead.DiagnosisStatus == "processing" ? "A Justina está extraindo os dados" : "Contrato na fila de extração")</strong>
-                                            <span>@(lead.DiagnosisStatus == "processing" ? "O processamento continua em segundo plano." : "A Justina iniciará a extração automaticamente.")</span>
+                                            <span>@(lead.DiagnosisStatus == "processing" ? "Você pode acompanhar o andamento aqui." : "A Justina iniciará a extração automaticamente.")</span>
                                         </div>
                                     </div>
                                 }
-                                <div class="partner-lead__field batch-upload">
-                                        <label for="lead-contract-@lead.Id">@(DiagnosisBoard.LaneFor(lead.DiagnosisStatus) == "failed" ? "Enviar outros contratos" : "Anexar contratos")</label>
-                                        <div class="pdf-drop">
-                                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
-                                            <strong>Enviar PDFs</strong>
-                                            <span>ou arraste os PDFs para cá</span>
-                                            <InputFile id="@($"lead-contract-{lead.Id}")" class="pdf-picker" title="Enviar PDFs" accept="application/pdf,.pdf" multiple
-                                                   OnChange="args => SendContractAsync(lead.Id, args)" disabled="@_busy" />
-                                        </div>
-                                </div>
                                 @if (lane.Status == "review_completed")
                                 {
                                     <a class="crm-action" href="/leads/@lead.Id/contract-review">Ver revisão</a>
@@ -170,24 +160,6 @@
         </div>
     }
 
-    @if (_leadCreated && _createdLead is not null)
-    {
-        <section class="partner-lead__confirmation" aria-labelledby="partner-lead-confirmation-title">
-            <p class="partner-lead__confirmation-label">Registro confirmado</p>
-            <h2 id="partner-lead-confirmation-title">Lead cadastrado</h2>
-            <p>O lead foi registrado e já pode ser acompanhado no CRM.</p>
-            <dl class="partner-lead__receipt">
-                <div><dt>Identificador</dt><dd>@_createdLead.AttendanceId.ToString("D")</dd></div>
-                <div><dt>Etapa</dt><dd>@StateLabel(_createdLead.Stage)</dd></div>
-                <div><dt>Status</dt><dd>@StateLabel(_createdLead.Status)</dd></div>
-                <div><dt>Autoria</dt><dd>Sessão parceira ativa</dd></div>
-                <div><dt>Contrato bancário</dt><dd>Recebido para extração</dd></div>
-            </dl>
-            <button type="button" class="partner-lead__retry" @onclick="ReturnToListAsync" disabled="@_busy">Voltar para CRM</button>
-        </section>
-    }
-    else
-    {
         <EditForm EditContext="_editContext" OnSubmit="HandleSubmitAsync" class="partner-lead__form" aria-busy="@_busy">
             <DataAnnotationsValidator />
 
@@ -302,9 +274,9 @@
                         <label for="lead-contract">Contratos bancários <span aria-hidden="true">*</span></label>
                         <div class="pdf-drop">
                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
-                            <strong>Selecionar contratos</strong>
-                            <span>ou arraste os PDFs para cá</span>
-                            <InputFile @key="_contractVersion" id="lead-contract" class="pdf-picker" title="Selecionar contratos" accept="application/pdf,.pdf" multiple
+                            <span class="pdf-prompt">Arraste os PDFs para cá</span>
+                            <button type="button" class="pdf-choose" disabled="@_busy">Selecionar contratos</button>
+                            <InputFile @key="_contractVersion" id="lead-contract" class="pdf-picker" hidden title="Selecionar contratos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectContract" disabled="@_busy"
                                    aria-required="true" aria-describedby="lead-contract-help lead-contract-error" />
                         </div>
@@ -329,9 +301,9 @@
                         <label for="lead-statements">Extratos bancários <span class="partner-lead__optional">opcional</span></label>
                         <div class="pdf-drop">
                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
-                            <strong>Selecionar extratos</strong>
-                            <span>ou arraste os PDFs para cá</span>
-                            <InputFile @key="_statementsInputVersion" id="lead-statements" class="pdf-picker" title="Selecionar extratos" accept="application/pdf,.pdf" multiple
+                            <span class="pdf-prompt">Arraste os PDFs para cá</span>
+                            <button type="button" class="pdf-choose" disabled="@_busy">Selecionar extratos</button>
+                            <InputFile @key="_statementsInputVersion" id="lead-statements" class="pdf-picker" hidden title="Selecionar extratos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectStatements" disabled="@_busy" aria-describedby="lead-statements-help" />
                         </div>
                         <div role="status">
@@ -354,9 +326,9 @@
                         <label for="lead-other-documents">Outros documentos <span class="partner-lead__optional">opcional</span></label>
                         <div class="pdf-drop">
                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
-                            <strong>Selecionar documentos</strong>
-                            <span>ou arraste os PDFs para cá</span>
-                            <InputFile @key="_otherInputVersion" id="lead-other-documents" class="pdf-picker" title="Selecionar documentos" accept="application/pdf,.pdf" multiple
+                            <span class="pdf-prompt">Arraste os PDFs para cá</span>
+                            <button type="button" class="pdf-choose" disabled="@_busy">Selecionar documentos</button>
+                            <InputFile @key="_otherInputVersion" id="lead-other-documents" class="pdf-picker" hidden title="Selecionar documentos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectOtherDocuments" disabled="@_busy" aria-describedby="lead-other-documents-help" />
                         </div>
                         <div role="status">
@@ -385,6 +357,5 @@
                 <p class="partner-lead__required-note">* Campos obrigatórios</p>
             </div>
         </EditForm>
-    }
     }
 </section>

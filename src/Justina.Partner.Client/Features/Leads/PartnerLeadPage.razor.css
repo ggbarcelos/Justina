@@ -901,8 +901,6 @@
 .contract-batch li { padding-block: .35rem; }
 .contract-batch small { white-space: nowrap; margin-inline-start: .5rem; }
 .contract-batch button { justify-self: start; }
-.batch-upload ::deep input { min-width: 0; max-width: 100%; }
-
 .contract-batch { grid-column: 1 / -1; }
 .pdf-drop {
     position: relative;
@@ -919,26 +917,42 @@
     background: #f3f8f5;
     transition: background-color .15s, border-color .15s;
 }
-.pdf-drop strong { font-size: .95rem; text-decoration: underline; text-underline-offset: .22em; }
-.pdf-drop span { color: #4a645a; font-size: .83rem; }
-.pdf-drop:hover, .pdf-drop:focus-within { background: #e4f2ea; border-color: var(--navy); }
-.pdf-drop:focus-within { outline: 3px solid var(--brass); outline-offset: 3px; }
-.pdf-drop:has(:disabled) { opacity: .6; }
-.pdf-drop ::deep input.pdf-picker {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    opacity: 0;
-    cursor: pointer;
-}
-.pdf-drop ::deep input::file-selector-button { cursor: pointer; }
-.contract-batch .pdf-drop { background: var(--navy); color: white; border: 1px solid var(--navy); min-height: 10rem; }
-.contract-batch .pdf-drop:hover { background: #205946; }
-.contract-batch .pdf-drop span { color: #e1efe8; }
-.batch-upload .pdf-drop { grid-template-columns: auto auto; justify-content: center; align-items: center; min-height: 3rem; padding: .7rem; }
-.batch-upload .pdf-drop span { display: none; }
 .pdf-item, .contract-batch li { padding: .55rem .25rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .pdf-item small, .contract-batch small { color: var(--muted); white-space: nowrap; }
+
+.crm-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+    overflow-wrap: anywhere;
+    border-radius: 1rem;
+    box-shadow: 0 3px 10px #163d3010;
+}
+.crm-card__meta { flex-wrap: wrap; gap: .4rem; }
+.crm-card h3 { font-size: 1.08rem; }
+.crm-card__kind { margin-top: -.28rem; }
+.crm-extraction-status { border-radius: .65rem; padding: .8rem; margin-top: .25rem; }
+.crm-extraction-status > div, .crm-details dl > div { min-width: 0; }
+.crm-details dl { grid-template-columns: minmax(0,1fr); }
+.crm-details summary { padding-block: .65rem; }
+.pdf-drop { gap: .65rem; border-radius: 1rem; }
+.pdf-drop svg { color: var(--navy); }
+.pdf-prompt { font-size: .95rem; font-weight: 650; }
+.pdf-choose {
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 700;
+    color: white;
+    background: var(--navy);
+    min-height: 2.8rem;
+    padding: .6rem 1rem;
+    border: 0;
+    border-radius: .6rem;
+    cursor: pointer;
+}
+.pdf-choose:hover { background: #206049; }
+.pdf-choose:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; }
+.pdf-choose:disabled { opacity: .6; cursor: wait; }
+.contract-batch .pdf-drop { min-height: 11rem; background: #e9f4ee; }
+.pdf-drop.is-dragging { background: #d4efdd; border-color: var(--navy); box-shadow: inset 0 0 0 2px var(--navy); }
+.pdf-drop.is-dragging > * { pointer-events: none; }
+@media (pointer: coarse) { .pdf-prompt { display: none; } }
