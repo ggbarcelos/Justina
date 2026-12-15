@@ -100,10 +100,10 @@ internal sealed class InternalLeadApiClient(HttpClient http)
             new { }, null, token);
 
     public Task<LeadApiResponse<ContractReview>> CompleteContractReviewAsync(Guid attendanceId, Guid documentId,
-        int expectedRevision, CancellationToken cancellationToken) =>
+        int expectedRevision, bool confirmPending, CancellationToken cancellationToken) =>
         SendJsonAsync<object, ContractReview>(HttpMethod.Post,
             $"{Api}/attendances/{attendanceId:D}/documents/{documentId:D}/contract-extraction/review/complete",
-            new { expectedRevision }, null, cancellationToken);
+            new { expectedRevision, confirmPending }, null, cancellationToken);
 
     public Task<LeadApiResponse<object>> DeleteLeadAsync(Guid attendanceId, long expectedVersion, CancellationToken cancellationToken) =>
         SendJsonAsync<object, object>(HttpMethod.Delete,

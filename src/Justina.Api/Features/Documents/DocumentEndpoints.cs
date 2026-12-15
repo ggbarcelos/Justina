@@ -121,7 +121,7 @@ public static class DocumentEndpoints
         group.MapPost("/attendances/{attendanceId:guid}/documents/{documentId:guid}/contract-extraction/review/complete",
             (Guid attendanceId, Guid documentId, HttpContext context, [FromBody] CompleteContractReviewRequest request,
                 [FromServices] ContractReviewHandler handler, CancellationToken cancellationToken) =>
-                handler.CompleteAsync(context, attendanceId, documentId, request.ExpectedRevision, cancellationToken))
+                handler.CompleteAsync(context, attendanceId, documentId, request.ExpectedRevision, request.ConfirmPending, cancellationToken))
             .RequireAuthorization()
             .AddEndpointFilter<CsrfEndpointFilter>();
 

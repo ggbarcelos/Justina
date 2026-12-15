@@ -11,7 +11,7 @@ using Npgsql;
 namespace Justina.Api.Features.ContractExtraction;
 
 public sealed record ContractReviewField(string Key, string? Value, string? Source);
-public sealed record CompleteContractReviewRequest(int ExpectedRevision);
+public sealed record CompleteContractReviewRequest(int ExpectedRevision, bool ConfirmPending = false);
 public sealed record SaveContractReviewFieldRequest(int ExpectedRevision, string? Key, string? Value, string? Source);
 public sealed record ContractReviewView(int Revision, DateTimeOffset? SavedAt, ContractReviewField[] Fields,
     ContractAnalysisReadiness? Analysis = null, bool Completed = false)
@@ -66,11 +66,11 @@ internal sealed class ContractReviewHandler(
         SaveAsync(context, attendanceId, documentId, request, false, cancellationToken);
 
     public Task<IResult> CompleteAsync(HttpContext context, Guid attendanceId, Guid documentId,
-        int expectedRevision, CancellationToken cancellationToken) =>
-        SaveAsync(context, attendanceId, documentId, new(expectedRevision, null, null, null), true, cancellationToken);
+        int expectedRevision, bool confirmPending, CancellationToken cancellationToken) =>
+        SaveAsync(context, attendanceId, documentId, new(expectedRevision, null, null, null), true, cancellationToken, confirmPending);
 
     private async Task<IResult> SaveAsync(HttpContext context, Guid attendanceId, Guid documentId,
-        SaveContractReviewFieldRequest request, bool complete, CancellationToken cancellationToken)
+        SaveContractReviewFieldRequest request, bool complete, CancellationToken cancellationToken, bool confirmPending = false)
     {
         if (context.Items[SessionValidator.ValidatedSessionItemKey] is not ValidatedSession session)
             return Results.Unauthorized();
@@ -104,7 +104,7 @@ internal sealed class ContractReviewHandler(
             return Results.Conflict(new { code = "stale_contract_review" });
 
         var field = new ContractReviewField(request.Key!, Normalize(request.Value), Normalize(request.Source));
-        if (complete && current.WithAnalysis(extraction.ResultJson).Analysis?.Complete != true)
+        if (complete && !confirmPending && current.WithAnalysis(extraction.ResultJson).Analysis?.Complete != true)
             return Results.Conflict(new { code = "contract_review_incomplete" });
 
         if (!complete && current.Fields.Any(item => item == field))

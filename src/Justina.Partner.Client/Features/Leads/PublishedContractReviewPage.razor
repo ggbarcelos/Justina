@@ -12,6 +12,11 @@
             <h1 id="report-title">Revisão do contrato</h1>
             @if (_review is not null)
             {
+        @if (_review.HasPending)
+        {
+            <p role="status">Esta revisão contém informações pendentes de conferência pela equipe.</p>
+        }
+
                 var borrower = _review.Fields.FirstOrDefault(field => field.Key == "borrower")?.Value;
                 if (borrower is not null)
                 {

@@ -167,5 +167,5 @@ internal sealed record PartnerLeadActionResult(Guid AttendanceId, long Version);
 
 internal sealed record PartnerDocument(Guid DocumentId, string Category, bool IsBankContract, DateTimeOffset UploadedAt);
 
-internal sealed record PublishedContractReview(DateTimeOffset CompletedAt, IReadOnlyList<PublishedContractField> Fields);
+internal sealed record PublishedContractReview(DateTimeOffset CompletedAt, IReadOnlyList<PublishedContractField> Fields, bool HasPending = false);
 internal sealed record PublishedContractField(string Key, string Value);

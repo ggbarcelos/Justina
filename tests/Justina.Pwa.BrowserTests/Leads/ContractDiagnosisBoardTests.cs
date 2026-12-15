@@ -179,6 +179,11 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(page.GetByText("Consolidar e gerar Excel")).ToHaveCountAsync(0);
         var finish = page.GetByRole(AriaRole.Button, new() { Name = "Concluir revisão" });
         await Assertions.Expect(finish).ToBeDisabledAsync();
+        var confirmPending = page.GetByLabel("Conferi as pendências e desejo concluir a revisão mesmo assim.");
+        await confirmPending.CheckAsync();
+        await Assertions.Expect(finish).ToBeEnabledAsync();
+        await confirmPending.UncheckAsync();
+        await Assertions.Expect(finish).ToBeDisabledAsync();
         await Assertions.Expect(finish).ToHaveCSSAsync("cursor", "not-allowed");
         await Assertions.Expect(page.Locator(".review-pending a[href='#field-variable_index']")).ToBeVisibleAsync();
         var essentials = page.GetByRole(AriaRole.Region, new() { Name = "Dados essenciais pendentes para análise" });

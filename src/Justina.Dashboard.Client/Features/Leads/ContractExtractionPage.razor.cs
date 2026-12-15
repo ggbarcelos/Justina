@@ -100,6 +100,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private bool _loading = true;
     private bool _saving;
     private bool _completing;
+    private bool _confirmPending;
     private ElementReference _contractNavigation;
     private bool _focusNavigation;
 
@@ -118,14 +119,15 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     {
         if (_completing || _saving || _suggesting || _editingKey is not null ||
             _document is not { } document || _request is null ||
-            _extraction is not { CanEdit: true, Review: { Analysis.Complete: true } review } extraction)
+            _extraction is not { CanEdit: true, Review: { Analysis: not null } review } extraction)
             return;
+        if (!review.Analysis!.Complete && !_confirmPending) return;
         var token = _request.Token;
         _completing = true;
         _completionError = null;
         try
         {
-            var response = await _api.CompleteContractReviewAsync(AttendanceId, document.DocumentId, review.Revision, token);
+            var response = await _api.CompleteContractReviewAsync(AttendanceId, document.DocumentId, review.Revision, _confirmPending, token);
             if (token.IsCancellationRequested) return;
             if (!response.IsSuccess || response.Value is null)
             {
@@ -216,7 +218,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         var token = _request.Token;
         var attendanceId = AttendanceId;
         var documentId = DocumentId;
-        _focusNavigation = _retrying = _consolidating = _savedWorkbook = false;
+        _confirmPending = _focusNavigation = _retrying = _consolidating = _savedWorkbook = false;
         _workbookError = null;
         _document = null;
         _extraction = null;
@@ -461,6 +463,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
                 return;
             }
 
+            _confirmPending = false;
             _extraction = extraction with { Review = response.Value };
             ReadCorrections(response.Value);
             _selectedCandidates.RemoveWhere(candidate => candidate.Key == key);
