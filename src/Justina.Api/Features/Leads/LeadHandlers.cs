@@ -689,6 +689,7 @@ public sealed class LeadCommandHandler(
         return Results.Ok(new
         {
             completedAt = revision.SavedAt,
+            hasPending = !ContractReviewView.From(revision).WithAnalysis(contract.ResultJson).Analysis!.Complete,
             fields = fields.Where(field => (ContractFieldExtractor.IsExtractionField(field.Key) || field.Key == "interest_regime")
                 && !string.IsNullOrWhiteSpace(field.Value)).Select(field => new { key = field.Key, value = field.Value }).ToArray()
         });

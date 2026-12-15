@@ -31,14 +31,15 @@ internal static class CommercialWorkbook
             foreach (var field in source.Review)
                 fields[field.Key] = field.Value ?? "";
             return (source.Category, source.Status, Fields: fields,
-                ReviewedBalance: source.Review.Any(f => f.Key == "current_balance"));
+                ReviewedBalance: source.Review.Any(f => f.Key == "current_balance"),
+                Missing: ContractAnalysisReadiness.Evaluate(source.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(source.ResultJson), source.Review).MissingFields);
         }).ToArray();
         var contracts = rows.Where(r => r.Category != "statement").ToArray();
         var statements = rows.Where(r => r.Category == "statement")
             .ToLookup(r => r.Fields.GetValueOrDefault("contract_number"), StringComparer.OrdinalIgnoreCase);
         var numbers = contracts.ToLookup(r => r.Fields.GetValueOrDefault("contract_number"), StringComparer.OrdinalIgnoreCase);
         var data = new List<string[]> { Columns.Select(c => c.Header).ToArray() };
-        var audit = new List<string[]> { new[] { "Contrato", "Extração do contrato", "Saldo do extrato", "Campos sem dados" } };
+        var audit = new List<string[]> { new[] { "Contrato", "Extração do contrato", "Saldo do extrato", "Campos sem dados", "Pendências da revisão" } };
         var decisions = new List<string[]> { new[] { "Contrato", "Número", "Mutuário", "Renegociação administrativa",
             "Alongamento pelo MCR", "Defesa judicial", "Ação revisional", "Observações" } };
         foreach (var contract in contracts)
@@ -57,7 +58,12 @@ internal static class CommercialWorkbook
                 _ => "Na fila"
             };
             audit.Add([$"Contrato {data.Count}", status, contract.ReviewedBalance ? "Revisado pela equipe" : values[9].Length > 0 ? "Extraído" : "Sem saldo vigente identificado com segurança",
-                string.Join(", ", Columns.Where((_, i) => values[i].Length == 0).Select(c => c.Header))]);
+                string.Join(", ", Columns.Where((_, i) => values[i].Length == 0).Select(c => c.Header)),
+                string.Join(", ", contract.Missing.Select(k => k switch {
+                    "contract_interest_period" => "Periodicidade da taxa de juros",
+                    "interest_regime" => "Regime dos juros",
+                    _ => Columns.FirstOrDefault(c => c.Key == k).Header ?? k
+                }))]);
             decisions.Add([$"Contrato {data.Count}", values[1], values[0],
                 .. new[] { "renegotiation", "mcr_extension", "judicial_defense", "revision_action", "notes" }
                     .Select(k => contract.Fields.GetValueOrDefault(k, ""))]);
@@ -124,7 +130,7 @@ internal static class CommercialWorkbook
                   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
                 </styleSheet>
                 """);
-            Write("xl/worksheets/sheet2.xml", Sheet(audit, [18, 28, 55, 85]));
+            Write("xl/worksheets/sheet2.xml", Sheet(audit, [18, 28, 55, 85, 65]));
         }
         return stream.ToArray();
     }

@@ -401,6 +401,8 @@
                                         </li>
                                     }
                                 </ul>
+                                <label><input type="checkbox" @bind="_confirmPending" /> Conferi as pendências e desejo concluir a revisão mesmo assim.</label>
+                                <p>Os dados revisados serão disponibilizados ao parceiro e as pendências constarão na planilha.</p>
                             </div>
                         }
                         else if (_extraction.Review?.Analysis is null)
@@ -418,7 +420,7 @@
                         }
                         <button type="button" class="extraction-button extraction-button--primary"
                                 aria-busy="@(_completing ? "true" : "false")"
-                                disabled="@(_extraction.Review?.Analysis?.Complete != true || _editingKey is not null || _suggesting || _completing || _retrying)"
+                                disabled="@(_extraction.Review?.Analysis is null || (_extraction.Review.Analysis.Complete != true && !_confirmPending) || _editingKey is not null || _suggesting || _completing || _retrying)"
                                 @onclick="CompleteReviewAsync">@(_completing ? "Concluindo…" : "Concluir revisão")</button>
                     </section>
                 }

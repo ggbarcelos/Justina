@@ -250,8 +250,11 @@ public sealed class InitialDocumentTests
             using var incomplete = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, completePath, csrf,
                 new { expectedRevision = 2 }, token);
             Assert.Equal(HttpStatusCode.Conflict, incomplete.StatusCode);
+            using var staleConfirmed = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, completePath, csrf,
+                new { expectedRevision = 1, confirmPending = true }, token);
+            Assert.Equal(HttpStatusCode.Conflict, staleConfirmed.StatusCode);
             using var partnerComplete = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post,
-                completePath, partner.CsrfToken, new { expectedRevision = 2 }, token);
+                completePath, partner.CsrfToken, new { expectedRevision = 2, confirmPending = true }, token);
             Assert.Equal(HttpStatusCode.Forbidden, partnerComplete.StatusCode);
 
             var revision = 2;
@@ -299,6 +302,29 @@ public sealed class InitialDocumentTests
             using var contractUpload = await UploadAsync(partner.Client, partner.CsrfToken, attendanceId.Value,
                 "larger.pdf", "application/pdf", largerPdf, token, kind: "bank_contract");
             AssertDocumentStatus(contractUpload, HttpStatusCode.Created, "bank contract beyond 10 MiB");
+            using var secondBody = JsonDocument.Parse(await contractUpload.Content.ReadAsStringAsync(token));
+            var secondId = ReadDocumentId(secondBody.RootElement);
+            await using (var secondScope = factory.Services.CreateAsyncScope())
+            {
+                var db = secondScope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+                await db.ContractExtractions.Where(row => row.DocumentId == secondId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.Status, ContractExtractionEntity.Ready)
+                        .SetProperty(row => row.ResultJson, fields), token);
+            }
+            var secondComplete = $"/api/v1/attendances/{attendanceId:D}/documents/{secondId:D}/contract-extraction/review/complete";
+            using var blockedSecond = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                secondComplete, csrf, new { expectedRevision = 0 }, token);
+            Assert.Equal(HttpStatusCode.Conflict, blockedSecond.StatusCode);
+            using var confirmed = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                secondComplete, csrf, new { expectedRevision = 0, confirmPending = true }, token);
+            Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+            using var confirmedBody = JsonDocument.Parse(await confirmed.Content.ReadAsStringAsync(token));
+            Assert.True(confirmedBody.RootElement.GetProperty("completed").GetBoolean());
+            Assert.False(confirmedBody.RootElement.GetProperty("analysis").GetProperty("complete").GetBoolean());
+            using var publishedIncomplete = await partner.Client.GetAsync(publishedPath, token);
+            using var publishedIncompleteBody = JsonDocument.Parse(await publishedIncomplete.Content.ReadAsStringAsync(token));
+            Assert.True(publishedIncompleteBody.RootElement.GetProperty("hasPending").GetBoolean());
+
         }
         finally
         {

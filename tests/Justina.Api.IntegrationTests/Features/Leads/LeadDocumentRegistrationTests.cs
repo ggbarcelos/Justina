@@ -184,6 +184,10 @@ public sealed class LeadDocumentRegistrationTests
             }
             Assert.Single(rows, r => r.Value.Contains("R$ 450,00"));
             Assert.NotNull(zip.GetEntry("xl/styles.xml"));
+            using var auditSheet = zip.GetEntry("xl/worksheets/sheet2.xml")!.Open();
+            var audit = XDocument.Load(auditSheet);
+            Assert.Contains("Pendências da revisão", audit.Root!.Value);
+            Assert.Contains("Valor originalmente contratado", audit.Root.Value);
             Assert.Contains("Banco revisado", xml.Root!.Value);
             using var decisions = zip.GetEntry("xl/worksheets/sheet3.xml")!.Open();
             Assert.Contains("Retornar amanhã", XDocument.Load(decisions).Root!.Value);
