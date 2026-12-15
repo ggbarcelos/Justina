@@ -141,7 +141,7 @@ jobs:
           trap 'rm -rf -- "$stage"' EXIT
           printf '%s\n' "$VPS_SSH_KEY" >"$stage/key"
           printf '%s\n' "$VPS_KNOWN_HOSTS" >"$stage/known_hosts"
-          ssh_vps=(ssh -i "$stage/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+          ssh_vps=(ssh -4 -i "$stage/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
             -o "UserKnownHostsFile=$stage/known_hosts" -o BatchMode=yes -o ConnectTimeout=15
             -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -l "$VPS_USER" -p "$VPS_PORT" -- "$VPS_HOST")
 
