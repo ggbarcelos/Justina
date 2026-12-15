@@ -30,6 +30,7 @@ public sealed class ContractDiagnosisBoardTests
         var documentId = Guid.NewGuid();
         var attendancePath = $"/api/v1/attendances/{id:D}";
         var extractionPath = $"{attendancePath}/documents/{documentId:D}/contract-extraction";
+        var others = Enumerable.Range(1, 19).Select(_ => Guid.NewGuid()).ToArray();
         var revision = 0;
         var completed = false;
         var amountSuggestionRequests = 0;
@@ -39,6 +40,13 @@ public sealed class ContractDiagnosisBoardTests
         await page.RouteAsync("**/api/v1/**", async route =>
         {
             var path = new Uri(route.Request.Url).AbsolutePath;
+            if (path == $"{attendancePath}/contracts.xlsx")
+            {
+                Assert.True(completed);
+                Assert.Equal("POST", route.Request.Method);
+                await route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = "{}" });
+                return;
+            }
             if (path == $"{extractionPath}/review/complete" && route.Request.Method == "POST")
             {
                 using var body = JsonDocument.Parse(route.Request.PostData!);
@@ -84,7 +92,12 @@ public sealed class ContractDiagnosisBoardTests
                 var key = body.RootElement.GetProperty("key").GetString();
                 var value = body.RootElement.GetProperty("value").GetString();
                 var source = body.RootElement.GetProperty("source").GetString();
-                Assert.Equal(revision == 0
+                if (key == "notes")
+                {
+                    Assert.Equal("Agendar retorno", value);
+                    Assert.Null(source);
+                }
+                else Assert.Equal(revision == 0
                     ? ("bacen_interest", "15,30%", "Série de referência de teste")
                     : ("collateral", "Penhor de safra\nHipoteca do imóvel rural (conferida no PDF)", "Contrato · páginas 4, 5"),
                     (key, value, source));
@@ -112,10 +125,9 @@ public sealed class ContractDiagnosisBoardTests
                 },
                 "/api/v1/auth/csrf" => new { token = "test-csrf" },
                 _ when path == attendancePath => new { id, lead = new { name = "Lead de teste" } },
-                _ when path == $"{attendancePath}/documents" => new[]
-                {
-                    new { documentId, attendanceId = id, uploadedAt = DateTimeOffset.UtcNow, isBankContract = true }
-                },
+                _ when path == $"{attendancePath}/documents" => others.Append(documentId).Select((doc, i) =>
+                    new { documentId = doc, attendanceId = id, uploadedAt = DateTimeOffset.UtcNow.AddDays(i),
+                        isBankContract = true, reviewCompleted = doc != documentId || completed }).ToArray(),
                 _ when path == extractionPath => new
                 {
                     documentId, status = "ready_for_review", canEdit = !completed, review = Review(),
@@ -162,6 +174,9 @@ public sealed class ContractDiagnosisBoardTests
         await extraction.ClickAsync();
 
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Extração do contrato" })).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator(".contract-picker option")).ToHaveCountAsync(20);
+        await Assertions.Expect(page.GetByText("19 de 20 revisados")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Consolidar e gerar Excel")).ToHaveCountAsync(0);
         var essentials = page.GetByRole(AriaRole.Region, new() { Name = "Dados essenciais pendentes para análise" });
         await Assertions.Expect(essentials.GetByRole(AriaRole.Link, new() { Name = "Mutuário" }))
             .ToHaveAttributeAsync("href", "#field-borrower");
@@ -232,8 +247,16 @@ public sealed class ContractDiagnosisBoardTests
         await Assertions.Expect(collateral.Locator(".extraction-value")).ToContainTextAsync("Hipoteca do imóvel rural (conferida no PDF)");
         await collateral.GetByText("Ver valor original e evidência").ClickAsync();
         await Assertions.Expect(collateral.GetByText("Garantia: penhor rural")).ToBeVisibleAsync();
+        var notes = page.Locator("#field-notes");
+        await notes.Locator(".team-input").ClickAsync();
+        await notes.Locator("textarea").FillAsync("Agendar retorno");
+        await notes.GetByRole(AriaRole.Button, new() { Name = "Salvar campo" }).ClickAsync();
+        await Assertions.Expect(notes.Locator(".team-input")).ToHaveTextAsync("Agendar retorno");
         await page.GetByRole(AriaRole.Button, new() { Name = "Concluir revisão" }).ClickAsync();
         await Assertions.Expect(page.GetByText("Revisão concluída.", new() { Exact = true })).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Consolidar e gerar Excel" }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Baixar Excel consolidado" }))
+            .ToHaveAttributeAsync("href", $"{attendancePath}/contracts.xlsx");
         await page.GetByRole(AriaRole.Navigation, new() { Name = "Navegação do atendimento" }).GetByRole(AriaRole.Link, new() { Name = "CRM" }).ClickAsync();
         await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Revisão concluída" })
             .GetByRole(AriaRole.Article, new() { Name = "Lead de teste" })).ToBeVisibleAsync();

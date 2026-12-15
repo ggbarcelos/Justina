@@ -64,8 +64,11 @@ public sealed class LeadRegistrationDocuments(
         if (documents.Count == 0) return;
         var ids = documents.Select(d => d.Id).ToArray();
         var keys = documents.Select(d => d.ObjectKey).ToArray();
-        var intents = await db.DocumentObjectCleanupIntents.Where(i => keys.Contains(i.ObjectKey))
+        var prefix = $"consolidacoes/{attendanceId:N}/";
+        var intents = await db.DocumentObjectCleanupIntents.Where(i => keys.Contains(i.ObjectKey) || i.ObjectKey.StartsWith(prefix))
             .ToDictionaryAsync(i => (i.BucketName, i.ObjectKey), cancellationToken);
+        foreach (var workbook in intents.Values.Where(i => i.ObjectKey.StartsWith(prefix, StringComparison.Ordinal)))
+            workbook.ScheduleDeletion(now);
         foreach (var document in documents)
         {
             if (!intents.TryGetValue((document.BucketName, document.ObjectKey), out var intent))

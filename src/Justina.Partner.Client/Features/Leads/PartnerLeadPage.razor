@@ -80,8 +80,13 @@
                                 }
                                 <div class="partner-lead__field batch-upload">
                                         <label for="lead-contract-@lead.Id">@(DiagnosisBoard.LaneFor(lead.DiagnosisStatus) == "failed" ? "Enviar outros contratos" : "Anexar contratos")</label>
-                                        <InputFile id="@($"lead-contract-{lead.Id}")" class="partner-lead__file" accept="application/pdf,.pdf" multiple
+                                        <div class="pdf-drop">
+                                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+                                            <strong>Enviar PDFs</strong>
+                                            <span>ou arraste os PDFs para cá</span>
+                                            <InputFile id="@($"lead-contract-{lead.Id}")" class="pdf-picker" title="Enviar PDFs" accept="application/pdf,.pdf" multiple
                                                    OnChange="args => SendContractAsync(lead.Id, args)" disabled="@_busy" />
+                                        </div>
                                 </div>
                                 @if (lane.Status == "review_completed")
                                 {
@@ -295,17 +300,22 @@
                     </div>
                     <div class="partner-lead__field contract-batch">
                         <label for="lead-contract">Contratos bancários <span aria-hidden="true">*</span></label>
-                        <InputFile @key="_contractVersion" id="lead-contract" class="partner-lead__file" accept="application/pdf,.pdf" multiple
+                        <div class="pdf-drop">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+                            <strong>Selecionar contratos</strong>
+                            <span>ou arraste os PDFs para cá</span>
+                            <InputFile @key="_contractVersion" id="lead-contract" class="pdf-picker" title="Selecionar contratos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectContract" disabled="@_busy"
                                    aria-required="true" aria-describedby="lead-contract-help lead-contract-error" />
-                        <p id="lead-contract-help" class="partner-lead__help">Selecione os contratos juntos. Cada financiamento será analisado separadamente. Até 25 MB por PDF.</p>
+                        </div>
+                        <p id="lead-contract-help" class="partner-lead__help">Selecione todos os contratos de uma vez. Uma nova seleção substitui a anterior. Cada financiamento será analisado separadamente. Até 25 MB por PDF.</p>
                         @if (_contracts.Count > 0)
                         {
-                            <strong role="status">@_contracts.Count de 10 arquivos · @((_contracts.Sum(f => f.Size) / 1048576d).ToString("N1")) MB em contratos</strong>
+                            <strong role="status">@_contracts.Count de 10 arquivos · @PdfSize(_contracts.Sum(f => f.Size)) em contratos</strong>
                             <ol>
                                 @foreach (var file in _contracts)
                                 {
-                                    <li @key="file">@file.Name <small>@((file.Size / 1048576d).ToString("N1")) MB</small></li>
+                                    <li @key="file">@file.Name <small>@PdfSize(file.Size)</small></li>
                                 }
                             </ol>
                             <button type="button" class="crm-action" disabled="@_busy" @onclick="ClearContracts">Limpar contratos</button>
@@ -317,8 +327,19 @@
                     </div>
                     <div class="partner-lead__field">
                         <label for="lead-statements">Extratos bancários <span class="partner-lead__optional">opcional</span></label>
-                        <InputFile @key="_statementsInputVersion" id="lead-statements" class="partner-lead__file" accept="application/pdf,.pdf" multiple
+                        <div class="pdf-drop">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+                            <strong>Selecionar extratos</strong>
+                            <span>ou arraste os PDFs para cá</span>
+                            <InputFile @key="_statementsInputVersion" id="lead-statements" class="pdf-picker" title="Selecionar extratos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectStatements" disabled="@_busy" aria-describedby="lead-statements-help" />
+                        </div>
+                        <div role="status">
+                            @foreach (var file in _statements)
+                            {
+                                <div class="pdf-item" @key="file">@file.Name <small>@PdfSize(file.Size)</small></div>
+                            }
+                        </div>
                         <p id="lead-statements-help" class="partner-lead__help">PDFs de até 10 MB por arquivo.</p>
                         @if (_statements.Count > 0 || _tooManyStatements)
                         {
@@ -331,8 +352,19 @@
                     </div>
                     <div class="partner-lead__field">
                         <label for="lead-other-documents">Outros documentos <span class="partner-lead__optional">opcional</span></label>
-                        <InputFile @key="_otherInputVersion" id="lead-other-documents" class="partner-lead__file" accept="application/pdf,.pdf" multiple
+                        <div class="pdf-drop">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+                            <strong>Selecionar documentos</strong>
+                            <span>ou arraste os PDFs para cá</span>
+                            <InputFile @key="_otherInputVersion" id="lead-other-documents" class="pdf-picker" title="Selecionar documentos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectOtherDocuments" disabled="@_busy" aria-describedby="lead-other-documents-help" />
+                        </div>
+                        <div role="status">
+                            @foreach (var file in _otherDocuments)
+                            {
+                                <div class="pdf-item" @key="file">@file.Name <small>@PdfSize(file.Size)</small></div>
+                            }
+                        </div>
                         <p id="lead-other-documents-help" class="partner-lead__help">PDFs de até 10 MB por arquivo.</p>
                         @if (_otherDocuments.Count > 0 || _tooManyOtherDocuments)
                         {

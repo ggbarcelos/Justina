@@ -28,17 +28,42 @@
 
     @if (_document is not null)
     {
-        <nav class="extraction-breadcrumb batch-links" aria-label="Contratos do atendimento">
-            @if (_contracts.Length > 1)
+        var locked = _editingKey is not null || _completing || _consolidating || _suggesting;
+        <nav class="contract-switch" aria-label="Contratos do atendimento">
+            <div>
+                <strong>@CompletedCount de @_contracts.Length revisados</strong>
+                <progress value="@CompletedCount" max="@_contracts.Length" aria-label="Contratos revisados"></progress>
+            </div>
+            <div class="contract-picker">
+                <button type="button" disabled="@(locked || CurrentIndex == 0)" aria-label="Contrato anterior" @onclick="() => NavigateToContract(CurrentIndex - 1)">‹</button>
+                <select aria-label="Escolher contrato" value="@CurrentIndex" disabled="@locked"
+                        @onchange="e => NavigateToContract(int.Parse(e.Value!.ToString()!))">
+                    @for (var i = 0; i < _contracts.Length; i++)
+                    {
+                        var item = _contracts[i];
+                        <option @key="item.DocumentId" value="@i">Contrato @(i + 1) · @(item.ReviewCompleted ? "Revisado" : "A revisar") · @(string.IsNullOrWhiteSpace(item.ContractNumber) ? $"{item.UploadedAt.ToLocalTime():dd/MM/yyyy HH:mm}" : $"Nº {item.ContractNumber}")</option>
+                    }
+                </select>
+                <button type="button" disabled="@(locked || CurrentIndex == _contracts.Length - 1)" aria-label="Próximo contrato" @onclick="() => NavigateToContract(CurrentIndex + 1)">›</button>
+            </div>
+            @if (_savedWorkbook)
             {
-                @for (var index = 0; index < _contracts.Length; index++)
-                {
-                    var id = _contracts[index].DocumentId;
-                    <a @key="id" href="@Url(AttendanceId, id)" aria-current="@(id == _document.DocumentId ? "page" : null)">Contrato @(index + 1)</a>
-                }
+                <a class="extraction-button extraction-button--primary" href="/api/v1/attendances/@AttendanceId/contracts.xlsx" download>Baixar Excel consolidado</a>
             }
-            <a href="/api/v1/attendances/@AttendanceId/contracts.xlsx" download>Baixar Excel dos contratos</a>
+            else if (CompletedCount == _contracts.Length)
+            {
+                <button type="button" class="extraction-button extraction-button--primary" disabled="@locked" @onclick="ConsolidateAsync">@(_consolidating ? "Salvando planilha…" : "Consolidar e gerar Excel")</button>
+            }
+            else
+            {
+                <small>Conclua todas as revisões para gerar o Excel.</small>
+            }
         </nav>
+        @if (_workbookError is not null)
+        {
+            <p role="alert">@_workbookError <button class="extraction-edit" @onclick="LoadAsync">Atualizar</button></p>
+        }
+
     }
 
     @if (_loading)
@@ -193,6 +218,10 @@
                 {
                     <section id="@group.Anchor" class="extraction-section" aria-labelledby="heading-@group.Anchor">
                         <div class="extraction-section__heading"><h2 id="heading-@group.Anchor">@group.Title</h2><span>@group.Fields.Count(field => FieldValue(field.Key) is not null) / @group.Fields.Count preenchidos</span></div>
+                        @if (group.Anchor == "encaminhamentos")
+                        {
+                            <p class="team-note">Preenchimento da equipe · Registre os encaminhamentos antes de concluir a revisão. Eles serão incluídos na planilha consolidada.</p>
+                        }
                         <dl>
                             @foreach (var field in group.Fields)
                             {
@@ -202,44 +231,59 @@
                                 <div class="extraction-row" id="field-@field.Key" @key="field.Key">
                                     <dt>@field.Label</dt>
                                     <dd>
-                                        <div class="extraction-field">
-                                            <div class="extraction-value">
-                                                @if (value is not null)
-                                                {
-                                                    <p>@value</p>
-                                                    <span class="extraction-source-tag">@(correction is not null ? "Revisado manualmente" : "Extraído do contrato")</span>
-                                                    @if (original?.Sources is { Count: > 0 } sources)
+                                        @if (field.IsHumanDecision && !_extraction.CanEdit)
+                                        {
+                                            <span class="extraction-value">@(value ?? "Não informado pela equipe")</span>
+                                        }
+                                        else if (field.IsHumanDecision)
+                                        {
+                                            @if (_editingKey != field.Key)
+                                            {
+                                                <button type="button" class="team-input" disabled="@(_editingKey is not null || _completing || _suggesting)"
+                                                        aria-label="Editar @field.Label" @onclick="() => Edit(field)">@(value ?? "Escrever aqui…")</button>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <div class="extraction-field">
+                                                <div class="extraction-value">
+                                                    @if (value is not null)
                                                     {
-                                                        <span class="extraction-source-tag extraction-source-tag--origin">Etapas automáticas: @SourceLabels(sources)</span>
-                                                    }
-                                                }
-                                                else
-                                                {
-                                                    <p class="@(field.IsOptional ? "extraction-meta" : "extraction-pending")">
-                                                        @(field.IsOptional ? "Não informado" : "A preencher")
-                                                    </p>
-                                                    @if (PendingReason(field.Key) is { } reason)
-                                                    {
-                                                        <p class="extraction-meta">@reason</p>
-                                                    }
-                                                }
-                                                @if (correction is not null)
-                                                {
-                                                    <p class="extraction-meta">
-                                                        Fonte informada
-                                                        @if (correction.Source is { } source)
+                                                        <p>@value</p>
+                                                        <span class="extraction-source-tag">@(correction is not null ? "Revisado manualmente" : "Extraído do contrato")</span>
+                                                        @if (original?.Sources is { Count: > 0 } sources)
                                                         {
-                                                            <text> · @source</text>
+                                                            <span class="extraction-source-tag extraction-source-tag--origin">Etapas automáticas: @SourceLabels(sources)</span>
                                                         }
-                                                    </p>
+                                                    }
+                                                    else
+                                                    {
+                                                        <p class="@(field.IsOptional ? "extraction-meta" : "extraction-pending")">
+                                                            @(field.IsOptional ? "Não informado" : "A preencher")
+                                                        </p>
+                                                        @if (PendingReason(field.Key) is { } reason)
+                                                        {
+                                                            <p class="extraction-meta">@reason</p>
+                                                        }
+                                                    }
+                                                    @if (correction is not null)
+                                                    {
+                                                        <p class="extraction-meta">
+                                                            Fonte informada
+                                                            @if (correction.Source is { } source)
+                                                            {
+                                                                <text> · @source</text>
+                                                            }
+                                                        </p>
+                                                    }
+                                                </div>
+                                                @if (_extraction.CanEdit && _editingKey is null && !_suggesting && !_completing)
+                                                {
+                                                    <button type="button" class="extraction-edit" aria-label="Editar @field.Label"
+                                                            @onclick="() => Edit(field)">@(value is null ? "Preencher" : "Editar")</button>
                                                 }
                                             </div>
-                                            @if (_extraction.CanEdit && _editingKey is null && !_suggesting && !_completing)
-                                            {
-                                                <button type="button" class="extraction-edit" aria-label="Editar @field.Label"
-                                                        @onclick="() => Edit(field)">@(value is null ? "Preencher" : "Editar")</button>
-                                            }
-                                        </div>
+                                        }
                                         @if (original is not null)
                                         {
                                             <details class="extraction-evidence">
@@ -306,12 +350,15 @@
                                         @if (_editingKey == field.Key)
                                         {
                                             <form class="extraction-editor" @onsubmit="SaveAsync" @onsubmit:preventDefault>
-                                                <label for="review-value">Valor revisado</label>
+                                                <label for="review-value">@(field.IsHumanDecision ? field.Label : "Valor revisado")</label>
                                                 <textarea id="review-value" @ref="_valueInput" rows="3" maxlength="4000" @bind="_draftValue" @bind:event="oninput" disabled="@(_saving || _suggesting)"></textarea>
-                                                <label for="review-source">Fonte ou observação <span class="extraction-meta">@(SourceRequired ? "(obrigatória para confirmar este campo)" : "(opcional)")</span></label>
-                                                <input id="review-source" maxlength="500" @bind="_draftSource"
-                                                       placeholder="Ex.: página 2, quadro de condições da operação"
-                                                       required="@(SourceRequired && !string.IsNullOrWhiteSpace(_draftValue))" disabled="@(_saving || _suggesting)" />
+                                                @if (!field.IsHumanDecision)
+                                                {
+                                                    <label for="review-source">Fonte ou observação <span class="extraction-meta">@(SourceRequired ? "(obrigatória para confirmar este campo)" : "(opcional)")</span></label>
+                                                    <input id="review-source" maxlength="500" @bind="_draftSource"
+                                                           placeholder="Ex.: página 2, quadro de condições da operação"
+                                                           required="@(SourceRequired && !string.IsNullOrWhiteSpace(_draftValue))" disabled="@(_saving || _suggesting)" />
+                                                }
                                                 @if (_saveError is not null)
                                                 {
                                                     <p class="extraction-error" role="alert">@_saveError</p>

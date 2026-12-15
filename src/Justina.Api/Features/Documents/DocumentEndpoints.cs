@@ -59,6 +59,12 @@ public static class DocumentEndpoints
                 handler.ExportContractsAsync(context, attendanceId, ct))
             .RequireAuthorization();
 
+        group.MapPost("/attendances/{attendanceId:guid}/contracts.xlsx",
+            (Guid attendanceId, HttpContext context, [FromServices] InitialDocumentHandler handler, CancellationToken ct) =>
+                handler.ExportContractsAsync(context, attendanceId, ct))
+            .RequireAuthorization()
+            .AddEndpointFilter<CsrfEndpointFilter>();
+
         group.MapGet("/attendances/{attendanceId:guid}/documents", async (
                 Guid attendanceId,
                 HttpContext context,

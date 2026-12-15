@@ -150,6 +150,8 @@ public sealed class PartnerCrmLayoutTests
         await Assertions.Expect(page.GetByRole(AriaRole.Textbox)).ToHaveCountAsync(0);
         await page.GetByRole(AriaRole.Link, new() { Name = "Voltar ao CRM" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".pdf-drop")).ToHaveCountAsync(3);
+        await Assertions.Expect(page.GetByText("Selecionar contratos", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#lead-contract")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#lead-statements")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#lead-other-documents")).ToBeVisibleAsync();
@@ -166,6 +168,7 @@ public sealed class PartnerCrmLayoutTests
             Name = "extrato.pdf", MimeType = "application/pdf", Buffer = "%PDF-1.4"u8.ToArray()
         });
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.Locator(".pdf-item")).ToContainTextAsync("extrato.pdf");
         await Assertions.Expect(page.Locator("#lead-contract-error")).ToContainTextAsync("Anexe o contrato bancário");
         await Assertions.Expect(page.Locator("#lead-name")).ToHaveValueAsync("Contato sintético");
         await page.Locator("#lead-contract").SetInputFilesAsync(Enumerable.Range(1, 7).Select(i => new FilePayload

@@ -214,7 +214,7 @@
             {
                 @if (_documents.Any(d => d.IsBankContract))
                 {
-                    <a class="lead-text-button" href="/api/v1/attendances/@AttendanceId/contracts.xlsx" download>Baixar Excel dos contratos</a>
+                    <a class="lead-text-button" href="/attendances/@AttendanceId/contract-extraction">Revisar e consolidar contratos</a>
                 }
                 <ul class="lead-document-list">
                     @foreach (var document in _documents)
