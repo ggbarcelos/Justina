@@ -64,9 +64,10 @@
                                 <li @key="item.Activity">
                                     <button type="button" class="router-activity @(_editingExisting && item.Activity == _activity ? "router-activity--selected" : "")"
                                             aria-pressed="@(_editingExisting && item.Activity == _activity)" disabled="@_busy" @onclick="() => Edit(item)">
-                                        <span class="router-activity__title">@(item.Activity == "parecer-comercial" ? "Parecer comercial" : item.Activity)</span>
+                                        <span class="router-activity__title">@NameOf(item)</span>
+                                        <span class="router-activity__model">@item.Activity</span>
                                         <span class="router-activity__model">@item.Model</span>
-                                        <span class="router-activity__state @(item.Enabled ? "router-activity__state--on" : "")">@(item.Enabled ? "Teste habilitado" : "Teste desabilitado")</span>
+                                        <span class="router-activity__state @(item.Enabled ? "router-activity__state--on" : "")">@(item.Unconfigured ? "Configuração pendente" : item.Enabled ? "Teste habilitado" : "Teste desabilitado")</span>
                                     </button>
                                 </li>
                             }
@@ -76,13 +77,13 @@
                 </nav>
                 <div class="router-form">
                     <div class="router-form__heading">
-                        <div><h3>@(_editingExisting ? $"Configurar {_activity}" : "Nova ação de IA")</h3><p>Cada ação mantém seu próprio prompt e modelo. Selecione outra ação na lista para editar a configuração dela.</p><p class="router-form__scope">A demonstração usa dados fictícios. O uso em um processo real requer a integração desse processo com a ação cadastrada.</p></div>
+                        <div><h3>@(_editingExisting ? $"Configurar {_displayName}" : "Nova ação de IA")</h3><p>Cada ação mantém seu próprio prompt e modelo. Selecione outra ação na lista para editar a configuração dela.</p><p class="router-form__scope">A demonstração usa dados fictícios. O uso em um processo real requer a integração desse processo com a ação cadastrada.</p></div>
                     </div>
                     <div class="router-form__body">
                         <div class="router-field">
                             <label for="ai-activity">Nome da ação</label>
-                            <input id="ai-activity" maxlength="64" @bind="_activity" placeholder="Ex.: extracao-dados-bancarios" autocomplete="off" readonly="@_editingExisting" aria-describedby="ai-activity-hint" />
-                            <p class="router-hint" id="ai-activity-hint">@(_editingExisting ? "O nome identifica esta ação no processo e no relatório de consumo." : "Use um nome diferente para cada ação, como Extração de dados bancários ou Diagnóstico de contrato.")</p>
+                            <input @ref="_nameInput" id="ai-activity" maxlength="64" @bind="_displayName" placeholder="Ex.: Revisão de propostas" autocomplete="off" disabled="@_busy" aria-describedby="ai-activity-hint" />
+                            <p class="router-hint" id="ai-activity-hint">@(_editingExisting ? $"Código permanente: {_activity}. Alterar o nome mantém o histórico de consumo." : "O primeiro nome também será o código permanente da ação. Use letras, números, espaços, hífen ou sublinhado.")</p>
                         </div>
                         <div class="router-field router-field--model">
                             <div class="router-field__heading"><label for="ai-model-search">Modelo</label><span>@_models.Length modelos atuais</span></div>
@@ -131,6 +132,11 @@
                             <div class="router-field__heading"><label for="ai-prompt">Prompt desta ação</label><span>@_prompt.Length / @data.MaxPromptCharacters</span></div>
                             <textarea id="ai-prompt" rows="8" maxlength="@data.MaxPromptCharacters" @bind="_prompt" @bind:event="oninput" placeholder="Descreva o objetivo, as regras e o formato da resposta esperada..."></textarea>
                             <p class="router-hint">Escreva somente instruções. Não inclua dados de clientes.</p>
+                            @if (_activity == "revisao-propostas-contrato" && !string.IsNullOrEmpty(data.RecommendedReviewPrompt))
+                            {
+                                <p class="router-hint">Usado em Analisar com IA para revisar os trechos selecionados na conferência do contrato.</p>
+                                <button type="button" class="router-secondary" disabled="@_busy" @onclick="() => _prompt = data.RecommendedReviewPrompt">Usar prompt recomendado da revisão</button>
+                            }
                             @if (_activity == "parecer-comercial" && !string.IsNullOrEmpty(data.RecommendedOpinionPrompt))
                             {
                                 <p class="router-hint">Usado após a conferência de cada contrato. A equipe revisa as respostas antes da publicação. O exemplo simula crédito rural com penhor de safra.</p>
@@ -172,7 +178,7 @@
                 <div class="router-table-wrap"><table class="router-table">
                     <caption>Totais por ação nos últimos 30 dias</caption>
                     <thead><tr><th scope="col">Ação</th><th scope="col">Execuções</th><th scope="col">Custo apurado</th><th scope="col">Sem custo informado</th></tr></thead>
-                    <tbody>@foreach (var row in data.Totals) { <tr @key="row.Activity"><th scope="row">@row.Activity</th><td>@row.Count</td><td>@Usd(row.CostUsd)</td><td>@row.Unknown</td></tr> }</tbody>
+                    <tbody>@foreach (var row in data.Totals) { <tr @key="row.Activity"><th scope="row"><button type="button" class="router-link" disabled="@_busy" @onclick="() => OpenActionAsync(row.Activity)">@ActionName(row.Activity)</button></th><td>@row.Count</td><td>@Usd(row.CostUsd)</td><td>@row.Unknown</td></tr> }</tbody>
                 </table></div>
             }
             <h3 class="router-history-title">Execuções recentes</h3>
@@ -185,7 +191,7 @@
                 <div class="router-table-wrap"><table class="router-table">
                     <caption>Últimas 100 execuções nos últimos 30 dias, horário UTC</caption>
                     <thead><tr><th scope="col">Data (UTC)</th><th scope="col">Ação</th><th scope="col">Modelo</th><th scope="col">Custo</th><th scope="col">Estado</th></tr></thead>
-                    <tbody>@foreach (var row in data.Recent) { <tr @key="row.At"><td>@row.At.ToString("dd/MM/yyyy HH:mm")</td><td>@row.Activity</td><td>@row.Model</td><td>@Usd(row.CostUsd)</td><td>@StatusLabel(row.Status)</td></tr> }</tbody>
+                    <tbody>@foreach (var row in data.Recent) { <tr @key="row.At"><td>@row.At.ToString("dd/MM/yyyy HH:mm")</td><td><button type="button" class="router-link" disabled="@_busy" @onclick="() => OpenActionAsync(row.Activity)">@ActionName(row.Activity)</button></td><td>@row.Model</td><td>@Usd(row.CostUsd)</td><td>@StatusLabel(row.Status)</td></tr> }</tbody>
                 </table></div>
             }
         </section>
@@ -198,6 +204,10 @@
     private string? _status = "Carregando OpenRouter…";
     private string? _answer;
     private string _activity = "";
+    private string _displayName = "";
+    private static string NameOf(Prompt item) => item.DisplayName ?? item.Activity;
+    private string ActionName(string code) => _data?.Prompts.FirstOrDefault(p => p.Activity == code) is { } item
+        ? NameOf(item) : code;
     private string _model = "";
     private string _prompt = "";
     private bool _enabled;
@@ -219,8 +229,19 @@
     {
         var firstLoad = _data is null;
         _data = await Http.GetFromJsonAsync<DashboardData>(Api + "/");
+        if (_data is { } data)
+        {
+            var missing = data.Totals.Select(t => t.Activity).Concat(data.Recent.Select(r => r.Activity))
+                .Concat(string.IsNullOrEmpty(data.RecommendedContractPrompt) ? Array.Empty<string>() : ["extracao-dados-bancarios"])
+                .Except(data.Prompts.Select(p => p.Activity), StringComparer.Ordinal)
+                .Select(code => new Prompt(code, data.Recent.FirstOrDefault(r => r.Activity == code)?.Model ?? "",
+                    code == "extracao-dados-bancarios" ? data.RecommendedContractPrompt ?? "" : "", false,
+                    code == "extracao-dados-bancarios" ? "Extração de dados bancários" : code, Unconfigured: true));
+            _data = data with { Prompts = [.. data.Prompts, .. missing] };
+        }
         _threshold = _data?.Threshold ?? 2m;
         if (firstLoad && _data?.Prompts.FirstOrDefault() is { } firstPrompt) Edit(firstPrompt);
+
         try
         {
             _models = await Http.GetFromJsonAsync<Model[]>(Api + "/models") ?? [];
@@ -232,9 +253,19 @@
         }
     }
 
+    private ElementReference _nameInput;
+
+    private async Task OpenActionAsync(string code)
+    {
+        if (_data?.Prompts.FirstOrDefault(item => item.Activity == code) is not { } item) return;
+        Edit(item);
+        await _nameInput.FocusAsync();
+    }
+
     private void Edit(Prompt item)
     {
         (_activity, _model, _prompt, _enabled) = (item.Activity, item.Model, item.PromptText, item.Enabled);
+        _displayName = NameOf(item);
         _editingExisting = true;
         _modelSearch = "";
         _answer = null;
@@ -243,6 +274,7 @@
     private void NewPrompt()
     {
         (_activity, _model, _prompt, _enabled, _answer) = ("", "", "", false, null);
+        _displayName = "";
         _editingExisting = false;
         _modelSearch = "";
         _formStatus = null;
@@ -255,7 +287,13 @@
     });
     private async Task SavePrompt()
     {
-        _activity = _activity.Trim();
+        _displayName = _displayName.Trim();
+        if (_displayName.Length is 0 or > 64 || _displayName.Any(char.IsControl))
+        {
+            _formStatus = "Informe um nome de até 64 caracteres.";
+            return;
+        }
+        if (!_editingExisting) _activity = _displayName;
         _formStatus = null;
         if (_activity.Length == 0 || _activity.Length > 64 || !_activity.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_'))
         {
@@ -277,17 +315,19 @@
             _formStatus = $"O prompt deve ter no máximo {data.MaxPromptCharacters:N0} caracteres.";
             return;
         }
-        if (!_editingExisting && _data?.Prompts.Any(x => x.Activity.Equals(_activity, StringComparison.OrdinalIgnoreCase)) == true)
+        if (_data?.Prompts.Any(x => (!_editingExisting || x.Activity != _activity) &&
+            (x.Activity.Equals(_displayName, StringComparison.OrdinalIgnoreCase) ||
+             NameOf(x).Equals(_displayName, StringComparison.OrdinalIgnoreCase))) == true)
         {
             _formStatus = "Já existe uma ação com este nome. Selecione-a na lista para editar ou use outro nome.";
             return;
         }
         await Perform(async () =>
         {
-            using var response = await Send(HttpMethod.Put, "/prompt", new { activity = _activity, model = _model, prompt = _prompt, enabled = _enabled });
+            using var response = await Send(HttpMethod.Put, "/prompt", new { activity = _activity, displayName = _displayName, model = _model, prompt = _prompt, enabled = _enabled });
             await Load();
             if (_data?.Prompts.FirstOrDefault(x => x.Activity == _activity) is { } saved) Edit(saved);
-            _status = $"Configuração da ação {_activity} salva.";
+            _status = $"Configuração da ação {_displayName} salva.";
         });
         _formStatus = _status;
     }
@@ -335,9 +375,9 @@
     private static string Usd(decimal? amount) => amount is null ? "Indisponível" : $"US$ {amount:0.00######}";
     private static string Price(decimal? amount) => amount is null ? "indisponível" : $"US$ {amount:0.######}";
     private static string StatusLabel(string state) => state switch { "completed" => "Concluída", "failed" => "Falhou", _ => "Pendente" };
-    private sealed record DashboardData(Balance? Balance, decimal Threshold, bool Low, Prompt[] Prompts, Usage[] Recent, Total[] Totals, string? RecommendedContractPrompt = null, int MaxPromptCharacters = 8000, string? RecommendedOpinionPrompt = null);
+    private sealed record DashboardData(Balance? Balance, decimal Threshold, bool Low, Prompt[] Prompts, Usage[] Recent, Total[] Totals, string? RecommendedContractPrompt = null, int MaxPromptCharacters = 8000, string? RecommendedOpinionPrompt = null, string? RecommendedReviewPrompt = null);
     private sealed record Balance(decimal RemainingUsd);
-    private sealed record Prompt(string Activity, string Model, [property: System.Text.Json.Serialization.JsonPropertyName("prompt")] string PromptText, bool Enabled);
+    private sealed record Prompt(string Activity, string Model, [property: System.Text.Json.Serialization.JsonPropertyName("prompt")] string PromptText, bool Enabled, string? DisplayName = null, bool Unconfigured = false);
     private sealed record Usage(string Activity, string Model, DateTimeOffset At, decimal? CostUsd, string Status);
     private sealed record Total(string Activity, int Count, decimal? CostUsd, int Unknown);
     private sealed record Sample(string Answer);

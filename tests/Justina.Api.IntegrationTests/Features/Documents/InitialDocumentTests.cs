@@ -377,6 +377,7 @@ public sealed class InitialDocumentTests
         Guid? opinionUsageId = null;
         AiPrompt? originalPrompt = null;
         AiPrompt? originalOpinion = null;
+        AiPrompt? originalReview = null;
         var configured = false;
         try
         {
@@ -406,11 +407,17 @@ public sealed class InitialDocumentTests
             var prompt = await db.Set<AiPrompt>().FindAsync([activity], token);
             originalPrompt = prompt;
             // The administrative sample can be disabled while production uses the configured model.
-            var configuredPrompt = new AiPrompt(activity, "openai/gpt-6-luna", "Prompt only for extraction", false);
+            var configuredPrompt = new AiPrompt(activity, "test/extraction-only", "Prompt only for extraction", false);
             if (prompt is null) db.Add(configuredPrompt);
             else db.Entry(prompt).CurrentValues.SetValues(configuredPrompt);
             await db.SaveChangesAsync(token);
             configured = true;
+            originalReview = await db.Set<AiPrompt>().AsNoTracking().SingleAsync(p => p.Activity == "revisao-propostas-contrato", token);
+            var renamed = originalReview with { DisplayName = "Conferência de garantias", Model = "openai/gpt-6-luna", Prompt = "Revisar garantias." };
+            using var savedReview = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put,
+                "/api/v1/openrouter/prompt", csrf, renamed, token);
+            Assert.Equal(HttpStatusCode.NoContent, savedReview.StatusCode);
+            Assert.Equal(renamed, await db.Set<AiPrompt>().AsNoTracking().SingleAsync(p => p.Activity == renamed.Activity, token));
 
             using var denied = await AccessEndpointTestSupport.SendJsonAsync(partner.Client, HttpMethod.Post, path,
                 partner.CsrfToken, request, token);
@@ -445,6 +452,8 @@ public sealed class InitialDocumentTests
             using var sent = JsonDocument.Parse(inference.Content);
             Assert.True(sent.RootElement.GetProperty("provider").GetProperty("zdr").GetBoolean());
             Assert.False(sent.RootElement.GetProperty("provider").GetProperty("allow_fallbacks").GetBoolean());
+            Assert.Equal("openai/gpt-6-luna", sent.RootElement.GetProperty("model").GetString());
+            Assert.StartsWith("Revisar garantias.", sent.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
             Assert.Equal("json_schema", sent.RootElement.GetProperty("response_format").GetProperty("type").GetString());
             using var content = JsonDocument.Parse(sent.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!);
             var selected = Assert.Single(content.RootElement.GetProperty("proposals").EnumerateArray());
@@ -495,6 +504,11 @@ public sealed class InitialDocumentTests
         {
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            if (originalReview is not null)
+            {
+                db.Update(originalReview);
+                await db.SaveChangesAsync(token);
+            }
             if (originalOpinion is not null)
                 await db.Set<AiPrompt>().Where(p => p.Activity == CommercialOpinion.Activity)
                     .ExecuteUpdateAsync(set => set.SetProperty(p => p.Model, originalOpinion.Model)

@@ -33,6 +33,7 @@ partial class JustinaDbContextModelSnapshot : ModelSnapshot
             b.Property<string>("Activity").IsRequired().HasColumnType("text");
             b.Property<string>("Model").IsRequired().HasColumnType("text");
             b.Property<string>("Prompt").IsRequired().HasColumnType("text");
+            b.Property<string>("DisplayName").HasColumnType("text");
             b.Property<bool>("Enabled").HasColumnType("boolean");
             b.HasKey("Activity");
             b.ToTable("ai_prompts", "justina");

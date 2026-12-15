@@ -20,8 +20,7 @@ internal sealed class SuggestContractReviewField(
     JustinaDbContext db, UserManager<AppIdentityUser> users, JustinaPartnerAccessAuthorizationPolicy permissions,
     IConfiguration configuration, IHttpClientFactory clients, TimeProvider clock, ILogger<SuggestContractReviewField> logger)
 {
-    private const string Activity = "revisao-propostas-contrato";
-    private const string ExtractionActivity = "extracao-dados-bancarios";
+    internal const string Activity = "revisao-propostas-contrato";
     private static readonly PermissionGrant ExtractGrant = new(JustinaAdministrationCatalog.ModuleKeys.Ai,
         JustinaAdministrationCatalog.ResourceKeys.Document, JustinaAdministrationCatalog.ActionKeys.ExtractDocument);
 
@@ -74,11 +73,11 @@ internal sealed class SuggestContractReviewField(
             return Results.Json(new { code = "review_ai_key_missing" }, statusCode: 503);
 
         // Enabled controls only the administrative demonstration.
-        var configurationKey = opinion ? CommercialOpinion.Activity : ExtractionActivity;
+        var activity = opinion ? CommercialOpinion.Activity : Activity;
         var action = await db.Set<AiPrompt>().AsNoTracking()
-            .SingleOrDefaultAsync(prompt => prompt.Activity == configurationKey, cancellationToken);
+            .SingleOrDefaultAsync(prompt => prompt.Activity == activity, cancellationToken);
         if (action is null || string.IsNullOrWhiteSpace(action.Model) ||
-            (opinion && !OpenRouterAdministration.IsValidPrompt(action.Prompt)))
+            !OpenRouterAdministration.IsValidPrompt(action.Prompt))
             return Results.Json(new { code = opinion ? "opinion_not_configured" : "review_ai_model_missing" }, statusCode: 503);
         var model = action.Model;
 
@@ -96,7 +95,6 @@ internal sealed class SuggestContractReviewField(
                 return Results.Forbid();
         }
 
-        var activity = opinion ? CommercialOpinion.Activity : Activity;
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{activity}/{documentId:D}/{session.User.AdminUserId:D}/{request.OperationId:D}"));
         var usage = new AiUsage(new Guid(bytes.AsSpan(0, 16)), activity, model, clock.GetUtcNow(), null, "pending");
         db.Add(usage);
@@ -118,7 +116,7 @@ internal sealed class SuggestContractReviewField(
             result = opinion
                 ? await client.OpinionAsync(apiKey, model, action.Prompt, CommercialOpinion.Evidence(
                     JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson)!, view.Fields), cancellationToken)
-                : await client.SuggestAsync(apiKey, model, key, selected, cancellationToken);
+                : await client.SuggestAsync(apiKey, model, action.Prompt, key, selected, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
         {

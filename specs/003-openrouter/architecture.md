@@ -18,3 +18,9 @@ O catálogo de escolha é consultado no OpenRouter em tempo de execução. A API
 ## Configuração do parecer no OpenRouter
 
 A ação `parecer-comercial` tem modelo, prompt e consumo próprios. A migração cria a configuração com `openai/gpt-6-luna` e demonstração desabilitada, preservando configurações existentes. A equipe pode alterar o modelo e as orientações na administração. A API acrescenta regras obrigatórias de formato e evidência. A demonstração usa o mesmo processamento com dados fictícios. Sem configuração válida, a equipe pode preencher o parecer manualmente. A geração nunca recorre ao modelo ou ao prompt de `extracao-dados-bancarios`.
+
+## Nome e configuração das ações
+
+O nome exibido é editável. O código permanente identifica a integração e agrega o histórico de consumo mesmo depois de uma mudança de nome. Os totais e as execuções recentes usam o nome vigente e permitem abrir o editor. O painel reúne as configurações persistidas e os códigos presentes no consumo dos últimos 30 dias. Códigos sem configuração aparecem como pendentes com o último modelo conhecido quando disponível. Salvar a configuração preserva o código original.
+
+A migração cadastra `revisao-propostas-contrato` com o modelo então usado pela extração ou, na ausência dele, GPT-6 Luna. Preserva configurações anteriores. A partir daí cada ação consulta seu próprio modelo e prompt. O exemplo da revisão usa garantias fictícias e o mesmo formato de resposta validado na conferência.

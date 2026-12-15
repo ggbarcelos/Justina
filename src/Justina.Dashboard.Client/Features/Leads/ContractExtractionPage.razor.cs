@@ -386,7 +386,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
                     (HttpStatusCode.ServiceUnavailable, "review_ai_key_missing") =>
                         "Falta configurar a chave do OpenRouter no servidor. Você pode usar o texto selecionado.",
                     (HttpStatusCode.ServiceUnavailable, "review_ai_model_missing") =>
-                        "Falta configurar o modelo de extração no OpenRouter da Justina. Você pode usar o texto selecionado.",
+                        "Falta configurar a revisão de propostas no OpenRouter da Justina. Você pode usar o texto selecionado.",
                     (HttpStatusCode.Conflict, _) => "Atualize a conferência antes de pedir uma nova análise.",
                     (HttpStatusCode.Forbidden, _) => "A análise com IA não está autorizada para este contrato.",
                     (HttpStatusCode.BadRequest, _) => "Selecione menos propostas e tente novamente.",

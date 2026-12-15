@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Justina.Api.Features.OpenRouter;
 
-public sealed record AiPrompt(string Activity, string Model, string Prompt, bool Enabled);
+public sealed record AiPrompt(string Activity, string Model, string Prompt, bool Enabled, string? DisplayName = null);
 public sealed record AiBudget(int Id, decimal AlertBelowUsd);
 public sealed record AiUsage(Guid Id, string Activity, string Model, DateTimeOffset At, decimal? CostUsd, string Status);
 
@@ -28,6 +28,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         return new
         {
             balance, threshold, low = balance?.RemainingUsd <= threshold, recommendedContractPrompt = RecommendedContractPrompt.Text,
+            recommendedReviewPrompt = OpenRouterContractClient.InitialReviewPrompt,
             recommendedOpinionPrompt = CommercialOpinion.InitialPrompt,
             maxPromptCharacters = MaxPromptCharacters,
             prompts = await db.Set<AiPrompt>().OrderBy(x => x.Activity).ToArrayAsync(ct),
@@ -97,7 +98,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
     {
         var current = await db.Set<AiPrompt>().FindAsync([prompt.Activity], ct);
         if (current is null) db.Add(prompt);
-        else db.Entry(current).CurrentValues.SetValues(prompt);
+        else db.Entry(current).CurrentValues.SetValues(prompt with { DisplayName = prompt.DisplayName ?? current.DisplayName });
         await db.SaveChangesAsync(ct);
     }
 
@@ -125,7 +126,16 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         decimal? cost = null;
         try
         {
-            if (activity == CommercialOpinion.Activity)
+            if (activity == SuggestContractReviewField.Activity)
+            {
+                using var http = clients.CreateClient("OpenRouterInference");
+                var result = await new OpenRouterContractClient(http).SuggestAsync(key, prompt.Model, prompt.Prompt,
+                    "collateral", [new("collateral", "Penhor de safra", 1, "Garantia: Penhor de safra"),
+                        new("collateral", "Hipoteca rural", 2, "Garantia adicional: Hipoteca rural")], ct);
+                cost = result.Cost;
+                answer = result.Suggestion?.Value;
+            }
+            else if (activity == CommercialOpinion.Activity)
             {
                 using var http = clients.CreateClient("OpenRouterInference");
                 const string example = """
@@ -200,6 +210,7 @@ public sealed class OpenRouterAdministration(JustinaDbContext db, IConfiguration
         group.MapPut("/prompt", async (AiPrompt prompt, OpenRouterAdministration handler, CancellationToken ct) =>
         {
             if (!IsValidActivity(prompt.Activity) ||
+                (prompt.DisplayName is { } name && (name.Length is 0 or > 64 || name.Trim() != name || name.Any(char.IsControl))) ||
                 string.IsNullOrWhiteSpace(prompt.Model) || prompt.Model.Length > 200 || !prompt.Model.Contains('/') ||
                 !IsValidPrompt(prompt.Prompt))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["prompt"] = ["Informe atividade e modelo válidos e um prompt de até 100.000 caracteres."] });

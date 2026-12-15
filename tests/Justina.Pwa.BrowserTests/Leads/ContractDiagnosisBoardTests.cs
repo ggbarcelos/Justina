@@ -240,7 +240,7 @@ public sealed class ContractDiagnosisBoardTests
         var amountOption = amount.GetByRole(AriaRole.Checkbox, new() { Name = "R$ 100.000,00 · Página 2" });
         await amountOption.CheckAsync();
         await amount.GetByRole(AriaRole.Button, new() { Name = "Analisar com IA" }).ClickAsync();
-        await Assertions.Expect(amount.GetByRole(AriaRole.Status)).ToContainTextAsync("Falta configurar o modelo de extração");
+        await Assertions.Expect(amount.GetByRole(AriaRole.Status)).ToContainTextAsync("Falta configurar a revisão de propostas");
         await amount.GetByRole(AriaRole.Button, new() { Name = "Analisar com IA" }).ClickAsync();
         await Assertions.Expect(amount.GetByRole(AriaRole.Status))
             .ToContainTextAsync("Os trechos não sustentam uma sugestão segura");
