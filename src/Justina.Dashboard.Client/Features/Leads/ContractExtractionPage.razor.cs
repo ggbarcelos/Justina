@@ -100,6 +100,18 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
     private bool _loading = true;
     private bool _saving;
     private bool _completing;
+    private ElementReference _contractNavigation;
+    private bool _focusNavigation;
+
+    private static string ReviewHint(string key) => key switch
+    {
+        "variable_index" => "Informe o índice com fonte ou confirme “Sem indexador” com fonte para taxa fixa. Confira se o regime e o índice são compatíveis.",
+        "contract_amount" => "Informe um valor positivo, como R$ 25.000,00, e a fonte.",
+        "contract_interest" => "Informe a taxa com o símbolo % e a fonte.",
+        "contract_interest_period" => "Informe a periodicidade, como “ao mês” ou “ao ano”, e a fonte.",
+        _ => "Confirme o valor e indique a página ou cláusula do contrato."
+    };
+
     private string? _completionError;
 
     private async Task CompleteReviewAsync()
@@ -123,6 +135,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
             _extraction = extraction with { Review = response.Value, CanEdit = false };
             _contracts[CurrentIndex] = document with { ReviewCompleted = true, ContractNumber = FieldValue("contract_number") };
+            _focusNavigation = true;
             _saveMessage = null;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
@@ -186,6 +199,11 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusNavigation && _document is not null)
+        {
+            _focusNavigation = false;
+            await _contractNavigation.FocusAsync();
+        }
         if (!_focusEditor) return;
         _focusEditor = false;
         await _valueInput.FocusAsync();
@@ -198,7 +216,7 @@ public partial class ContractExtractionPage : ComponentBase, IDisposable
         var token = _request.Token;
         var attendanceId = AttendanceId;
         var documentId = DocumentId;
-        _consolidating = _savedWorkbook = false;
+        _focusNavigation = _retrying = _consolidating = _savedWorkbook = false;
         _workbookError = null;
         _document = null;
         _extraction = null;

@@ -93,7 +93,7 @@
 }
 
 .extraction-button:disabled {
-    cursor: wait;
+    cursor: not-allowed;
     opacity: .65;
 }
 
@@ -444,3 +444,10 @@
 .contract-picker :enabled:hover, .team-input:enabled:hover { border-color: var(--extraction-brand); box-shadow: 0 0 0 2px #13513b20; }
 .team-note { padding: .85rem 1rem; background: var(--extraction-wash); color: var(--extraction-muted); }
 .team-input { width: 100%; padding: .85rem; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.review-pending { margin: .85rem 0; padding: 1rem; border-left: .25rem solid #a97624; background: #fff8eb; }
+.review-pending ul { margin: .5rem 0 0; padding-left: 1.2rem; }
+.review-pending li + li { margin-top: .6rem; }
+.review-pending a { color: var(--extraction-brand); font-weight: 700; }
+.extraction-row:target { background: #fff8eb; scroll-margin-top: 6rem; }
+.extraction-button[aria-busy="true"] { cursor: wait; }

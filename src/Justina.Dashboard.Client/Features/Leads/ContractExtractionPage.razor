@@ -29,7 +29,7 @@
     @if (_document is not null)
     {
         var locked = _editingKey is not null || _completing || _consolidating || _suggesting;
-        <nav class="contract-switch" aria-label="Contratos do atendimento">
+        <nav @ref="_contractNavigation" tabindex="-1" class="contract-switch" aria-label="Contratos do atendimento">
             <div>
                 <strong>@CompletedCount de @_contracts.Length revisados</strong>
                 <progress value="@CompletedCount" max="@_contracts.Length" aria-label="Contratos revisados"></progress>
@@ -382,13 +382,42 @@
                 @if (_extraction is { CanEdit: true, Status: "ready_for_review" })
                 {
                     <section class="extraction-notice" aria-label="Confirmação da revisão">
-                        <p>Conclua a conferência para disponibilizar os dados revisados ao parceiro.</p>
+                        @if (_editingKey is not null)
+                        {
+                            <p class="review-pending">Salve ou cancele a edição de <a href="#field-@_editingKey">@FieldLabel(_editingKey)</a> para concluir.</p>
+                        }
+                        else if (_extraction.Review?.Analysis is { Complete: false } pending)
+                        {
+                            <div class="review-pending" role="status">
+                                <strong>Confira estes dados antes de concluir a revisão</strong>
+                                <ul>
+                                    @foreach (var key in pending.MissingFields)
+                                    {
+                                        <li><a href="#field-@key">@FieldLabel(key)</a> · @ReviewHint(key)
+                                            @if (key == "variable_index")
+                                            {
+                                                <a href="#field-interest_regime">Conferir regime dos juros</a>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                        else if (_extraction.Review?.Analysis is null)
+                        {
+                            <button type="button" class="extraction-button" @onclick="LoadAsync">Atualizar dados da revisão</button>
+                        }
+                        else
+                        {
+                            <p>Conclua a conferência para disponibilizar os dados revisados ao parceiro.</p>
+                        }
                         @if (_completionError is not null)
                         {
                             <p role="alert">@_completionError</p>
                             <button type="button" class="extraction-button" @onclick="LoadAsync">Atualizar conferência</button>
                         }
                         <button type="button" class="extraction-button extraction-button--primary"
+                                aria-busy="@(_completing ? "true" : "false")"
                                 disabled="@(_extraction.Review?.Analysis?.Complete != true || _editingKey is not null || _suggesting || _completing || _retrying)"
                                 @onclick="CompleteReviewAsync">@(_completing ? "Concluindo…" : "Concluir revisão")</button>
                     </section>
