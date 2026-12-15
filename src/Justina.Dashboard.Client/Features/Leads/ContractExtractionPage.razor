@@ -26,6 +26,21 @@
         }
     </header>
 
+    @if (_document is not null)
+    {
+        <nav class="extraction-breadcrumb batch-links" aria-label="Contratos do atendimento">
+            @if (_contracts.Length > 1)
+            {
+                @for (var index = 0; index < _contracts.Length; index++)
+                {
+                    var id = _contracts[index].DocumentId;
+                    <a @key="id" href="@Url(AttendanceId, id)" aria-current="@(id == _document.DocumentId ? "page" : null)">Contrato @(index + 1)</a>
+                }
+            }
+            <a href="/api/v1/attendances/@AttendanceId/contracts.xlsx" download>Baixar Excel dos contratos</a>
+        </nav>
+    }
+
     @if (_loading)
     {
         <p class="extraction-notice" role="status">Carregando os dados do contrato…</p>

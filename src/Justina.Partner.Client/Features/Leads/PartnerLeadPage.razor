@@ -78,14 +78,11 @@
                                         </div>
                                     </div>
                                 }
-                                @if (lane.Status == "failed")
-                                {
-                                    <div class="partner-lead__field">
-                                        <label for="lead-contract-@lead.Id">@(DiagnosisBoard.LaneFor(lead.DiagnosisStatus) == "failed" ? "Enviar outro contrato" : "Anexar contrato")</label>
-                                        <InputFile id="@($"lead-contract-{lead.Id}")" class="partner-lead__file" accept="application/pdf,.pdf"
+                                <div class="partner-lead__field batch-upload">
+                                        <label for="lead-contract-@lead.Id">@(DiagnosisBoard.LaneFor(lead.DiagnosisStatus) == "failed" ? "Enviar outros contratos" : "Anexar contratos")</label>
+                                        <InputFile id="@($"lead-contract-{lead.Id}")" class="partner-lead__file" accept="application/pdf,.pdf" multiple
                                                    OnChange="args => SendContractAsync(lead.Id, args)" disabled="@_busy" />
-                                    </div>
-                                }
+                                </div>
                                 @if (lane.Status == "review_completed")
                                 {
                                     <a class="crm-action" href="/leads/@lead.Id/contract-review">Ver revisão</a>
@@ -294,14 +291,25 @@
                 <section class="partner-lead__form-section" aria-labelledby="lead-documents-heading">
                     <div class="partner-lead__section-heading">
                         <h2 id="lead-documents-heading">Documentos para análise</h2>
-                        <p>O contrato é obrigatório. Extratos e outros documentos são opcionais. Envie até dez PDFs, com até 47 MB no total.</p>
+                        <p>Inclua pelo menos um contrato. Extratos e outros documentos são opcionais. Envie até dez PDFs, com até 47 MB no total.</p>
                     </div>
-                    <div class="partner-lead__field">
-                        <label for="lead-contract">Contrato bancário <span aria-hidden="true">*</span></label>
-                        <InputFile id="lead-contract" class="partner-lead__file" accept="application/pdf,.pdf"
+                    <div class="partner-lead__field contract-batch">
+                        <label for="lead-contract">Contratos bancários <span aria-hidden="true">*</span></label>
+                        <InputFile @key="_contractVersion" id="lead-contract" class="partner-lead__file" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectContract" disabled="@_busy"
                                    aria-required="true" aria-describedby="lead-contract-help lead-contract-error" />
-                        <p id="lead-contract-help" class="partner-lead__help">Obrigatório. PDF de até 25 MB usado na extração.</p>
+                        <p id="lead-contract-help" class="partner-lead__help">Selecione os contratos juntos. Cada financiamento será analisado separadamente. Até 25 MB por PDF.</p>
+                        @if (_contracts.Count > 0)
+                        {
+                            <strong role="status">@_contracts.Count de 10 arquivos · @((_contracts.Sum(f => f.Size) / 1048576d).ToString("N1")) MB em contratos</strong>
+                            <ol>
+                                @foreach (var file in _contracts)
+                                {
+                                    <li @key="file">@file.Name <small>@((file.Size / 1048576d).ToString("N1")) MB</small></li>
+                                }
+                            </ol>
+                            <button type="button" class="crm-action" disabled="@_busy" @onclick="ClearContracts">Limpar contratos</button>
+                        }
                         @if (FieldError("contract") is { } contractError)
                         {
                             <p id="lead-contract-error" class="partner-lead__field-error" role="alert">@contractError</p>

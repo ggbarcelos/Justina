@@ -399,14 +399,19 @@ public sealed class LeadCommandHandler(
         Results.Json(new RegisterLeadResponse(attendance.Id, attendance.Status, attendance.Stage,
             attendance.AssignedToUserId, attendance.Revision), statusCode: StatusCodes.Status201Created);
 
-    private IQueryable<string> DiagnosisStatuses(Guid attendanceId) =>
-        from document in dbContext.Documents
-        join extraction in dbContext.ContractExtractions on document.Id equals extraction.DocumentId
-        where document.AttendanceId == attendanceId
-        orderby document.UploadedAt descending, document.Id descending
-        select dbContext.ContractReviewRevisions.Any(review => review.DocumentId == document.Id && review.Completed)
-                     ? "review_completed" : extraction.Status;
+    private IQueryable<ContractExtractionEntity> OrderedContracts() =>
+        dbContext.ContractExtractions.Where(e => e.Document.Category != "statement")
+            .OrderBy(e => e.Status == ContractExtractionEntity.Processing ? 0 :
+                e.Status == ContractExtractionEntity.Pending ? 1 :
+                dbContext.ContractReviewRevisions.Any(r => r.DocumentId == e.DocumentId && r.Completed) ? 4 :
+                e.Status == ContractExtractionEntity.Failed ? 2 : 3)
+            .ThenByDescending(e => e.Document.UploadedAt).ThenByDescending(e => e.DocumentId);
 
+    private IQueryable<string> DiagnosisStatuses(Guid attendanceId) =>
+        from extraction in OrderedContracts()
+        where extraction.Document.AttendanceId == attendanceId
+        select dbContext.ContractReviewRevisions.Any(review => review.DocumentId == extraction.DocumentId && review.Completed)
+            ? "review_completed" : extraction.Status;
 
     public async Task<IResult> ListAsync(HttpContext context, CancellationToken cancellationToken)
     {
@@ -507,6 +512,7 @@ public sealed class LeadCommandHandler(
 
         var totalCount = await query.CountAsync(cancellationToken).ConfigureAwait(false);
         var orderedQuery = query.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id);
+        var contracts = OrderedContracts();
         var items = await (from attendance in orderedQuery.Skip((page - 1) * pageSize).Take(pageSize)
             join lead in dbContext.Leads.AsNoTracking() on attendance.LeadId equals lead.Id
             join partner in dbContext.Partners.AsNoTracking() on attendance.PartnerId equals partner.Id
@@ -529,11 +535,9 @@ public sealed class LeadCommandHandler(
                 attendance.MeetingUrl,
                 attendance.CreatedAt,
                 attendance.Revision,
-                (from document in dbContext.Documents
-                 join extraction in dbContext.ContractExtractions on document.Id equals extraction.DocumentId
-                 where document.AttendanceId == attendance.Id
-                 orderby document.UploadedAt descending, document.Id descending
-                 select dbContext.ContractReviewRevisions.Any(review => review.DocumentId == document.Id && review.Completed)
+                (from extraction in contracts
+                 where extraction.Document.AttendanceId == attendance.Id
+                 select dbContext.ContractReviewRevisions.Any(review => review.DocumentId == extraction.DocumentId && review.Completed)
                      ? "review_completed" : extraction.Status).FirstOrDefault() ?? "awaiting_contract", canDelete))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -665,7 +669,7 @@ public sealed class LeadCommandHandler(
             return Results.Forbid();
 
         var contract = await dbContext.ContractExtractions.AsNoTracking()
-            .Where(row => row.Document.AttendanceId == attendanceId && dbContext.Attendances.Any(attendance =>
+            .Where(row => row.Document.Category != "statement" && row.Document.AttendanceId == attendanceId && dbContext.Attendances.Any(attendance =>
                 attendance.Id == attendanceId && !attendance.IsDeleted && attendance.PartnerId == actor.PartnerIdentity.PartnerId))
             .OrderByDescending(row => row.Document.UploadedAt).ThenByDescending(row => row.DocumentId)
             .Select(row => new
@@ -700,10 +704,16 @@ public sealed class LeadCommandHandler(
         if (attendance.Revision != expectedVersion)
             return Results.Conflict(new { code = "stale_attendance_version" });
         var now = timeProvider.GetUtcNow();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         attendance.Delete(now);
         dbContext.AttendanceEvents.Add(new AttendanceEvent(attendance.Id, actor.AdminUserId, "lead.deleted", "attendance",
             attendance.Id, attendance.Revision, now, "active", "deleted"));
-        try { await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await registrationDocuments.RemoveAsync(attendanceId, now, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
         catch (DbUpdateConcurrencyException) { return Results.Conflict(new { code = "stale_attendance_version" }); }
         await realtimePublisher.PublishChangedAsync(cancellationToken).ConfigureAwait(false);
         await realtimePublisher.PublishPartnerChangedAsync(attendance.PartnerId, cancellationToken).ConfigureAwait(false);

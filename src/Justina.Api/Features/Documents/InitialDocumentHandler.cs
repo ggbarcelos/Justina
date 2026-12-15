@@ -276,7 +276,13 @@ public sealed class InitialDocumentHandler(
 
         try
         {
-            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            // Serialize the metadata commit with deletion. A rejected upload retains its cleanup reservation.
+            await dbContext.Database.ExecuteSqlAsync($"SELECT id FROM justina.attendances WHERE id = {attendanceId} FOR UPDATE", cancellationToken);
+            if (!await dbContext.Attendances.AnyAsync(a => a.Id == attendanceId && !a.IsDeleted, cancellationToken))
+                return Results.NotFound();
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             if (isBankContract && context.RequestServices.GetService<LeadCrmRealtimePublisher>() is { } realtime)
             {
                 await realtime.PublishChangedAsync(cancellationToken);
@@ -291,6 +297,24 @@ public sealed class InitialDocumentHandler(
         }
     }
 
+    public async Task<IResult> ExportContractsAsync(HttpContext context, Guid attendanceId, CancellationToken cancellationToken)
+    {
+        if (!TryGetActor(context, out var actor)) return Results.Unauthorized();
+        if (actor.Audience != PublicAudience.Internal ||
+            !await InternalLeadDocumentAccess.HasAccessAsync(userManager, actor.IdentityUser))
+            return Results.Forbid();
+
+        var rows = await dbContext.ContractExtractions.AsNoTracking()
+            .Where(e => e.Document.AttendanceId == attendanceId && dbContext.Attendances.Any(a => a.Id == attendanceId && !a.IsDeleted))
+            .OrderBy(e => e.Document.UploadedAt).ThenBy(e => e.DocumentId)
+            .Select(e => new CommercialWorkbook.Source(e.Document.Category, e.Status, e.ResultJson))
+            .ToListAsync(cancellationToken);
+        if (!rows.Any(r => r.Category != "statement")) return Results.NotFound();
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.File(CommercialWorkbook.Create(rows),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"contratos-{attendanceId:N}.xlsx");
+    }
+
     public async Task<IResult> GetContractExtractionAsync(
         HttpContext context, Guid attendanceId, Guid documentId, CancellationToken cancellationToken)
     {
@@ -302,21 +326,19 @@ public sealed class InitialDocumentHandler(
             return Results.Forbid();
 
         var extractions = dbContext.ContractExtractions.AsNoTracking()
-            .Where(row => row.Document.AttendanceId == attendanceId &&
+            .Where(row => row.Document.Category != "statement" && row.Document.AttendanceId == attendanceId &&
                 dbContext.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted));
         var extraction = await extractions.Where(row => row.DocumentId == documentId)
             .Select(row => new { row.Status, row.FailureCode, row.ResultJson, row.BacenReferenceJson }).SingleOrDefaultAsync(cancellationToken);
         if (extraction is null) return Results.NotFound();
 
-        var currentDocument = await extractions.OrderByDescending(row => row.Document.UploadedAt)
-            .ThenByDescending(row => row.DocumentId).Select(row => row.DocumentId).FirstOrDefaultAsync(cancellationToken);
         var review = await dbContext.ContractReviewRevisions.AsNoTracking().Where(row => row.DocumentId == documentId)
             .OrderByDescending(row => row.Revision).FirstOrDefaultAsync(cancellationToken);
 
         context.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new ContractExtractionResponse(documentId, extraction.Status, extraction.FailureCode,
             extraction.ResultJson is null ? null : JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson),
-            ContractReviewView.From(review).WithAnalysis(extraction.ResultJson), currentDocument == documentId && review?.Completed != true &&
+            ContractReviewView.From(review).WithAnalysis(extraction.ResultJson), review?.Completed != true &&
             extraction.Status is ContractExtractionEntity.Ready or ContractExtractionEntity.Failed,
             extraction.BacenReferenceJson is null ? null : JsonSerializer.Deserialize<BacenRateResult>(extraction.BacenReferenceJson)));
     }
@@ -330,7 +352,7 @@ public sealed class InitialDocumentHandler(
             return Results.Forbid();
 
         var rows = dbContext.ContractExtractions.Where(row => row.DocumentId == documentId &&
-            row.Document.AttendanceId == attendanceId &&
+            row.Document.Category != "statement" && row.Document.AttendanceId == attendanceId &&
             dbContext.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted));
         if (!await rows.AnyAsync(cancellationToken)) return Results.NotFound();
 
@@ -338,9 +360,7 @@ public sealed class InitialDocumentHandler(
         var updated = await rows.Where(row => row.Status == ContractExtractionEntity.Failed &&
                 (row.FailureCode == "ai_not_authorized" || row.FailureCode == "ai_not_configured") &&
                 !dbContext.Set<AiUsage>().Any(usage => usage.Id == documentId) &&
-                dbContext.ContractExtractions.Where(other => other.Document.AttendanceId == attendanceId)
-                    .OrderByDescending(other => other.Document.UploadedAt).ThenByDescending(other => other.DocumentId)
-                    .Select(other => other.DocumentId).FirstOrDefault() == documentId)
+                !dbContext.ContractReviewRevisions.Any(review => review.DocumentId == documentId))
             .ExecuteUpdateAsync(set => set
                 .SetProperty(row => row.Status, ContractExtractionEntity.Pending)
                 .SetProperty(row => row.Attempt, 0)
@@ -385,7 +405,7 @@ public sealed class InitialDocumentHandler(
             .ThenBy(item => item.Id)
             .Select(item => new InitialDocumentResponse(item.Id, item.AttendanceId, item.ItemId,
                 item.UploadedAt, item.ContentType, item.SizeBytes, item.State,
-                dbContext.ContractExtractions.Any(extraction => extraction.DocumentId == item.Id), item.Category))
+                item.Category != "statement" && dbContext.ContractExtractions.Any(extraction => extraction.DocumentId == item.Id), item.Category))
             .ToArrayAsync(cancellationToken)
             .ConfigureAwait(false);
         if (!showChecklist)

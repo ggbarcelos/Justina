@@ -939,3 +939,16 @@
 @media (min-width: 75rem) {
     .crm-board__scroll-help { display: none; }
 }
+
+.contract-batch {
+    grid-column: 1 / -1;
+    border: 1px dashed var(--brass);
+    border-radius: .75rem;
+    padding: 1rem;
+    background: color-mix(in srgb, var(--brass) 5%, transparent);
+}
+.contract-batch ol { margin: 0; padding-inline-start: 1.5rem; overflow-wrap: anywhere; }
+.contract-batch li { padding-block: .35rem; }
+.contract-batch small { white-space: nowrap; margin-inline-start: .5rem; }
+.contract-batch button { justify-self: start; }
+.batch-upload ::deep input { min-width: 0; max-width: 100%; }

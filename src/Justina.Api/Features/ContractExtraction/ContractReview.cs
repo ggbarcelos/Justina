@@ -83,16 +83,14 @@ internal sealed class ContractReviewHandler(
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
-        var extractions = db.ContractExtractions.AsNoTracking().Where(item => item.Document.AttendanceId == attendanceId &&
+        var extractions = db.ContractExtractions.AsNoTracking().Where(item => item.Document.Category != "statement" && item.Document.AttendanceId == attendanceId &&
             db.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted));
         var extraction = await extractions.Where(item => item.DocumentId == documentId).Select(item => new { item.Status, item.ResultJson })
             .SingleOrDefaultAsync(cancellationToken);
         if (extraction is null) return Results.NotFound();
 
-        var latest = await extractions.OrderByDescending(item => item.Document.UploadedAt).ThenByDescending(item => item.DocumentId)
-            .Select(item => item.DocumentId).FirstOrDefaultAsync(cancellationToken);
-        if (latest != documentId || (extraction.Status != ContractExtractionEntity.Ready &&
-            (complete || extraction.Status != ContractExtractionEntity.Failed)))
+        if (extraction.Status != ContractExtractionEntity.Ready &&
+            (complete || extraction.Status != ContractExtractionEntity.Failed))
             return Results.Conflict(new { code = "contract_review_unavailable" });
 
         var current = ContractReviewView.From(await db.ContractReviewRevisions

@@ -43,8 +43,7 @@ internal sealed class SuggestContractReviewField(
 
         var documents = db.ContractExtractions.AsNoTracking().Where(row => row.Document.AttendanceId == attendanceId &&
             db.Attendances.Any(attendance => attendance.Id == attendanceId && !attendance.IsDeleted));
-        var extraction = await documents.OrderByDescending(row => row.Document.UploadedAt)
-            .ThenByDescending(row => row.DocumentId)
+        var extraction = await documents.Where(row => row.DocumentId == documentId && row.Document.Category != "statement")
             .Select(row => new { row.DocumentId, row.Status, row.ResultJson, row.Document.UploadedByUserId })
             .FirstOrDefaultAsync(cancellationToken);
         if (extraction is null) return Results.NotFound();

@@ -41,6 +41,15 @@ public sealed class DocumentObjectCleanupEntity
     public string? LastFailureCategory { get; private set; }
     public long Revision { get; private set; }
 
+    public void ScheduleDeletion(DateTimeOffset now)
+    {
+        State = PendingState;
+        NextAttemptAt = now.ToUniversalTime();
+        LastFailureCategory = null;
+        AttemptCount = 0;
+        Revision = checked(Revision + 1);
+    }
+
     public void ScheduleImmediately(DateTimeOffset now, string failureCategory)
     {
         if (State is ExhaustedState)

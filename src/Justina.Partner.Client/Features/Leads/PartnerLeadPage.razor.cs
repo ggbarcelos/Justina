@@ -29,7 +29,9 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 
     private LeadInput _model = new();
     private EditContext _editContext = null!;
-    private IBrowserFile? _selectedPdf;
+    private IReadOnlyList<IBrowserFile> _contracts = [];
+    private int _contractVersion;
+    private bool _tooManyContracts;
     private PartnerLeadCreated? _createdLead;
     private bool _busy;
     private bool _leadCreated;
@@ -247,7 +249,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _editingAttendanceId = null;
         _model = new LeadInput();
         _editContext = new EditContext(_model);
-        _selectedPdf = null;
+        ClearContracts();
         _createdLead = null;
         _leadCreated = _messageIsError = false;
         _statements = _otherDocuments = [];
@@ -274,7 +276,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
             Temperature = attendance.Temperature
         };
         _editContext = new EditContext(_model);
-        _selectedPdf = null;
+        ClearContracts();
         _createdLead = null;
         _leadCreated = _messageIsError = false;
         _statements = _otherDocuments = [];
@@ -308,15 +310,30 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _message = null;
         try
         {
-            var result = await Api.UploadInitialPdfAsync(attendanceId, args.File, Guid.NewGuid().ToString("N"),
-                isBankContract: true, _crmHubLifetime.Token);
-            if (!result.IsSuccess)
+            if (args.FileCount > 10 || args.GetMultipleFiles(10).Any(file => !IsPdf(file, MaximumBankContractBytes)))
             {
-                ShowApiError(result.StatusCode, result.Errors, "Selecione um contrato válido em PDF de até 25 MB.");
+                _message = "Selecione até dez PDFs de até 25 MB cada.";
+                _messageIsError = true;
                 return;
             }
-            _message = "Contrato bancário enviado para extração.";
-            _messageIsError = false;
+            var failed = new List<string>();
+            foreach (var file in args.GetMultipleFiles(10))
+            {
+                try
+                {
+                    var result = await Api.UploadInitialPdfAsync(attendanceId, file, Guid.NewGuid().ToString("N"),
+                        isBankContract: true, _crmHubLifetime.Token);
+                    if (!result.IsSuccess) failed.Add(file.Name);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
+                {
+                    _crmHubLifetime.Token.ThrowIfCancellationRequested();
+                    failed.Add(file.Name);
+                }
+            }
+            _messageIsError = failed.Count > 0;
+            _message = _messageIsError ? $"Confira os envios e tente novamente os arquivos com erro: {string.Join(", ", failed)}"
+                : $"{args.FileCount} contrato(s) enviado(s) para extração.";
             await LoadListAsync(showLoading: false);
             if (_documents.ContainsKey(attendanceId))
                 await ShowDocumentsAsync(attendanceId);
@@ -374,7 +391,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 
             var result = await Api.CreateAsync(
                 new PartnerLeadRequest(_model.Name.Trim(), _model.Contact.Trim(), _model.Email.Trim(), _model.Reason.Trim(), _model.Source, _model.PartyKind, _model.TaxIdentifier.Trim(), _model.PartyKind == "company" && !string.IsNullOrWhiteSpace(_model.LegalName) ? _model.LegalName.Trim() : null, _model.Temperature),
-                _selectedPdf!, _statements, _otherDocuments, _registrationKey, _crmHubLifetime.Token);
+                _contracts, _statements, _otherDocuments, _registrationKey, _crmHubLifetime.Token);
             if (!result.IsSuccess || result.Value is null)
             {
                 ShowApiError(result.StatusCode, result.Errors, "Não foi possível cadastrar o lead. Confira os dados e tente novamente.");
@@ -403,7 +420,19 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         }
     }
 
-    private void SelectContract(InputFileChangeEventArgs args) => _selectedPdf = args.File;
+    private void SelectContract(InputFileChangeEventArgs args)
+    {
+        _tooManyContracts = args.FileCount > 10;
+        _contracts = _tooManyContracts ? [] : args.GetMultipleFiles(10);
+        ValidateDocuments();
+    }
+
+    private void ClearContracts()
+    {
+        _contracts = [];
+        _tooManyContracts = false;
+        _contractVersion++;
+    }
 
     private void SelectStatements(InputFileChangeEventArgs args)
     {
@@ -436,9 +465,11 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private bool ValidateDocuments()
     {
         var errors = new Dictionary<string, string[]>();
-        if (_selectedPdf is null)
+        if (_tooManyContracts)
+            errors["contract"] = ["Selecione até dez contratos."];
+        else if (_contracts.Count == 0)
             errors["contract"] = ["Anexe o contrato bancário em PDF para cadastrar o lead."];
-        else if (!IsPdf(_selectedPdf, MaximumBankContractBytes))
+        else if (_contracts.Any(file => !IsPdf(file, MaximumBankContractBytes)))
             errors["contract"] = ["Selecione um contrato em PDF de até 25 MB."];
 
         if (_tooManyStatements)
@@ -449,8 +480,8 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
             errors["other"] = ["Selecione até nove anexos complementares."];
         else if (_otherDocuments.Any(file => !IsPdf(file, MaximumPdfBytes)))
             errors["other"] = ["Selecione documentos em PDF de até 10 MB cada."];
-        if (_statements.Count + _otherDocuments.Count > 9 ||
-            (_selectedPdf?.Size ?? 0) + _statements.Sum(file => file.Size) + _otherDocuments.Sum(file => file.Size) > MaximumTotalBytes)
+        if (_contracts.Count + _statements.Count + _otherDocuments.Count > 10 ||
+            _contracts.Sum(file => file.Size) + _statements.Sum(file => file.Size) + _otherDocuments.Sum(file => file.Size) > MaximumTotalBytes)
             errors["other"] = ["Envie até dez arquivos, com até 47 MB no total."];
 
         _serverErrors = errors;

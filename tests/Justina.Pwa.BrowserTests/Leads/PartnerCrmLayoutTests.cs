@@ -168,5 +168,14 @@ public sealed class PartnerCrmLayoutTests
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead", Exact = true }).ClickAsync();
         await Assertions.Expect(page.Locator("#lead-contract-error")).ToContainTextAsync("Anexe o contrato bancário");
         await Assertions.Expect(page.Locator("#lead-name")).ToHaveValueAsync("Contato sintético");
+        await page.Locator("#lead-contract").SetInputFilesAsync(Enumerable.Range(1, 7).Select(i => new FilePayload
+        {
+            Name = $"financiamento-{i}.pdf", MimeType = "application/pdf", Buffer = "%PDF-1.4"u8.ToArray()
+        }).ToArray());
+        await Assertions.Expect(page.Locator(".contract-batch li")).ToHaveCountAsync(7);
+        await Assertions.Expect(page.Locator("#lead-contract-error")).ToHaveCountAsync(0);
+        Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
+        await page.GetByRole(AriaRole.Button, new() { Name = "Limpar contratos" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".contract-batch li")).ToHaveCountAsync(0);
     }
 }
