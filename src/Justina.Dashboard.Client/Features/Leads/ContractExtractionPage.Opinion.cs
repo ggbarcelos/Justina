@@ -6,10 +6,11 @@ public partial class ContractExtractionPage
 {
     private static readonly Dictionary<string, string> Questions = new()
     {
-        ["extension"] = "Alongamento do prazo de pagamento",
-        ["reduction"] = "Redução dos juros remuneratórios ou moratórios",
-        ["risk"] = "Risco de perda de bens",
-        ["defense"] = "Defesa judicial do patrimônio em caso de incapacidade de pagamento e cobrança"
+        ["extension"] = "Contrato bancário com possibilidade de alongamento do prazo de pagamento",
+        ["reduction"] = "Contrato bancário com possibilidade de redução da taxa de juros remuneratórios ou moratórios",
+        ["high_risk"] = "Contrato bancário com risco alto de perda de bens",
+        ["medium_risk"] = "Contrato bancário com risco médio de perda de bens",
+        ["defense"] = "Possibilidade de defesa judicial do patrimônio do contratante em cenário de incapacidade de pagamento e cobrança dos contratos bancários"
     };
 
     private sealed class AnswerItem
@@ -20,6 +21,18 @@ public partial class ContractExtractionPage
 
     private static Dictionary<string, AnswerItem> EmptyOpinion() => Questions.Keys.ToDictionary(key => key, _ => new AnswerItem());
     private Dictionary<string, AnswerItem> _opinion = EmptyOpinion();
+    private static Dictionary<string, AnswerItem> ReadOpinion(string json)
+    {
+        var items = JsonSerializer.Deserialize<Dictionary<string, AnswerItem>>(json) ?? EmptyOpinion();
+        if (items.Remove("risk", out var risk))
+        {
+            items["high_risk"] = new() { Answer = risk.Answer == "pending" ? "pending" : risk.Answer == "high" ? "yes" : "no", Reason = risk.Reason };
+            items["medium_risk"] = new() { Answer = risk.Answer == "pending" ? "pending" : risk.Answer == "medium" ? "yes" : "no", Reason = risk.Reason };
+        }
+        foreach (var key in Questions.Keys) items.TryAdd(key, new());
+        return items;
+    }
+
     private bool _opinionBusy;
     private string? _opinionMessage;
     private bool Approved => _corrections.ContainsKey("opinion_approved");
@@ -39,7 +52,7 @@ public partial class ContractExtractionPage
                     new(Guid.NewGuid(), review.Revision, "opinion_draft", []), token);
                 if (token.IsCancellationRequested) return;
                 if (response.Value?.Suggestion is not { } suggestion ||
-                    JsonSerializer.Deserialize<Dictionary<string, AnswerItem>>(suggestion.Value) is not { } draft)
+                    ReadOpinion(suggestion.Value) is not { } draft)
                 {
                     _opinionMessage = response.ErrorCode == "opinion_not_configured"
                         ? "Configure a ação parecer-comercial no OpenRouter ou preencha o parecer manualmente."

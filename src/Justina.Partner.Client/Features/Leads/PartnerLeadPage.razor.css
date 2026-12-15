@@ -942,3 +942,25 @@
 .batch-upload .pdf-drop span { display: none; }
 .pdf-item, .contract-batch li { padding: .55rem .25rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .pdf-item small, .contract-batch small { color: var(--muted); white-space: nowrap; }
+
+.pdf-drop, .contract-batch .pdf-drop {
+    border: 2px dashed #487767;
+    background: #edf6f0;
+    color: #173f32;
+    padding: 1.5rem 1rem;
+    min-height: 10rem;
+}
+.pdf-drop .pdf-drop__action {
+    display: inline-block;
+    background: #194f3d;
+    color: white;
+    border-radius: .45rem;
+    padding: .55rem .9rem;
+    text-decoration: none;
+}
+.pdf-drop span, .contract-batch .pdf-drop span { color: #365e50; }
+.pdf-drop:hover, .contract-batch .pdf-drop:hover, .pdf-drop:focus-within {
+    background: #dceee3;
+    border-color: #194f3d;
+}
+.batch-upload .pdf-drop { min-height: 5rem; padding: .7rem; }

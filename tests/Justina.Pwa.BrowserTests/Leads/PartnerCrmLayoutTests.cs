@@ -38,8 +38,15 @@ public sealed class PartnerCrmLayoutTests
         await page.RouteAsync("**/api/v1/**", async route =>
         {
             var path = new Uri(route.Request.Url).AbsolutePath;
+            if (path == "/api/v1/leads" && route.Request.Method == "POST")
+            {
+                await route.FulfillAsync(new() { Status = 201, ContentType = "application/json",
+                    Body = System.Text.Json.JsonSerializer.Serialize(new { attendanceId = Guid.NewGuid(), status = "active", stage = "registered", version = 1 }) });
+                return;
+            }
             object? data = path switch
             {
+                "/api/v1/auth/csrf" => new { token = "test-csrf" },
                 "/api/v1/auth/session" => new
                 {
                     user = new { id = Guid.NewGuid(), email = "parceiro@example.test", name = "Parceiro de teste" },
@@ -87,6 +94,10 @@ public sealed class PartnerCrmLayoutTests
                     new
                     {
                         completedAt = now,
+                        opinion = new Dictionary<string, string>
+                        {
+                            ["Contrato bancário com possibilidade de alongamento do prazo de pagamento"] = "Sim, existe probabilidade de viabilidade"
+                        },
                         fields = new[]
                         {
                             new { key = "contract_number", value = "TESTE-1" },
@@ -137,6 +148,8 @@ public sealed class PartnerCrmLayoutTests
         var completedLane = page.GetByRole(AriaRole.Region, new() { Name = "Revisão concluída" });
         await completedLane.GetByRole(AriaRole.Link, new() { Name = "Ver revisão" }).ClickAsync();
         var report = page.GetByRole(AriaRole.Region, new() { Name = "Revisão do contrato" });
+        await Assertions.Expect(report.GetByRole(AriaRole.Heading, new() { Name = "Parecer comercial" })).ToBeVisibleAsync();
+        await Assertions.Expect(report.GetByText("Sim, existe probabilidade de viabilidade")).ToBeVisibleAsync();
         await Assertions.Expect(report.GetByRole(AriaRole.Region, new() { Name = "Resumo do contrato" }))
             .ToContainTextAsync("R$ 240.000,00");
         await Assertions.Expect(report.GetByRole(AriaRole.Region, new() { Name = "Identificação do contrato" }))
@@ -151,7 +164,7 @@ public sealed class PartnerCrmLayoutTests
         await page.GetByRole(AriaRole.Link, new() { Name = "Voltar ao CRM" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead" }).ClickAsync();
         await Assertions.Expect(page.Locator(".pdf-drop")).ToHaveCountAsync(3);
-        await Assertions.Expect(page.GetByText("Selecionar contratos", new() { Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Escolher arquivos PDF", new() { Exact = true })).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#lead-contract")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#lead-statements")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#lead-other-documents")).ToBeVisibleAsync();
@@ -180,5 +193,12 @@ public sealed class PartnerCrmLayoutTests
         Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth"));
         await page.GetByRole(AriaRole.Button, new() { Name = "Limpar contratos" }).ClickAsync();
         await Assertions.Expect(page.Locator(".contract-batch li")).ToHaveCountAsync(0);
+        await page.Locator("#lead-contract").SetInputFilesAsync(new FilePayload
+        {
+            Name = "contrato.pdf", MimeType = "application/pdf", Buffer = "%PDF-1.4"u8.ToArray()
+        });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Cadastrar lead", Exact = true }).ClickAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "CRM", Exact = true })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Lead cadastrado. Contrato bancário enviado para extração.")).ToBeVisibleAsync();
     }
 }

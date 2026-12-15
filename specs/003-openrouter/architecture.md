@@ -24,3 +24,5 @@ A ação `parecer-comercial` tem modelo, prompt e consumo próprios. A migraçã
 O nome exibido é editável. O código permanente identifica a integração e agrega o histórico de consumo mesmo depois de uma mudança de nome. Os totais e as execuções recentes usam o nome vigente e permitem abrir o editor. O painel reúne as configurações persistidas e os códigos presentes no consumo dos últimos 30 dias. Códigos sem configuração aparecem como pendentes com o último modelo conhecido quando disponível. Salvar a configuração preserva o código original.
 
 A migração cadastra `revisao-propostas-contrato` com o modelo então usado pela extração ou, na ausência dele, GPT-6 Luna. Preserva configurações anteriores. A partir daí cada ação consulta seu próprio modelo e prompt. O exemplo da revisão usa garantias fictícias e o mesmo formato de resposta validado na conferência.
+
+O prompt recomendado de parecer comercial orienta cinco respostas individuais. A migração atualiza somente o prompt padrão anterior e preserva personalizações administrativas. O servidor mantém as regras de formato das respostas e de revisão humana.

@@ -40,8 +40,9 @@ internal static class CommercialWorkbook
         var numbers = contracts.ToLookup(r => r.Fields.GetValueOrDefault("contract_number"), StringComparer.OrdinalIgnoreCase);
         var data = new List<string[]> { Columns.Select(c => c.Header).ToArray() };
         var audit = new List<string[]> { new[] { "Contrato", "Extração do contrato", "Saldo do extrato", "Campos sem dados", "Pendências da revisão" } };
-        var decisions = new List<string[]> { new[] { "Contrato", "Número", "Mutuário", "Renegociação administrativa",
-            "Alongamento pelo MCR", "Defesa judicial", "Ação revisional", "Observações" } };
+        var decisions = new List<string[]> { new[] { "Contrato", "Número", "Mutuário", "Alongamento do prazo de pagamento",
+            "Redução de juros remuneratórios ou moratórios", "Risco alto de perda de bens", "Risco médio de perda de bens",
+            "Defesa judicial do patrimônio", "Observações" } };
         foreach (var contract in contracts)
         {
             var number = contract.Fields.GetValueOrDefault("contract_number");
@@ -64,9 +65,11 @@ internal static class CommercialWorkbook
                     "interest_regime" => "Regime dos juros",
                     _ => Columns.FirstOrDefault(c => c.Key == k).Header ?? k
                 }))]);
-            decisions.Add([$"Contrato {data.Count}", values[1], values[0],
-                .. new[] { "renegotiation", "mcr_extension", "judicial_defense", "revision_action", "notes" }
-                    .Select(k => contract.Fields.GetValueOrDefault(k, ""))]);
+            var answers = CommercialOpinion.Parse(contract.Fields.GetValueOrDefault(CommercialOpinion.Approved), true);
+            string Answer(string key) => answers is null ? "" : answers[key].Answer == "yes"
+                ? "Sim, existe probabilidade de viabilidade" : "Não, contrato sem viabilidade";
+            decisions.Add([$"Contrato {data.Count}", values[1], values[0], Answer("extension"), Answer("reduction"),
+                Answer("high_risk"), Answer("medium_risk"), Answer("defense"), contract.Fields.GetValueOrDefault("notes", "")]);
             data.Add(values);
         }
         return Package(data, audit, decisions);
@@ -99,7 +102,7 @@ internal static class CommercialWorkbook
                 """);
             Write("xl/workbook.xml", """
                 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-                  <sheets><sheet name="Contratos" sheetId="1" r:id="rId1"/><sheet name="Conferência" sheetId="2" r:id="rId2"/><sheet name="Encaminhamentos" sheetId="3" r:id="rId3"/></sheets>
+                  <sheets><sheet name="Contratos" sheetId="1" r:id="rId1"/><sheet name="Conferência" sheetId="2" r:id="rId2"/><sheet name="Parecer comercial" sheetId="3" r:id="rId3"/></sheets>
                 </workbook>
                 """);
             Write("xl/_rels/workbook.xml.rels", """

@@ -88,3 +88,7 @@ O Dashboard grava o rascunho e suas edições como novas revisões concluídas d
 ## Configuração do parecer no OpenRouter
 
 A ação `parecer-comercial` tem modelo, prompt e consumo próprios. A migração cria a configuração com `openai/gpt-6-luna` e demonstração desabilitada, preservando configurações existentes. A equipe pode alterar o modelo e as orientações na administração. A API acrescenta regras obrigatórias de formato e evidência. A demonstração usa o mesmo processamento com dados fictícios. Sem configuração válida, a equipe pode preencher o parecer manualmente. A geração nunca recorre ao modelo ou ao prompt de `extracao-dados-bancarios`.
+
+## Cinco respostas do parecer comercial
+
+O parecer utiliza as questões de alongamento, redução de juros, risco alto, risco médio e defesa judicial patrimonial. Cada questão recebe uma resposta comercial e uma justificativa interna editável. A IA pode indicar informação insuficiente até a revisão humana. A publicação exige as cinco respostas definidas. Revisões anteriores com classificação única de risco são interpretadas na leitura, preservando o histórico. Os encaminhamentos antigos permanecem nos registros históricos.

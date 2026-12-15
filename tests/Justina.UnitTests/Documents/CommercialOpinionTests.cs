@@ -30,7 +30,8 @@ public sealed class CommercialOpinionTests
         Assert.Null(CommercialOpinion.Parse(json.Replace("pending", "yes"), false));
         var report = CommercialOpinion.Publish(new(2, null,
             [new("opinion_approved", json.Replace("pending", "high"), null)], Completed: true));
-        Assert.Equal("Sim", report!["Risco alto de perda de bens"]);
-        Assert.Equal("Não", report["Risco médio de perda de bens"]);
+        Assert.Equal("Sim, existe probabilidade de viabilidade", report!["Contrato bancário com risco alto de perda de bens"]);
+        Assert.Equal("Não, contrato sem viabilidade", report["Contrato bancário com risco médio de perda de bens"]);
+        Assert.Equal("Sim, existe probabilidade de viabilidade", report["Contrato bancário com risco alto de perda de bens"]);
     }
 }

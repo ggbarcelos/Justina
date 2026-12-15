@@ -35,6 +35,8 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
     private PartnerLeadCreated? _createdLead;
     private bool _busy;
     private bool _leadCreated;
+    private bool _validationFailed;
+
     private bool _messageIsError;
     private string? _message;
     private IReadOnlyDictionary<string, string[]> _serverErrors = new Dictionary<string, string[]>();
@@ -251,7 +253,7 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
         _editContext = new EditContext(_model);
         ClearContracts();
         _createdLead = null;
-        _leadCreated = _messageIsError = false;
+        _leadCreated = _messageIsError = _validationFailed = false;
         _statements = _otherDocuments = [];
         _tooManyStatements = _tooManyOtherDocuments = false;
         _message = null;
@@ -361,10 +363,13 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 
     private async Task HandleSubmitAsync(EditContext editContext)
     {
+        if (_busy) return;
         _message = null;
         _serverErrors = new Dictionary<string, string[]>();
+        _validationFailed = false;
         if (!await editContext.ValidateAsync())
         {
+            _validationFailed = true;
             return;
         }
 
@@ -400,8 +405,9 @@ public partial class PartnerLeadPage : ComponentBase, IAsyncDisposable
 
             _createdLead = result.Value;
             _leadCreated = true;
-            _message = "Contrato bancário enviado para extração.";
+            _message = "Lead cadastrado. Contrato bancário enviado para extração.";
             _messageIsError = false;
+            await ReturnToListAsync();
 
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException)

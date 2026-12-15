@@ -8,8 +8,7 @@ public static class CommercialOpinion
 {
     public const string Activity = "parecer-comercial";
 
-    // Immutable seed for the migration. Future recommendations can evolve independently.
-    public const string InitialPrompt = """
+    public const string PreviousPrompt = """
         Prepare uma triagem comercial de um único contrato bancário brasileiro para revisão da equipe jurídica.
         Receba os dados já conferidos. Não refaça a extração. Use linguagem clara, objetiva e sem promessa de resultado.
         Em cada justificativa, cite o campo e a fonte disponíveis, explique a relação com a resposta e identifique
@@ -26,8 +25,29 @@ public static class CommercialOpinion
         Reserve a resposta negativa para impedimentos demonstrados, nunca para a simples falta de documentos.
         """;
 
+    public const string InitialPrompt = """
+        Analise um único contrato bancário brasileiro com os dados conferidos e suas fontes.
+        Responda de forma objetiva às cinco questões do parecer comercial para revisão humana.
+
+        extension: possibilidade de alongamento do prazo de pagamento. Considere prazo, finalidade,
+        origem dos recursos, enquadramento rural e cláusulas de prorrogação.
+        reduction: possibilidade de redução dos juros remuneratórios ou moratórios. Considere
+        as taxas, periodicidade, indexador e encargos documentados.
+        high_risk: risco alto de perda de bens. Considere garantias, bens vinculados e vencimento antecipado.
+        medium_risk: risco médio de perda de bens. Avalie esta questão individualmente com as mesmas evidências.
+        defense: possibilidade de defesa judicial do patrimônio do contratante em cenário hipotético
+        de incapacidade de pagamento e cobrança dos contratos bancários.
+
+        Para cada questão, escolha yes quando houver fundamento para a possibilidade indicada ou no
+        quando houver impedimento demonstrado. A resposta comercial será “Sim, existe probabilidade de viabilidade”
+        ou “Não, contrato sem viabilidade”. Use pending quando faltarem elementos para concluir.
+        Justifique internamente com os campos e fontes disponíveis. Evite presumir fatos, processos ou resultados.
+        """;
+
     public const string Draft = "opinion_draft";
     public const string Approved = "opinion_approved";
+
+    public static readonly string[] QuestionKeys = ["extension", "reduction", "high_risk", "medium_risk", "defense"];
 
     public static Dictionary<string, OpinionAnswer>? Parse(string? json, bool final)
     {
@@ -35,15 +55,21 @@ public static class CommercialOpinion
         try
         {
             var answers = JsonSerializer.Deserialize<Dictionary<string, OpinionAnswer>>(json);
-            if (answers?.Count != 4) return null;
-            foreach (var key in new[] { "extension", "reduction", "risk", "defense" })
+            if (answers?.Count == 4 && answers.TryGetValue("risk", out var risk) && risk is not null)
+            {
+                // Preserve previously approved opinions when reading their original revisions.
+                answers.Remove("risk");
+                if (risk.Answer is not ("high" or "medium" or "neither" or "pending")) return null;
+                answers["high_risk"] = risk with { Answer = risk.Answer == "pending" ? "pending" : risk.Answer == "high" ? "yes" : "no" };
+                answers["medium_risk"] = risk with { Answer = risk.Answer == "pending" ? "pending" : risk.Answer == "medium" ? "yes" : "no" };
+            }
+            if (answers?.Count != 5) return null;
+            foreach (var key in QuestionKeys)
             {
                 if (!answers.TryGetValue(key, out var item) || item is null ||
                     item.Reason is null or { Length: > 750 } || item.Reason.Contains('\0') ||
                     (final && string.IsNullOrWhiteSpace(item.Reason))) return null;
-                if (!final && item.Answer == "pending") continue;
-                if (key == "risk" ? item.Answer is not ("high" or "medium" or "neither")
-                    : item.Answer is not ("yes" or "no")) return null;
+                if (item.Answer is not ("yes" or "no") && (final || item.Answer != "pending")) return null;
             }
             return answers;
         }
@@ -73,11 +99,11 @@ public static class CommercialOpinion
             ? "Sim, existe probabilidade de viabilidade" : "Não, contrato sem viabilidade";
         return new()
         {
-            ["Alongamento do prazo de pagamento"] = Result("extension"),
-            ["Redução dos juros remuneratórios ou moratórios"] = Result("reduction"),
-            ["Risco alto de perda de bens"] = items["risk"].Answer == "high" ? "Sim" : "Não",
-            ["Risco médio de perda de bens"] = items["risk"].Answer == "medium" ? "Sim" : "Não",
-            ["Defesa judicial do patrimônio em caso de incapacidade de pagamento e cobrança"] = Result("defense")
+            ["Contrato bancário com possibilidade de alongamento do prazo de pagamento"] = Result("extension"),
+            ["Contrato bancário com possibilidade de redução na taxa de juros remuneratórios ou moratórios"] = Result("reduction"),
+            ["Contrato bancário com risco alto de perda de bens"] = Result("high_risk"),
+            ["Contrato bancário com risco médio de perda de bens"] = Result("medium_risk"),
+            ["Possibilidade de defesa judicial do patrimônio do contratante em cenário de incapacidade de pagamento e cobrança dos contratos bancários"] = Result("defense")
         };
     }
 }

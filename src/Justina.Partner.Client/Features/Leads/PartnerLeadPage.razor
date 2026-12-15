@@ -83,7 +83,7 @@
                                         <div class="pdf-drop">
                                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
                                             <strong>Enviar PDFs</strong>
-                                            <span>ou arraste os PDFs para cá</span>
+                                            <span>Arraste os contratos para esta área ou escolha os arquivos</span>
                                             <InputFile id="@($"lead-contract-{lead.Id}")" class="pdf-picker" title="Enviar PDFs" accept="application/pdf,.pdf" multiple
                                                    OnChange="args => SendContractAsync(lead.Id, args)" disabled="@_busy" />
                                         </div>
@@ -190,6 +190,18 @@
     {
         <EditForm EditContext="_editContext" OnSubmit="HandleSubmitAsync" class="partner-lead__form" aria-busy="@_busy">
             <DataAnnotationsValidator />
+            @if (_validationFailed)
+            {
+                <div class="partner-lead__notice partner-lead__notice--error" role="alert" tabindex="-1">
+                    <strong>Confira os campos antes de cadastrar.</strong>
+                    <ul>
+                        @foreach (var message in _editContext.GetValidationMessages())
+                        {
+                            <li>@message</li>
+                        }
+                    </ul>
+                </div>
+            }
 
             <section class="partner-lead__form-section" aria-labelledby="lead-contact-heading">
             <div class="partner-lead__section-heading">
@@ -302,7 +314,7 @@
                         <label for="lead-contract">Contratos bancários <span aria-hidden="true">*</span></label>
                         <div class="pdf-drop">
                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
-                            <strong>Selecionar contratos</strong>
+                            <strong class="pdf-drop__action">Escolher arquivos PDF</strong>
                             <span>ou arraste os PDFs para cá</span>
                             <InputFile @key="_contractVersion" id="lead-contract" class="pdf-picker" title="Selecionar contratos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectContract" disabled="@_busy"
@@ -329,7 +341,7 @@
                         <label for="lead-statements">Extratos bancários <span class="partner-lead__optional">opcional</span></label>
                         <div class="pdf-drop">
                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
-                            <strong>Selecionar extratos</strong>
+                            <strong class="pdf-drop__action">Escolher extratos PDF</strong>
                             <span>ou arraste os PDFs para cá</span>
                             <InputFile @key="_statementsInputVersion" id="lead-statements" class="pdf-picker" title="Selecionar extratos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectStatements" disabled="@_busy" aria-describedby="lead-statements-help" />
@@ -354,7 +366,7 @@
                         <label for="lead-other-documents">Outros documentos <span class="partner-lead__optional">opcional</span></label>
                         <div class="pdf-drop">
                             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
-                            <strong>Selecionar documentos</strong>
+                            <strong class="pdf-drop__action">Escolher documentos PDF</strong>
                             <span>ou arraste os PDFs para cá</span>
                             <InputFile @key="_otherInputVersion" id="lead-other-documents" class="pdf-picker" title="Selecionar documentos" accept="application/pdf,.pdf" multiple
                                    OnChange="SelectOtherDocuments" disabled="@_busy" aria-describedby="lead-other-documents-help" />
