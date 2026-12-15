@@ -96,7 +96,10 @@ internal sealed class ContractReviewHandler(
         var current = ContractReviewView.From(await db.ContractReviewRevisions
             .AsNoTracking().Where(item => item.DocumentId == documentId).OrderByDescending(item => item.Revision)
             .FirstOrDefaultAsync(cancellationToken));
-        if (current.Completed)
+        var opinion = request.Key is CommercialOpinion.Draft or CommercialOpinion.Approved;
+        if (opinion && (!current.Completed || current.Fields.Any(item => item.Key == CommercialOpinion.Approved)))
+            return Results.Conflict(new { code = "opinion_unavailable" });
+        if (current.Completed && !opinion)
             return complete && (current.Revision == request.ExpectedRevision || current.Revision - 1 == request.ExpectedRevision)
                 ? Results.Ok(current.WithAnalysis(extraction.ResultJson))
                 : Results.Conflict(new { code = "contract_review_completed" });
@@ -115,7 +118,7 @@ internal sealed class ContractReviewHandler(
 
         var fields = complete ? current.Fields : current.Fields.Where(item => item.Key != field.Key).Append(field).ToArray();
         var next = new ContractReviewRevision(documentId, current.Revision + 1, session.User.AdminUserId,
-            clock.GetUtcNow(), JsonSerializer.Serialize(fields), complete);
+            clock.GetUtcNow(), JsonSerializer.Serialize(fields), complete || opinion);
         db.ContractReviewRevisions.Add(next);
         try
         {
@@ -128,7 +131,7 @@ internal sealed class ContractReviewHandler(
         }
 
         context.Response.Headers.CacheControl = "no-store";
-        if (complete)
+        if (complete || request.Key == CommercialOpinion.Approved)
         {
             var publisher = context.RequestServices.GetRequiredService<Justina.Api.Features.Leads.LeadCrmRealtimePublisher>();
             var partnerId = await db.Attendances.Where(row => row.Id == attendanceId)
@@ -145,13 +148,19 @@ internal sealed class ContractReviewHandler(
         if (request.ExpectedRevision is < 0 or int.MaxValue)
             errors["expectedRevision"] = ["Informe uma revisão válida."];
         if (complete) return errors;
+        if (request.Key is CommercialOpinion.Draft or CommercialOpinion.Approved)
+        {
+            if (request.Source != null || CommercialOpinion.Parse(request.Value, request.Key == CommercialOpinion.Approved) is null)
+                errors["value"] = ["Confira as respostas e justificativas antes de salvar o parecer."];
+            return errors;
+        }
         if (request.Key is null || !ContractFieldExtractor.IsReviewField(request.Key))
             errors["key"] = ["Selecione um campo do diagnóstico."];
         if (request.Value is { Length: > 4000 } || request.Value?.Contains('\0') == true)
             errors["value"] = ["Use até 4.000 caracteres de texto no valor."];
         if (request.Source is { Length: > 500 } || request.Source?.Contains('\0') == true)
             errors["source"] = ["Use até 500 caracteres de texto na fonte."];
-        if (request.Key is { } key && ContractAnalysisReadiness.IsEssential(key) &&
+        if (request.Key is { } key && (ContractAnalysisReadiness.IsEssential(key) || ContractFieldExtractor.IsInternalEvidence(key)) &&
             !string.IsNullOrWhiteSpace(request.Value) && string.IsNullOrWhiteSpace(request.Source))
             errors["source"] = ["Informe a página, cláusula ou fonte que comprova o dado essencial."];
         return errors;

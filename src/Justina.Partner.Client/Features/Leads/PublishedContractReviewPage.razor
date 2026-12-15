@@ -6,6 +6,17 @@
 <PageTitle>Revisão do contrato — Justina</PageTitle>
 <section class="published-review" aria-labelledby="report-title">
     <a class="report-back" href="/leads"><span aria-hidden="true">←</span> Voltar ao CRM</a>
+    @if (_reports.Length > 1)
+    {
+        <label>Contrato
+            <select value="@Array.IndexOf(_reports, _review)" @onchange="ChooseReport">
+                @for (var i = 0; i < _reports.Length; i++)
+                {
+                    <option value="@i">Contrato @(i + 1) · @(_reports[i].Fields.FirstOrDefault(f => f.Key == "contract_number")?.Value)</option>
+                }
+            </select>
+        </label>
+    }
     <header class="report-cover">
         <div class="report-cover__content">
             <span class="report-cover__type">Relatório contratual</span>
@@ -47,7 +58,7 @@
             <button class="report-retry" type="button" @onclick="LoadAsync">Tentar novamente</button>
         </div>
     }
-    else if (_review.Fields.Count == 0)
+    else if (_review.Fields.Count == 0 && _review.Opinion is null)
     {
         <div class="report-state">Nenhum dado contratual foi disponibilizado nesta revisão.</div>
     }
@@ -79,6 +90,18 @@
             }
 
             <div class="report-document">
+                @if (_review.Opinion is { } opinion)
+                {
+                    <section class="report-section">
+                        <header class="report-section__heading"><h2>Parecer comercial</h2></header>
+                        <dl class="report-fields">
+                            @foreach (var item in opinion)
+                            {
+                                <div class="report-field"><dt>@item.Key</dt><dd>@item.Value</dd></div>
+                            }
+                        </dl>
+                    </section>
+                }
                 @foreach (var group in Groups)
                 {
                     var fields = group.Keys
@@ -132,6 +155,12 @@
     ];
     private CancellationTokenSource? _request;
     private PublishedContractReview? _review;
+    private PublishedContractReview[] _reports = [];
+    private void ChooseReport(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), out var i) && i >= 0 && i < _reports.Length)
+            _review = _reports[i];
+    }
     private bool _loading;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
@@ -142,11 +171,16 @@
         _request = new();
         var token = _request.Token;
         _loading = true;
+        _reports = [];
         _review = null;
         try
         {
             var review = await new PartnerLeadApiClient(Http).GetPublishedReviewAsync(AttendanceId, token);
-            if (!token.IsCancellationRequested) _review = review;
+            if (!token.IsCancellationRequested)
+            {
+                _review = review;
+                _reports = review is null ? [] : [review, .. review.Others ?? []];
+            }
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {

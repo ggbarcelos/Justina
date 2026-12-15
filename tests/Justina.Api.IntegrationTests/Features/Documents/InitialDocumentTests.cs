@@ -183,7 +183,7 @@ public sealed class InitialDocumentTests
             }
 
             var fields = JsonSerializer.Serialize(new ContractFields(
-                [new("contract_number", "00042-A", 2, "Número do contrato: 00042-A")],
+                [new("contract_number", "00042-A", 2, "Número do contrato: 00042-A"), new("security_value", "privado", 1, "privado")],
                 ["current_balance", "contract_amount"],
                 new Dictionary<string, string> { ["contract_amount"] = "ambiguous" },
                 Candidates: [new("contract_amount", "R$ 100.000,00", 2, "Valor contratado: R$ 100.000,00")]));
@@ -324,6 +324,28 @@ public sealed class InitialDocumentTests
             using var publishedIncomplete = await partner.Client.GetAsync(publishedPath, token);
             using var publishedIncompleteBody = JsonDocument.Parse(await publishedIncomplete.Content.ReadAsStringAsync(token));
             Assert.True(publishedIncompleteBody.RootElement.GetProperty("hasPending").GetBoolean());
+            Assert.DoesNotContain("privado", publishedIncompleteBody.RootElement.GetRawText());
+            Assert.Single(publishedIncompleteBody.RootElement.GetProperty("others").EnumerateArray());
+            var opinionPath = secondComplete[..^"/complete".Length];
+            var opinionValue = JsonSerializer.Serialize(new
+            {
+                extension = new OpinionAnswer("yes", "justificativa privada"),
+                reduction = new OpinionAnswer("no", "análise interna"),
+                risk = new OpinionAnswer("medium", "revisado"),
+                defense = new OpinionAnswer("yes", "revisado")
+            });
+            using var draft = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, opinionPath, csrf,
+                new { expectedRevision = 1, key = "opinion_draft", value = opinionValue }, token);
+            Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+            using var before = await partner.Client.GetAsync(publishedPath, token);
+            Assert.DoesNotContain("Alongamento", await before.Content.ReadAsStringAsync(token));
+            using var opinionApproval = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Put, opinionPath, csrf,
+                new { expectedRevision = 2, key = "opinion_approved", value = opinionValue }, token);
+            Assert.Equal(HttpStatusCode.OK, opinionApproval.StatusCode);
+            using var after = await partner.Client.GetAsync(publishedPath, token);
+            using var report = JsonDocument.Parse(await after.Content.ReadAsStringAsync(token));
+            Assert.Equal(5, report.RootElement.GetProperty("opinion").EnumerateObject().Count());
+            Assert.DoesNotContain("privada", report.RootElement.GetRawText());
 
         }
         finally
@@ -352,6 +374,7 @@ public sealed class InitialDocumentTests
         var admin = await factory.CreateUserAsync(emailConfirmed: true, token, administrator: true);
         Guid? attendanceId = null;
         Guid? usageId = null;
+        Guid? opinionUsageId = null;
         AiPrompt? originalPrompt = null;
         var configured = false;
         try
@@ -430,11 +453,36 @@ public sealed class InitialDocumentTests
                 row.CostUsd == 0.017m, token);
             usageId = charge.Id;
             Assert.Equal("completed", charge.Status);
+
+            var opinionRequest = request with { operationId = Guid.NewGuid(), key = "opinion_draft", candidates = [] };
+            using var early = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, path, csrf, opinionRequest, token);
+            Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+            using var completed = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post,
+                $"{extractionPath}/review/complete", csrf, new { expectedRevision = 0, confirmPending = true }, token);
+            Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
+            var pending = JsonSerializer.Serialize(new[] { "extension", "reduction", "risk", "defense" }
+                .ToDictionary(key => key, _ => new OpinionAnswer("pending", "Falta evidência")));
+            factory.ExternalTransport.EnqueueResponse(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new
+                {
+                    usage = new { cost = 0.018m },
+                    choices = new[] { new { finish_reason = "stop", message = new { content = pending } } }
+                }))
+            });
+            using var opinion = await AccessEndpointTestSupport.SendJsonAsync(client, HttpMethod.Post, path, csrf,
+                opinionRequest with { expectedRevision = 1 }, token);
+            Assert.Equal(HttpStatusCode.OK, opinion.StatusCode);
+            Assert.Contains("pending", await opinion.Content.ReadAsStringAsync(token));
+            opinionUsageId = await db.Set<AiUsage>().Where(row => row.Activity == "parecer-comercial" &&
+                row.CostUsd == 0.018m).Select(row => row.Id).SingleAsync(token);
         }
         finally
         {
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<JustinaDbContext>();
+            if (opinionUsageId.HasValue)
+                await db.Set<AiUsage>().Where(row => row.Id == opinionUsageId).ExecuteDeleteAsync(token);
             if (usageId.HasValue)
                 await db.Set<AiUsage>().Where(row => row.Id == usageId).ExecuteDeleteAsync(token);
             if (configured)
@@ -446,6 +494,8 @@ public sealed class InitialDocumentTests
             }
             if (attendanceId is Guid id)
             {
+                var ids = db.ContractExtractions.Where(row => row.Document.AttendanceId == id).Select(row => row.DocumentId);
+                await db.ContractReviewRevisions.Where(row => ids.Contains(row.DocumentId)).ExecuteDeleteAsync(token);
                 await db.ContractExtractions.Where(row => row.Document.AttendanceId == id).ExecuteDeleteAsync(token);
                 await LeadFlowTestSupport.DeleteLeadRecordsAsync(factory, id, token);
             }

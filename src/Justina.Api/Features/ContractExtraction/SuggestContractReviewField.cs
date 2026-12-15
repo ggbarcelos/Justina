@@ -35,9 +35,10 @@ internal sealed class SuggestContractReviewField(
             session.User.AdminUserId == Guid.Empty || !await InternalLeadDocumentAccess.HasAccessAsync(users, session.User))
             return Results.Forbid();
 
+        var opinion = request.Key == CommercialOpinion.Draft;
         if (request.OperationId == Guid.Empty || request.ExpectedRevision < 0 ||
-            request.Key is not { } key || !ContractFieldExtractor.IsExtractionField(key) ||
-            request.Candidates is not { Length: > 0 and <= 100 } positions ||
+            request.Key is not { } key || (!opinion && !ContractFieldExtractor.IsExtractionField(key)) ||
+            request.Candidates is not { Length: <= 100 } positions || opinion != (positions.Length == 0) ||
             positions.Any(position => position < 0) || positions.Distinct().Count() != positions.Length)
             return InvalidSelection();
 
@@ -52,9 +53,10 @@ internal sealed class SuggestContractReviewField(
             return Results.Conflict(new { code = "contract_review_unavailable" });
 
         var review = await db.ContractReviewRevisions.Where(row => row.DocumentId == documentId)
-            .OrderByDescending(row => row.Revision).Select(row => new { row.Revision, row.Completed })
+            .OrderByDescending(row => row.Revision)
             .FirstOrDefaultAsync(cancellationToken);
-        if (review?.Completed == true) return Results.Conflict(new { code = "contract_review_completed" });
+        var view = ContractReviewView.From(review);
+        if (view.Completed != opinion || view.Fields.Any(field => field.Key == CommercialOpinion.Approved)) return Results.Conflict(new { code = "contract_review_completed" });
         var revision = review?.Revision ?? 0;
         if (revision != request.ExpectedRevision)
             return Results.Conflict(new { code = "stale_contract_review" });
@@ -92,8 +94,9 @@ internal sealed class SuggestContractReviewField(
                 return Results.Forbid();
         }
 
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{Activity}/{documentId:D}/{session.User.AdminUserId:D}/{request.OperationId:D}"));
-        var usage = new AiUsage(new Guid(bytes.AsSpan(0, 16)), Activity, model, clock.GetUtcNow(), null, "pending");
+        var activity = opinion ? "parecer-comercial" : Activity;
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{activity}/{documentId:D}/{session.User.AdminUserId:D}/{request.OperationId:D}"));
+        var usage = new AiUsage(new Guid(bytes.AsSpan(0, 16)), activity, model, clock.GetUtcNow(), null, "pending");
         db.Add(usage);
         try
         {
@@ -110,7 +113,10 @@ internal sealed class SuggestContractReviewField(
         {
             using var http = clients.CreateClient("OpenRouterInference");
             var client = new OpenRouterContractClient(http);
-            result = await client.SuggestAsync(apiKey, model, key, selected, cancellationToken);
+            result = opinion
+                ? await client.OpinionAsync(apiKey, model, CommercialOpinion.Evidence(
+                    JsonSerializer.Deserialize<ContractFields>(extraction.ResultJson)!, view.Fields), cancellationToken)
+                : await client.SuggestAsync(apiKey, model, key, selected, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
         {

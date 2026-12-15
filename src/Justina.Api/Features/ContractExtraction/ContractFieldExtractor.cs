@@ -56,6 +56,7 @@ public static partial class ContractFieldExtractor
     private static readonly string[] ExpectedFields =
     [
         .. Fields.Select(field => field.Key).Where(key => key != "historical_balance").Distinct(),
+        "default_interest", "late_penalty", "acceleration", "security_type", "secured_assets", "security_value", "rural_credit", "extension_terms", "prior_restructuring",
         "contract_interest_period", "renegotiation", "mcr_extension", "judicial_defense", "revision_action", "notes"
     ];
 
@@ -77,8 +78,9 @@ public static partial class ContractFieldExtractor
         key is "interest_regime" or "annual_interest" or "balance_reference_date" or "historical_balance" or
             "historical_balance_reference_date" or "final_due_date";
 
-    // Older results retain their review keys; new AI proposals use only the spreadsheet
-    // fields and the interest-period metadata needed to interpret a quoted rate.
+    public static bool IsInternalEvidence(string key) => key is
+        "default_interest" or "late_penalty" or "acceleration" or "security_type" or "secured_assets" or "security_value" or "rural_credit" or "extension_terms" or "prior_restructuring";
+
     public static bool IsExtractionField(string key) => ExpectedFields.Contains(key, StringComparer.Ordinal) &&
         key is not ("renegotiation" or "mcr_extension" or "judicial_defense" or "revision_action" or "notes");
 

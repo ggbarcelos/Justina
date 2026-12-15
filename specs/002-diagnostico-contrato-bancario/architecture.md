@@ -76,3 +76,11 @@ A consolidação exige acesso interno e CSRF em `POST /api/v1/attendances/{atten
 O servidor reserva uma chave opaca no bucket privado do Supabase antes do envio. O prefixo inclui o hash dos documentos, estados e revisões do lote em ordem. A reserva concluída sem tentativas de limpeza identifica o arquivo salvo. Repetir a consolidação do mesmo lote reutiliza esse arquivo. O GET interno da mesma rota apenas transmite o arquivo salvo, sem cache. A exclusão do atendimento agenda a limpeza de todas as versões da planilha.
 
 A exclusão administrativa do lead conserva o evento de auditoria. Na mesma transação elimina revisões, extrações e metadados dos PDFs e agenda a remoção dos objetos privados. O worker confirma ausência de referências antes da remoção e reaproveita a política de retentativas do Storage. A publicação de anexos avulsos trava o atendimento e revalida a exclusão antes de gravar.
+
+## Parecer comercial por instrumento
+
+A extração envia ao modelo os nove campos complementares definidos em ContractFieldExtractor e exige a mesma evidência literal de página aplicada ao espelho. A planilha continua usando suas colunas fixas e a primeira revisão concluída para identificar o arquivo. Contratos antigos preservam sua extração.
+
+Após concluir a conferência, o Dashboard solicita a sugestão ao servidor com a revisão atual. SuggestContractReviewField verifica acesso, vínculo, permissão de extração e modelo. CommercialOpinion seleciona dados com fonte, prioriza correções e exclui identificadores das partes, número, decisões e notas. O cliente OpenRouter registra uso separado em parecer-comercial. A chamada depende da tela aberta e pode ser repetida manualmente se interrompida.
+
+O Dashboard grava o rascunho e suas edições como novas revisões concluídas do documento. ContractReviewHandler mantém os dados conferidos bloqueados e aceita apenas pareceres após a conclusão. A aprovação explícita exige justificativas e quatro decisões definidas. Um único grau de risco alimenta duas respostas mutuamente exclusivas. A projeção do portal lista os instrumentos revisados do atendimento autorizado, exclui evidências complementares e apresenta somente as cinco respostas aprovadas. O parecer publicado fica bloqueado.

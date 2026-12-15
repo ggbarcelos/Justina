@@ -170,3 +170,9 @@ De/para para os identificadores usados pela aplicação:
 - O parceiro acompanha o status. O acesso ao PDF publicado depende das permissões definidas para o atendimento. Rascunho, edição e aprovação pertencem à equipe interna autorizada.
 - O novo fluxo termina no PDF aprovado. Esta mudança não define sucessores para ata, pré-contrato, parecer jurídico ou contratação que dependiam da reunião. A transição desses casos e dos pedidos já abertos deve ser decidida antes da retirada do fluxo em produção.
 - A mudança substitui, na [feature de gestão do atendimento](../001-gestao-atendimento-juridico/spec.md), as decisões de entrada, agenda e convites para o CRM. Os artefatos de implementação anteriores permanecem como registro histórico até a reconciliação do plano.
+
+## Parecer comercial por contrato
+
+Para cada instrumento, a equipe pode consultar e corrigir com fonte os juros de mora, a multa por atraso, o vencimento antecipado, o tipo de garantia, a descrição e o valor dos bens, o enquadramento no crédito rural, as condições de prorrogação ou renegociação e as renegociações anteriores documentadas. Esses dados são internos e opcionais, sem efeito nas colunas do Excel.
+
+Ao concluir a revisão, a equipe recebe um rascunho editável sobre alongamento, redução dos juros remuneratórios ou moratórios, risco alto e médio de perda de bens e defesa judicial do patrimônio em cenário de incapacidade de pagamento e cobrança. A ausência de evidência permite manter uma questão pendente. A equipe pode salvar o rascunho, preencher manualmente se a IA falhar e aprovar quando não houver pendências no parecer. O parceiro pode alternar os instrumentos revisados e consultar apenas as respostas aprovadas de cada parecer, sem justificativas internas.

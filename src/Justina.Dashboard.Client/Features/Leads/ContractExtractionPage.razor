@@ -123,6 +123,47 @@
         @if (_extraction.Review?.Completed == true)
         {
             <p class="extraction-notice" role="status"><strong>Revisão concluída.</strong> Os dados revisados estão disponíveis no Portal do Parceiro.</p>
+            <section class="extraction-notice opinion" aria-labelledby="opinion-title">
+                <h2 id="opinion-title">Parecer comercial</h2>
+                <p>@(Approved ? "Respostas publicadas no Portal do Parceiro." : "Rascunho interno. Confira as fontes antes de publicar. As justificativas ficam com a equipe.")</p>
+                <fieldset disabled="@(_opinionBusy || Approved)">
+                    @foreach (var question in Questions)
+                    {
+                        var item = _opinion[question.Key];
+                        <div class="extraction-editor" @key="question.Key">
+                            <label for="answer-@question.Key">@question.Value</label>
+                            <select id="answer-@question.Key" @bind="item.Answer">
+                                <option value="pending">Informações insuficientes</option>
+                                @if (question.Key == "risk")
+                                {
+                                    <option value="high">Alto</option>
+                                    <option value="medium">Médio</option>
+                                    <option value="neither">Nem alto nem médio</option>
+                                }
+                                else
+                                {
+                                    <option value="yes">Sim, existe probabilidade de viabilidade</option>
+                                    <option value="no">Não, contrato sem viabilidade</option>
+                                }
+                            </select>
+                            <label for="reason-@question.Key">Justificativa interna</label>
+                            <textarea id="reason-@question.Key" rows="3" maxlength="750" @bind="item.Reason" @bind:event="oninput"></textarea>
+                        </div>
+                    }
+                    @if (!Approved)
+                    {
+                        @if (!_corrections.ContainsKey("opinion_draft") && _opinion.Values.All(i => i.Answer == "pending" && i.Reason.Length == 0))
+                        {
+                            <button type="button" class="extraction-button" @onclick="() => UpdateOpinionAsync(generate: true)">Gerar com IA</button>
+                        }
+                        <button type="button" class="extraction-button" @onclick="() => UpdateOpinionAsync()">Salvar rascunho</button>
+                        <button type="button" class="extraction-button extraction-button--primary"
+                                disabled="@(_opinion.Values.Any(i => i.Answer == "pending" || string.IsNullOrWhiteSpace(i.Reason)))"
+                                @onclick="() => UpdateOpinionAsync(approve: true)">Aprovar e publicar para o parceiro</button>
+                    }
+                </fieldset>
+                <p role="status">@_opinionMessage</p>
+            </section>
         }
 
         @if (_extraction.Fields?.AiUnavailable is true)
